@@ -1,0 +1,744 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle, Check, CheckCircle2, ClipboardCopy, Database, Download, FileJson, FileSpreadsheet, FolderOpen,
+  HardDriveDownload, HardDriveUpload, Info, Loader2, RefreshCw, ShieldCheck, Sparkles, Upload, X,
+} from 'lucide-react';
+import {
+  CATEGORY_KEYS, CATEGORY_LABEL, EXCHANGE_FORMAT, EXCHANGE_VERSION, SCOPE_LABEL, applyImport, buildChatGPTPrompt, buildEnvelope,
+  buildExportData, collectSnapshot, copyToClipboard, datasetToCsv, downloadTextFile, exportExchange, parseExchange,
+  planImport, type CategoryKey, type ExchangeScope, type ImportMode, type ImportPlan, type ParseResult,
+} from '@/services/dataTransfer';
+import {
+  BACKUP_TABLES, TABLE_LABEL, checkIntegrity, exportBackup, parseBackup, restoreBackup,
+  type ParsedBackup, type RestoreResult,
+} from '@/services/backup';
+import { useTaskStore } from '@/stores/taskStore';
+import { useEventStore } from '@/stores/eventStore';
+import { useAssignmentStore } from '@/stores/assignmentStore';
+import { useHabitStore } from '@/stores/habitStore';
+import { useRoutineStore } from '@/stores/routineStore';
+import { useAcademicsStore } from '@/stores/academicsStore';
+import { useNoteStore } from '@/stores/noteStore';
+import { useWorkoutStore } from '@/stores/workoutStore';
+import { useAlarmStore } from '@/stores/alarmStore';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { cn, todayISO } from '@/utils/date';
+
+type Tab = 'export' | 'import' | 'backup';
+const SCOPES: ExchangeScope[] = ['all', 'tasks', 'routines', 'habits', 'events', 'academic', 'period'];
+const MODE_LABEL: Record<ImportMode, string> = { add: 'Adicionar', update: 'Atualizar', replace: 'Substituir' };
+
+function addDays(date: string, days: number): string {
+  const d = new Date(date + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+async function refreshStores(): Promise<void> {
+  const today = todayISO();
+  const weekEnd = addDays(today, 6);
+  await Promise.allSettled([
+    useTaskStore.getState().load(),
+    useEventStore.getState().loadRange(today, weekEnd),
+    useAssignmentStore.getState().load(),
+    useHabitStore.getState().load(),
+    useRoutineStore.getState().load(today),
+    useAcademicsStore.getState().load(),
+    useNoteStore.getState().load(),
+    useWorkoutStore.getState().load(),
+    useAlarmStore.getState().load(),
+    useSettingsStore.getState().load(),
+  ]);
+}
+
+export function DataPage() {
+  const [tab, setTab] = useState<Tab>('export');
+  return (
+    <div className="space-y-6">
+      <header>
+        <p className="section-title">Sistema</p>
+        <h1 className="page-title mt-2">Dados &amp; IA</h1>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--text-muted)]">
+          Exporte sua organização em JSON ou CSV, importe planos gerados com o ChatGPT e faça backup ou restauração completa.
+          Tudo é processado e salvo localmente neste aparelho — o aplicativo não envia seus dados para nenhum servidor.
+        </p>
+      </header>
+
+      <div className="segmented" role="tablist" aria-label="Seções de dados">
+        <button role="tab" aria-selected={tab === 'export'} className={tab === 'export' ? 'is-active' : ''} onClick={() => setTab('export')}>
+          <Download className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> Exportar e ChatGPT
+        </button>
+        <button role="tab" aria-selected={tab === 'import'} className={tab === 'import' ? 'is-active' : ''} onClick={() => setTab('import')}>
+          <Upload className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> Importar do ChatGPT
+        </button>
+        <button role="tab" aria-selected={tab === 'backup'} className={tab === 'backup' ? 'is-active' : ''} onClick={() => setTab('backup')}>
+          <Database className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> Backup completo
+        </button>
+      </div>
+
+      {tab === 'export' && <ExportPanel />}
+      {tab === 'import' && <ImportPanel />}
+      {tab === 'backup' && <BackupPanel />}
+    </div>
+  );
+}
+
+/* ================================ EXPORTAR ================================ */
+
+function ExportPanel() {
+  const [scope, setScope] = useState<ExchangeScope>('all');
+  const [from, setFrom] = useState(addDays(todayISO(), -30));
+  const [to, setTo] = useState(addDays(todayISO(), 30));
+  const [busy, setBusy] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
+  const [request, setRequest] = useState('');
+  const [prompt, setPrompt] = useState<string | null>(null);
+  const promptRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const opts = () => ({ scope, from: scope === 'period' ? from : undefined, to: scope === 'period' ? to : undefined });
+
+  const run = async (key: string, fn: () => Promise<void>) => {
+    setBusy(key); setMessage(null);
+    try { await fn(); } catch (err) { setMessage({ tone: 'danger', text: err instanceof Error ? err.message : 'Não foi possível concluir.' }); }
+    finally { setBusy(null); }
+  };
+
+  const stamp = () => new Date().toISOString().slice(0, 10);
+
+  const exportJson = () => run('json', async () => {
+    const env = await exportExchange(opts());
+    const count = Object.values(env.data).reduce((s, arr) => s + arr.length, 0);
+    downloadTextFile(`central-rotina-${scope}-${stamp()}.json`, JSON.stringify(env, null, 2), 'application/json');
+    setMessage({ tone: 'ok', text: `JSON gerado com ${count} registro(s) no escopo "${SCOPE_LABEL[scope]}".` });
+  });
+
+  const exportCsv = () => run('csv', async () => {
+    const data = await buildExportData(opts());
+    downloadTextFile(`central-rotina-${scope}-${stamp()}.csv`, datasetToCsv(data), 'text/csv;charset=utf-8');
+    setMessage({ tone: 'ok', text: `CSV gerado no escopo "${SCOPE_LABEL[scope]}" (separado por ponto e vírgula, com acentos).` });
+  });
+
+  const copyJson = () => run('copy', async () => {
+    const data = await buildExportData(opts());
+    const env = buildEnvelope(data, scope);
+    const ok = await copyToClipboard(JSON.stringify(env, null, 2));
+    setMessage(ok ? { tone: 'ok', text: 'JSON copiado para a área de transferência.' } : { tone: 'danger', text: 'Não foi possível copiar. Baixe o arquivo JSON.' });
+  });
+
+  const buildPrompt = () => run('prompt', async () => {
+    const data = await buildExportData({ scope: 'all' });
+    const text = buildChatGPTPrompt(data, request, SCOPE_LABEL.all);
+    setPrompt(text);
+    setMessage({ tone: 'ok', text: 'Prompt pronto. Copie, cole no ChatGPT e traga a resposta de volta em "Importar do ChatGPT".' });
+  });
+
+  const copyPrompt = () => run('copyPrompt', async () => {
+    if (!prompt) return;
+    const ok = await copyToClipboard(prompt);
+    setMessage(ok ? { tone: 'ok', text: 'Prompt copiado. Cole no ChatGPT.' } : { tone: 'danger', text: 'Não foi possível copiar automaticamente. Selecione o texto e copie.' });
+  });
+
+  return (
+    <div className="space-y-5">
+      <section className="card p-5 md:p-6">
+        <div className="flex items-start gap-3">
+          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-[var(--accent-muted)] text-[var(--accent)] sm:flex"><FileJson className="h-5 w-5" aria-hidden="true" /></span>
+          <div>
+            <p className="section-title">Exportação</p>
+            <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">Escolha o que exportar</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
+              O JSON segue o formato <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">{EXCHANGE_FORMAT}</code> versão {EXCHANGE_VERSION}, com a chave <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">data</code> contendo as listas. O CSV é uma versão plana para planilhas.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Escopo da exportação">
+          {SCOPES.map((s) => (
+            <button key={s} type="button" className={cn('chip', scope === s && 'chip-active')} aria-pressed={scope === s} onClick={() => setScope(s)}>
+              {SCOPE_LABEL[s]}
+            </button>
+          ))}
+        </div>
+
+        {scope === 'period' && (
+          <div className="mt-4 grid max-w-md gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="exp-from">De</label>
+              <input id="exp-from" type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="exp-to">Até</label>
+              <input id="exp-to" type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} />
+            </div>
+            {from && to && from > to && <p className="text-xs text-[var(--danger)] sm:col-span-2" role="alert">A data inicial é posterior à final — nenhum registro de período será incluído.</p>}
+          </div>
+        )}
+
+        <div className="mt-5 flex flex-wrap gap-2">
+          <button className="btn-primary" onClick={() => void exportJson()} disabled={busy !== null}>
+            {busy === 'json' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />} Baixar JSON
+          </button>
+          <button className="btn-secondary" onClick={() => void exportCsv()} disabled={busy !== null}>
+            {busy === 'csv' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />} Baixar CSV
+          </button>
+          <button className="btn-secondary" onClick={() => void copyJson()} disabled={busy !== null}>
+            <ClipboardCopy className="h-4 w-4" aria-hidden="true" /> Copiar JSON
+          </button>
+        </div>
+        {message && (
+          <p className={cn('mt-3 flex items-start gap-2 text-sm', message.tone === 'danger' ? 'text-[var(--danger)]' : 'text-[var(--ok)]')} role="status">
+            {message.tone === 'danger' ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}
+            {message.text}
+          </p>
+        )}
+      </section>
+
+      <section className="card p-5 md:p-6">
+        <div className="flex items-start gap-3">
+          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-[var(--accent-muted)] text-[var(--accent)] sm:flex"><Sparkles className="h-5 w-5" aria-hidden="true" /></span>
+          <div>
+            <p className="section-title">Integração manual</p>
+            <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">Preparar para o ChatGPT</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
+              Gera um texto com as instruções do formato e um retrato dos seus dados atuais. Cole no ChatGPT, peça o que precisa e depois traga o JSON devolvido em <strong>Importar do ChatGPT</strong>. Nada é enviado automaticamente — você controla cada cópia.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4">
+          <label className="label" htmlFor="chat-request">O que você quer pedir? (opcional)</label>
+          <textarea
+            id="chat-request" className="input min-h-[92px] resize-y py-3 text-sm" maxLength={1200}
+            placeholder="Ex.: Monte uma rotina de estudos para a semana que vem e distribua minhas tarefas atrasadas em blocos realistas de 30 a 50 minutos. Não mude meus prazos."
+            value={request} onChange={(e) => setRequest(e.target.value)}
+          />
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button className="btn-primary" onClick={() => void buildPrompt()} disabled={busy !== null}>
+            {busy === 'prompt' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />} {prompt ? 'Gerar novamente' : 'Preparar prompt'}
+          </button>
+          {prompt && (
+            <>
+              <button className="btn-secondary" onClick={() => void copyPrompt()} disabled={busy !== null}><ClipboardCopy className="h-4 w-4" aria-hidden="true" /> Copiar prompt</button>
+              <button className="btn-secondary" onClick={() => downloadTextFile(`central-rotina-prompt-chatgpt-${stamp()}.txt`, prompt, 'text/plain;charset=utf-8')}><Download className="h-4 w-4" aria-hidden="true" /> Baixar .txt</button>
+            </>
+          )}
+        </div>
+
+        {prompt && (
+          <div className="mt-4">
+            <label className="label" htmlFor="chat-prompt">Prompt pronto ({prompt.length.toLocaleString('pt-BR')} caracteres)</label>
+            <textarea id="chat-prompt" ref={promptRef} readOnly className="input min-h-[220px] resize-y bg-[var(--bg-subtle)] font-mono text-xs leading-5" value={prompt} onFocus={(e) => e.currentTarget.select()} />
+            <p className="mt-1.5 text-xs text-[var(--text-muted)]">Ao focar no campo, todo o texto é selecionado para facilitar a cópia.</p>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/* ================================ IMPORTAR ================================ */
+
+function ImportPanel() {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [parsed, setParsed] = useState<ParseResult | null>(null);
+  const [sourceName, setSourceName] = useState<string | null>(null);
+  const [selected, setSelected] = useState<CategoryKey[]>([]);
+  const [mode, setMode] = useState<ImportMode>('add');
+  const [plan, setPlan] = useState<ImportPlan | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [understood, setUnderstood] = useState(false);
+  const [result, setResult] = useState<{ added: number; updated: number; skipped: number; removed: number; notes: string[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const recompute = async (nextMode: ImportMode, nextSelected: CategoryKey[], dataset: ParseResult['dataset']) => {
+    if (nextSelected.length === 0) { setPlan(null); return; }
+    try {
+      const snapshot = await collectSnapshot();
+      setPlan(planImport(dataset, nextMode, nextSelected, snapshot));
+      setConfirming(false);
+      setUnderstood(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível calcular a prévia.');
+    }
+  };
+
+  const analyzeText = async (raw: string, label?: string) => {
+    setBusy('analyze'); setError(null); setResult(null); setPlan(null); setConfirming(false); setUnderstood(false);
+    try {
+      const res = parseExchange(raw);
+      setParsed(res);
+      setSourceName(label ?? null);
+      const preselect = res.dataset.provided.filter((k) => k !== 'settings');
+      setSelected(preselect);
+      setMode('add');
+      if (res.ok) await recompute('add', preselect, res.dataset);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Falha ao analisar o conteúdo.');
+    } finally { setBusy(null); }
+  };
+
+  const analyze = () => {
+    if (!text.trim()) { setError('Cole um JSON ou escolha um arquivo .json primeiro.'); return; }
+    void analyzeText(text);
+  };
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { setError('Arquivo muito grande (limite de 5 MB).'); return; }
+    try {
+      const content = await file.text();
+      setText(content);
+      await analyzeText(content, file.name);
+    } catch {
+      setError('Não foi possível ler o arquivo.');
+    }
+  };
+
+  const toggleCategory = (k: CategoryKey) => {
+    if (!parsed) return;
+    const next = selected.includes(k) ? selected.filter((x) => x !== k) : [...selected, k];
+    setSelected(next);
+    void recompute(mode, next, parsed.dataset);
+  };
+
+  const changeMode = (m: ImportMode) => {
+    setMode(m);
+    if (parsed) void recompute(m, selected, parsed.dataset);
+  };
+
+  const apply = async () => {
+    if (!parsed || !plan || selected.length === 0) return;
+    setBusy('apply'); setError(null);
+    try {
+      const res = await applyImport(parsed.dataset, plan);
+      setResult({ added: res.added, updated: res.updated, skipped: res.skipped, removed: res.removed, notes: res.notes });
+      await refreshStores();
+      setConfirming(false); setUnderstood(false); setPlan(null);
+      await recompute(mode, selected, parsed.dataset);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Falha ao aplicar a importação. Nenhuma alteração parcial foi salva.');
+    } finally { setBusy(null); }
+  };
+
+  const errors = parsed?.issues.filter((i) => i.level === 'error') ?? [];
+  const warnings = parsed?.issues.filter((i) => i.level === 'warning') ?? [];
+  const provided = parsed?.dataset.provided ?? [];
+
+  return (
+    <div className="space-y-5">
+      <section className="card p-5 md:p-6">
+        <div className="flex items-start gap-3">
+          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-[var(--accent-muted)] text-[var(--accent)] sm:flex"><Upload className="h-5 w-5" aria-hidden="true" /></span>
+          <div>
+            <p className="section-title">Entrada de dados</p>
+            <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">Cole a resposta do ChatGPT ou envie um arquivo JSON</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
+              Aceita o JSON no formato <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">{EXCHANGE_FORMAT}</code>, inclusive dentro de um bloco de código markdown, ou um objeto simples com listas como <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">tasks</code>, <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">routines</code> e <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">events</code>. Datas em AAAA-MM-DD e horários em HH:mm.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4">
+          <label className="label" htmlFor="import-text">JSON para importar</label>
+          <textarea
+            id="import-text" className="input min-h-[170px] resize-y bg-[var(--bg-subtle)] font-mono text-xs leading-5" spellCheck={false}
+            placeholder={'{\n  "format": "central-rotina",\n  "version": 1,\n  "type": "organization_data",\n  "data": { "tasks": [ { "title": "..." } ] }\n}'}
+            value={text} onChange={(e) => { setText(e.target.value); setParsed(null); setPlan(null); setResult(null); setError(null); }}
+          />
+        </div>
+        <input ref={fileRef} type="file" accept=".json,application/json,text/plain" className="hidden" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button className="btn-primary" onClick={analyze} disabled={busy !== null}>
+            {busy === 'analyze' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ShieldCheck className="h-4 w-4" aria-hidden="true" />} Analisar prévia
+          </button>
+          <button className="btn-secondary" onClick={() => fileRef.current?.click()} disabled={busy !== null}><FolderOpen className="h-4 w-4" aria-hidden="true" /> Escolher arquivo .json</button>
+          {text && <button className="btn-ghost" onClick={() => { setText(''); setParsed(null); setPlan(null); setResult(null); setError(null); setSourceName(null); }} disabled={busy !== null}>Limpar</button>}
+          {sourceName && <span className="text-xs text-[var(--text-muted)]">Arquivo: {sourceName}</span>}
+        </div>
+        {error && <p className="callout callout-danger mt-4 text-sm text-[var(--danger)]" role="alert">{error}</p>}
+      </section>
+
+      {result && (
+        <section className="callout callout-accent" role="status">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--ok)]" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">Importação concluída e salva no banco local</p>
+              <p className="mt-1 text-sm text-[var(--text-muted)]">
+                {result.added} adicionado(s) · {result.updated} atualizado(s) · {result.skipped} ignorado(s) como duplicata{result.removed > 0 ? ` · ${result.removed} removido(s) na substituição` : ''}.
+              </p>
+              {result.notes.map((n, i) => <p key={i} className="mt-1 text-sm text-[var(--text-muted)]">{n}</p>)}
+              <p className="mt-1 text-xs text-[var(--text-muted)]">As telas do aplicativo já foram recarregadas com os dados novos.</p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {parsed && (
+        <section className="card overflow-hidden">
+          <div className="border-b border-[var(--border)] px-5 py-4 md:px-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="section-title">Prévia</p>
+              <span className={cn('badge', parsed.ok ? (warnings.length > 0 ? 'badge-warn' : 'badge-ok') : 'badge-danger')}>
+                {parsed.ok ? (warnings.length > 0 ? 'Válido com avisos' : 'Válido') : 'Inválido'}
+              </span>
+              {parsed.envelopeMeta.scope && <span className="badge badge-neutral">escopo: {parsed.envelopeMeta.scope}</span>}
+              {parsed.envelopeMeta.exportedAt && <span className="badge badge-neutral">exportado em {formatStamp(parsed.envelopeMeta.exportedAt)}</span>}
+            </div>
+            <p className="mt-1.5 text-xs text-[var(--text-muted)]">
+              Formato {parsed.envelopeMeta.format} · versão {parsed.envelopeMeta.version} · tipo {parsed.envelopeMeta.type}
+            </p>
+          </div>
+
+          {errors.length > 0 && (
+            <div className="border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--danger)_6%,transparent)] px-5 py-3 md:px-6">
+              <p className="flex items-center gap-2 text-sm font-medium text-[var(--danger)]"><AlertTriangle className="h-4 w-4" aria-hidden="true" /> {errors.length} problema(s) impediram parte dos itens</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-[var(--text-muted)]">
+                {errors.slice(0, 20).map((i, idx) => <li key={idx}>{i.category && i.category !== 'file' ? `[${CATEGORY_LABEL[i.category] ?? i.category}${i.index !== undefined ? ` #${i.index + 1}` : ''}] ` : ''}{i.message}</li>)}
+                {errors.length > 20 && <li>… e mais {errors.length - 20} erro(s).</li>}
+              </ul>
+            </div>
+          )}
+          {warnings.length > 0 && (
+            <div className="border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--warn)_7%,transparent)] px-5 py-3 md:px-6">
+              <p className="flex items-center gap-2 text-sm font-medium text-[var(--warn)]"><Info className="h-4 w-4" aria-hidden="true" /> {warnings.length} aviso(s) — itens ajustados ou ignorados</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-[var(--text-muted)]">
+                {warnings.slice(0, 12).map((i, idx) => <li key={idx}>{i.category && i.category !== 'file' ? `[${CATEGORY_LABEL[i.category] ?? i.category}${i.index !== undefined ? ` #${i.index + 1}` : ''}] ` : ''}{i.message}</li>)}
+                {warnings.length > 12 && <li>… e mais {warnings.length - 12} aviso(s).</li>}
+              </ul>
+            </div>
+          )}
+
+          {provided.length > 0 && (
+            <div className="p-5 md:p-6">
+              <p className="text-sm font-medium">1. Escolha as categorias que deseja importar</p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {provided.map((k) => {
+                  const on = selected.includes(k);
+                  return (
+                    <button key={k} type="button" aria-pressed={on} onClick={() => toggleCategory(k)} className={cn('chip', on && 'chip-active')}>
+                      <span className={cn('flex h-4 w-4 items-center justify-center rounded-[5px] border', on ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]' : 'border-[var(--border-strong)]')}>
+                        {on && <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />}
+                      </span>
+                      {CATEGORY_LABEL[k]} <span className="tabular opacity-70">({(parsed.dataset[k] as unknown[]).length})</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {provided.includes('settings') && (
+                <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">Preferências importadas: nome, horários do dia, médias mínimas e opções de notificação. O tema não é alterado por importação.</p>
+              )}
+
+              <p className="mt-5 text-sm font-medium">2. Escolha o modo de importação</p>
+              <div className="segmented mt-2" role="group" aria-label="Modo de importação">
+                {(['add', 'update', 'replace'] as ImportMode[]).map((m) => (
+                  <button key={m} type="button" aria-pressed={mode === m} className={mode === m ? 'is-active' : ''} onClick={() => changeMode(m)}>{MODE_LABEL[m]}</button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
+                {mode === 'add' && 'Adicionar: inclui somente registros novos. Itens que já existem no aplicativo são ignorados como duplicata — nada é sobrescrito.'}
+                {mode === 'update' && 'Atualizar: registros que correspondem a um item existente (mesmo título e data, ou nome) são atualizados com os dados do arquivo; os demais são adicionados.'}
+                {mode === 'replace' && 'Substituir: apaga os registros atuais apenas das categorias selecionadas e insere os do arquivo. As demais categorias não são tocadas. Exige confirmação explícita.'}
+              </p>
+
+              {mode === 'replace' && (
+                <div className="callout callout-warn mt-3 flex items-start gap-2.5 text-sm">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warn)]" aria-hidden="true" />
+                  <span>Atenção: em <strong>Substituir</strong>, os registros atuais das categorias selecionadas serão removidos e trocados pelos do arquivo. Se quiser guardar o estado atual, exporte um backup antes.</span>
+                </div>
+              )}
+
+              {selected.length === 0 ? (
+                <p className="mt-5 text-sm text-[var(--text-muted)]">Selecione ao menos uma categoria para ver o que será feito.</p>
+              ) : plan && (
+                <>
+                  <p className="mt-5 text-sm font-medium">3. Revise o que será feito</p>
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <PlanStat label="Adicionar" value={plan.totals.add} tone="ok" />
+                    <PlanStat label="Atualizar" value={plan.totals.update} tone="info" />
+                    <PlanStat label="Ignorar (duplicata)" value={plan.totals.skip} />
+                    <PlanStat label="Remover (substituir)" value={plan.totals.remove} tone={plan.totals.remove > 0 ? 'danger' : 'default'} />
+                  </div>
+
+                  <div className="mt-4 overflow-hidden rounded-[14px] border border-[var(--border)]">
+                    <div className="max-h-[260px] overflow-y-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="sticky top-0 bg-[var(--bg-muted)] text-[11px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                          <tr><th className="px-3 py-2 font-semibold">Categoria</th><th className="px-3 py-2 font-semibold">Item</th><th className="px-3 py-2 font-semibold">Ação</th><th className="hidden px-3 py-2 font-semibold md:table-cell">Motivo</th></tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--border)]">
+                          {plan.changes.slice(0, 150).map((c, i) => (
+                            <tr key={i} className="align-top">
+                              <td className="whitespace-nowrap px-3 py-2 text-xs text-[var(--text-muted)]">{CATEGORY_LABEL[c.category]}</td>
+                              <td className="px-3 py-2 text-[13px]">{c.label}</td>
+                              <td className="px-3 py-2"><span className={cn('badge', c.action === 'add' ? 'badge-ok' : c.action === 'update' ? 'badge-info' : c.action === 'remove' ? 'badge-danger' : 'badge-neutral')}>{c.action === 'add' ? 'Adicionar' : c.action === 'update' ? 'Atualizar' : c.action === 'remove' ? 'Remover' : 'Ignorar'}</span></td>
+                              <td className="hidden px-3 py-2 text-xs text-[var(--text-muted)] md:table-cell">{c.reason}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  {plan.changes.length > 150 && <p className="mt-1.5 text-xs text-[var(--text-muted)]">Mostrando os primeiros 150 de {plan.changes.length} itens do plano.</p>}
+
+                  <div className="mt-5 border-t border-[var(--border)] pt-4">
+                    {!confirming ? (
+                      <button className={cn(mode === 'replace' ? 'btn-danger' : 'btn-primary')} onClick={() => setConfirming(true)} disabled={busy !== null || (plan.totals.add + plan.totals.update + plan.totals.remove === 0)}>
+                        {mode === 'replace' ? <AlertTriangle className="h-4 w-4" aria-hidden="true" /> : <Upload className="h-4 w-4" aria-hidden="true" />}
+                        Revisar e confirmar importação
+                      </button>
+                    ) : (
+                      <div className="callout callout-accent">
+                        <p className="font-medium">Confirmar importação no modo {MODE_LABEL[mode]}?</p>
+                        <p className="mt-1 text-sm text-[var(--text-muted)]">
+                          Serão adicionados {plan.totals.add}, atualizados {plan.totals.update}, ignorados {plan.totals.skip}{plan.totals.remove > 0 ? ` e removidos ${plan.totals.remove}` : ''}. A operação é salva de uma vez no banco local.
+                        </p>
+                        {mode !== 'add' && (
+                          <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-sm">
+                            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
+                            <span>{mode === 'replace' ? 'Entendo que os registros atuais das categorias selecionadas serão substituídos pelos do arquivo.' : 'Entendo que registros existentes correspondentes serão atualizados com os dados do arquivo.'}</span>
+                          </label>
+                        )}
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button className="btn-primary" onClick={() => void apply()} disabled={busy !== null || (mode !== 'add' && !understood)}>
+                            {busy === 'apply' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Check className="h-4 w-4" aria-hidden="true" />} Confirmar e importar
+                          </button>
+                          <button className="btn-secondary" onClick={() => { setConfirming(false); setUnderstood(false); }} disabled={busy !== null}>Cancelar</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+/* ================================= BACKUP ================================= */
+
+function BackupPanel() {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ tone: 'ok' | 'danger' | 'info'; text: string } | null>(null);
+  const [text, setText] = useState('');
+  const [parsed, setParsed] = useState<ParsedBackup | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [understood, setUnderstood] = useState(false);
+  const [restored, setRestored] = useState<RestoreResult | null>(null);
+  const [integrity, setIntegrity] = useState<{ ok: boolean; counts: Record<string, number>; orphanRefs: string[] } | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const run = async (key: string, fn: () => Promise<void>) => {
+    setBusy(key); setMessage(null);
+    try { await fn(); } catch (err) { setMessage({ tone: 'danger', text: err instanceof Error ? err.message : 'Não foi possível concluir.' }); }
+    finally { setBusy(null); }
+  };
+
+  const stamp = () => new Date().toISOString().slice(0, 10);
+
+  const doExport = () => run('export', async () => {
+    const backup = await exportBackup();
+    const rows = Object.values(backup.data.tables).reduce((s, arr) => s + (arr?.length ?? 0), 0);
+    downloadTextFile(`central-rotina-backup-${stamp()}.json`, JSON.stringify(backup, null, 2), 'application/json');
+    setMessage({ tone: 'ok', text: `Backup completo gerado com ${rows} registro(s) em ${BACKUP_TABLES.length} tabelas, incluindo rotinas, registros e preferências.` });
+  });
+
+  const analyzeText = (raw: string) => {
+    setMessage(null); setRestored(null); setConfirming(false); setUnderstood(false);
+    try {
+      const res = parseBackup(raw);
+      setParsed(res);
+      if (res.ok) setMessage({ tone: res.issues.some((i) => i.level === 'error') ? 'info' : 'ok', text: `Backup lido: ${res.totalRows} registro(s). Revise e confirme para restaurar.` });
+    } catch (err) {
+      setParsed(null);
+      setMessage({ tone: 'danger', text: err instanceof Error ? err.message : 'Backup inválido.' });
+    }
+  };
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 15 * 1024 * 1024) { setMessage({ tone: 'danger', text: 'Arquivo muito grande (limite de 15 MB).' }); return; }
+    try {
+      const content = await file.text();
+      setText(content);
+      analyzeText(content);
+    } catch { setMessage({ tone: 'danger', text: 'Não foi possível ler o arquivo.' }); }
+  };
+
+  const restore = () => run('restore', async () => {
+    if (!parsed || !parsed.ok) return;
+    const res = await restoreBackup(parsed);
+    setRestored(res);
+    setConfirming(false); setUnderstood(false);
+    await refreshStores();
+    setMessage({ tone: 'ok', text: `Backup restaurado: ${res.restoredRows} registro(s) recarregados no banco local.` });
+  });
+
+  const verify = () => run('verify', async () => {
+    const res = await checkIntegrity();
+    setIntegrity(res);
+    setMessage({ tone: res.ok ? 'ok' : 'info', text: res.ok ? 'Integridade verificada: nenhuma referência órfã encontrada.' : `Integridade: ${res.orphanRefs.join('; ')}.` });
+  });
+
+  const errorCount = parsed?.issues.filter((i) => i.level === 'error').length ?? 0;
+  const warningCount = parsed?.issues.filter((i) => i.level === 'warning').length ?? 0;
+
+  return (
+    <div className="space-y-5">
+      <section className="card p-5 md:p-6">
+        <div className="flex items-start gap-3">
+          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-[var(--accent-muted)] text-[var(--accent)] sm:flex"><HardDriveDownload className="h-5 w-5" aria-hidden="true" /></span>
+          <div>
+            <p className="section-title">Cópia de segurança</p>
+            <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">Exportar backup completo</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
+              Arquivo <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">{EXCHANGE_FORMAT}</code> versão {EXCHANGE_VERSION} com <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">type: "full_backup"</code>. Inclui todas as tabelas: tarefas, trabalhos, disciplinas/notas/frequência, eventos, hábitos e registros, rotinas e registros, treinos, anotações, alarmes, plano do dia e preferências. Serve para restaurar o aplicativo por inteiro — para trocar dados com o ChatGPT, use a aba Exportar/Importar.
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button className="btn-primary" onClick={() => void doExport()} disabled={busy !== null}>
+            {busy === 'export' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <HardDriveDownload className="h-4 w-4" aria-hidden="true" />} Baixar backup (.json)
+          </button>
+          <button className="btn-secondary" onClick={() => void verify()} disabled={busy !== null}>
+            {busy === 'verify' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ShieldCheck className="h-4 w-4" aria-hidden="true" />} Verificar integridade do banco
+          </button>
+        </div>
+        {integrity && (
+          <div className={cn('callout mt-4', integrity.ok ? 'callout-accent' : 'callout-warn')}>
+            <p className="text-sm font-medium">{integrity.ok ? 'Banco local íntegro' : 'Referências órfãs encontradas'}</p>
+            {!integrity.ok && <p className="mt-1 text-sm text-[var(--text-muted)]">{integrity.orphanRefs.join(' · ')}</p>}
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {Object.entries(integrity.counts).map(([k, v]) => <span key={k} className="badge badge-neutral">{TABLE_LABEL[k as keyof typeof TABLE_LABEL] ?? k}: {v}</span>)}
+            </div>
+          </div>
+        )}
+        {message && (
+          <p className={cn('mt-3 flex items-start gap-2 text-sm', message.tone === 'danger' ? 'text-[var(--danger)]' : message.tone === 'ok' ? 'text-[var(--ok)]' : 'text-[var(--text-muted)]')} role="status">
+            {message.tone === 'danger' ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : message.tone === 'ok' ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}
+            {message.text}
+          </p>
+        )}
+      </section>
+
+      <section className="card p-5 md:p-6">
+        <div className="flex items-start gap-3">
+          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] text-[var(--warn)] sm:flex"><HardDriveUpload className="h-5 w-5" aria-hidden="true" /></span>
+          <div>
+            <p className="section-title">Restauração</p>
+            <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">Restaurar backup completo</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
+              A restauração substitui <strong>todos</strong> os dados atuais pelos do arquivo, em uma única operação. O arquivo precisa ter <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">type: "full_backup"</code> e é validado antes de qualquer alteração.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4">
+          <label className="label" htmlFor="backup-text">Conteúdo do backup</label>
+          <textarea
+            id="backup-text" className="input min-h-[130px] resize-y bg-[var(--bg-subtle)] font-mono text-xs leading-5" spellCheck={false}
+            placeholder="Cole aqui o conteúdo do arquivo central-rotina-backup-AAAA-MM-DD.json"
+            value={text} onChange={(e) => { setText(e.target.value); setParsed(null); setRestored(null); setConfirming(false); }} onBlur={() => { if (text.trim() && !parsed) analyzeText(text); }}
+          />
+        </div>
+        <input ref={fileRef} type="file" accept=".json,application/json,text/plain" className="hidden" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button className="btn-secondary" onClick={() => fileRef.current?.click()}><FolderOpen className="h-4 w-4" aria-hidden="true" /> Escolher arquivo de backup</button>
+          <button className="btn-secondary" onClick={() => analyzeText(text)} disabled={!text.trim()}>Validar conteúdo colado</button>
+        </div>
+
+        {parsed && (
+          <div className="mt-4 rounded-[16px] border border-[var(--border)] bg-[var(--bg-subtle)] p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={cn('badge', parsed.ok ? (errorCount > 0 ? 'badge-warn' : 'badge-ok') : 'badge-danger')}>
+                {parsed.ok ? (errorCount > 0 ? 'Backup com problemas em algumas linhas' : warningCount > 0 ? 'Backup válido com avisos' : 'Backup válido') : 'Backup inválido'}
+              </span>
+              {parsed.exportedAt && <span className="badge badge-neutral">gerado em {formatStamp(parsed.exportedAt)}</span>}
+              <span className="badge badge-neutral">{parsed.totalRows} registro(s)</span>
+            </div>
+            {parsed.issues.length > 0 && (
+              <ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-5 text-[var(--text-muted)]">
+                {parsed.issues.slice(0, 15).map((i, idx) => <li key={idx} className={i.level === 'error' ? 'text-[var(--danger)]' : 'text-[var(--warn)]'}>{i.message}</li>)}
+                {parsed.issues.length > 15 && <li>… e mais {parsed.issues.length - 15} aviso(s).</li>}
+              </ul>
+            )}
+            {parsed.ok && (
+              <>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {BACKUP_TABLES.filter((t) => (parsed.counts[t] ?? 0) > 0).map((t) => (
+                    <span key={t} className="badge badge-neutral">{TABLE_LABEL[t]}: {parsed.counts[t]}</span>
+                  ))}
+                </div>
+                <div className="mt-4 border-t border-[var(--border)] pt-4">
+                  {!confirming ? (
+                    <button className="btn-danger" onClick={() => setConfirming(true)} disabled={busy !== null}>
+                      <AlertTriangle className="h-4 w-4" aria-hidden="true" /> Restaurar este backup…
+                    </button>
+                  ) : (
+                    <div className="callout callout-danger">
+                      <p className="font-semibold text-[var(--danger)]">Substituir todos os dados atuais pelos do backup?</p>
+                      <p className="mt-1 text-sm text-[var(--text-muted)]">
+                        Todos os registros atuais do aplicativo serão apagados e trocados pelos {parsed.totalRows} registro(s) deste arquivo. Essa ação não pode ser desfeita. Se precisar do estado atual, exporte um backup antes de continuar.
+                      </p>
+                      <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-sm">
+                        <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
+                        <span>Entendo que todos os dados atuais serão substituídos.</span>
+                      </label>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button className="btn-danger" onClick={() => void restore()} disabled={busy !== null || !understood}>
+                          {busy === 'restore' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-4 w-4" aria-hidden="true" />} Restaurar e substituir tudo
+                        </button>
+                        <button className="btn-secondary" onClick={() => { setConfirming(false); setUnderstood(false); }} disabled={busy !== null}>Cancelar</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {restored && (
+          <div className="callout callout-accent mt-4" role="status">
+            <p className="font-medium">Backup restaurado com sucesso</p>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">{restored.restoredRows} registro(s) recarregados. As telas já exibem os dados restaurados.</p>
+          </div>
+        )}
+        {!parsed && message && (
+          <p className={cn('mt-3 flex items-start gap-2 text-sm', message.tone === 'danger' ? 'text-[var(--danger)]' : message.tone === 'ok' ? 'text-[var(--ok)]' : 'text-[var(--text-muted)]')} role="status">
+            <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> {message.text}
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/* ------------------------------- auxiliares ------------------------------- */
+
+function PlanStat({ label, value, tone = 'default' }: { label: string; value: number; tone?: 'default' | 'ok' | 'info' | 'danger' }) {
+  const cls = tone === 'ok' ? 'text-[var(--ok)]' : tone === 'info' ? 'text-[var(--info)]' : tone === 'danger' ? 'text-[var(--danger)]' : 'text-[var(--text)]';
+  return (
+    <div className="rounded-[12px] border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2.5">
+      <p className={cn('text-xl font-semibold tabular leading-none', cls)}>{value}</p>
+      <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">{label}</p>
+    </div>
+  );
+}
+
+function formatStamp(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+void CATEGORY_KEYS;
+void useMemo;
+void X;

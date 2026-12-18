@@ -1,0 +1,195 @@
+﻿import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAppStore } from '@/stores/appStore';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { exportBackup } from '@/services/backup';
+import { downloadTextFile } from '@/services/dataTransfer';
+
+interface PrefForm {
+  userName: string;
+  dayStart: string;
+  sleepTime: string;
+  minGrade: string;
+  attendance: string;
+  notifications: boolean;
+  sound: boolean;
+  vibration: boolean;
+}
+
+const fromValues = (v: Record<string, string>): PrefForm => ({
+  userName: v.user_name ?? '',
+  dayStart: v.day_start || '06:00',
+  sleepTime: v.sleep_time || '22:30',
+  minGrade: v.academic_min_grade || '6',
+  attendance: v.attendance_min_percent || '75',
+  notifications: v.notifications_enabled !== 'false',
+  sound: v.sound_enabled !== 'false',
+  vibration: v.vibration_enabled !== 'false',
+});
+
+export function SettingsPage() {
+  const theme = useAppStore((s) => s.theme);
+  const setTheme = useAppStore((s) => s.setTheme);
+  const values = useSettingsStore((s) => s.values);
+  const setSetting = useSettingsStore((s) => s.setSetting);
+
+  const [form, setForm] = useState<PrefForm>(() => fromValues(values));
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => { setForm(fromValues(values)); }, [values]);
+
+  const update = <K extends keyof PrefForm>(key: K, value: PrefForm[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setSaved(false);
+    setError(null);
+  };
+
+  const handleTheme = async (next: 'dark' | 'light') => {
+    setTheme(next);
+    await setSetting('theme', next);
+  };
+
+  const savePreferences = async () => {
+    const grade = Number(form.minGrade.replace(',', '.'));
+    const attendance = Number(form.attendance);
+    if (!form.dayStart || !form.sleepTime) { setError('Informe o início do dia e a hora de dormir.'); return; }
+    if (form.dayStart >= form.sleepTime) { setError('O início do dia precisa ser antes da hora de dormir.'); return; }
+    if (Number.isNaN(grade) || grade < 0 || grade > 10) { setError('A média mínima deve estar entre 0 e 10.'); return; }
+    if (Number.isNaN(attendance) || attendance < 0 || attendance > 100) { setError('A frequência mínima deve estar entre 0 e 100%.'); return; }
+    setError(null); setSaving(true);
+    try {
+      await setSetting('user_name', form.userName.trim().slice(0, 60));
+      await setSetting('day_start', form.dayStart);
+      await setSetting('sleep_time', form.sleepTime);
+      await setSetting('academic_min_grade', String(grade));
+      await setSetting('attendance_min_percent', String(Math.round(attendance)));
+      await setSetting('notifications_enabled', form.notifications ? 'true' : 'false');
+      await setSetting('sound_enabled', form.sound ? 'true' : 'false');
+      await setSetting('vibration_enabled', form.vibration ? 'true' : 'false');
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível salvar as preferências.');
+    } finally { setSaving(false); }
+  };
+
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupDone, setBackupDone] = useState<string | null>(null);
+
+  const exportBackupFile = async () => {
+    setBackupBusy(true); setBackupDone(null);
+    try {
+      const backup = await exportBackup();
+      const rows = Object.values(backup.data.tables).reduce((s, arr) => s + (arr?.length ?? 0), 0);
+      downloadTextFile(`central-rotina-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup, null, 2), 'application/json');
+      setBackupDone(`Backup gerado com ${rows} registro(s).`);
+    } catch (err) {
+      setBackupDone(err instanceof Error ? err.message : 'Não foi possível exportar o backup.');
+    } finally { setBackupBusy(false); }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <p className="section-title">Sistema</p>
+        <h1 className="page-title mt-2">Configurações</h1>
+        <p className="mt-2 text-sm text-[var(--text-muted)]">Ajuste preferências locais e mantenha seus dados sob controle.</p>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="card p-5">
+          <p className="section-title">Aparência</p>
+          <h2 className="mt-2 text-lg font-semibold">Tema da interface</h2>
+          <p className="mt-2 text-sm text-[var(--text-muted)]">Escuro por padrão, com alternativa clara para diferentes ambientes.</p>
+          <div className="mt-4 flex gap-2">
+            <button className={theme === 'dark' ? 'btn-primary' : 'btn-secondary'} onClick={() => void handleTheme('dark')} aria-pressed={theme === 'dark'}>Escuro</button>
+            <button className={theme === 'light' ? 'btn-primary' : 'btn-secondary'} onClick={() => void handleTheme('light')} aria-pressed={theme === 'light'}>Claro</button>
+          </div>
+        </section>
+
+        <section className="card p-5">
+          <p className="section-title">Dados</p>
+          <h2 className="mt-2 text-lg font-semibold">Backup local</h2>
+          <p className="mt-2 text-sm leading-6 text-[var(--text-muted)]">
+            Seus dados são armazenados localmente (SQLite no app / armazenamento local no navegador). Exporte um backup JSON quando quiser.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button className="btn-primary" onClick={() => void exportBackupFile()} disabled={backupBusy}>{backupBusy ? 'Gerando...' : 'Exportar backup (JSON)'}</button>
+            <Link to="/dados" className="btn-secondary">Importar, restaurar e ChatGPT</Link>
+            <Link to="/relatorios" className="btn-ghost">Ver relatórios</Link>
+          </div>
+          {backupDone && <p className="mt-3 text-sm text-[var(--text-muted)]" role="status">{backupDone}</p>}
+          <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">
+            O backup completo inclui tarefas, trabalhos, disciplinas e notas, agenda, hábitos, rotinas e registros, treinos, anotações, alarmes, plano do dia e preferências. A importação com prévia e confirmação fica em <Link to="/dados" className="font-medium text-[var(--accent)] hover:underline">Dados &amp; IA</Link>.
+          </p>
+        </section>
+
+        <section className="card p-5 lg:col-span-2">
+          <p className="section-title">Preferências</p>
+          <h2 className="mt-2 text-lg font-semibold">Rotina, estudos e notificações</h2>
+          <p className="mt-2 text-sm leading-6 text-[var(--text-muted)]">
+            O plano do dia usa o início do dia e a hora de dormir para sugerir horários livres. As médias e a frequência mínimas servem de referência nos módulos acadêmicos.
+          </p>
+
+          <form className="mt-5 space-y-5" onSubmit={(e) => { e.preventDefault(); void savePreferences(); }}>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <label className="label" htmlFor="set-name">Seu nome (ou apelido)</label>
+                <input id="set-name" className="input" placeholder="Ex.: Ana" value={form.userName} onChange={(e) => update('userName', e.target.value)} maxLength={60} />
+                <p className="mt-1.5 text-xs text-[var(--text-muted)]">Usado na saudação do painel. Opcional.</p>
+              </div>
+              <div>
+                <label className="label" htmlFor="set-start">Início do dia</label>
+                <input id="set-start" type="time" className="input" value={form.dayStart} onChange={(e) => update('dayStart', e.target.value)} />
+                <p className="mt-1.5 text-xs text-[var(--text-muted)]">O plano não sugere blocos antes deste horário.</p>
+              </div>
+              <div>
+                <label className="label" htmlFor="set-sleep">Hora de dormir</label>
+                <input id="set-sleep" type="time" className="input" value={form.sleepTime} onChange={(e) => update('sleepTime', e.target.value)} />
+                <p className="mt-1.5 text-xs text-[var(--text-muted)]">O plano encerra os blocos antes deste horário.</p>
+              </div>
+              <div>
+                <label className="label" htmlFor="set-grade">Média mínima padrão</label>
+                <input id="set-grade" className="input" inputMode="decimal" value={form.minGrade} onChange={(e) => update('minGrade', e.target.value)} />
+                <p className="mt-1.5 text-xs text-[var(--text-muted)]">Cada disciplina pode ter a própria média mínima.</p>
+              </div>
+              <div>
+                <label className="label" htmlFor="set-att">Frequência mínima (%)</label>
+                <input id="set-att" className="input" inputMode="numeric" value={form.attendance} onChange={(e) => update('attendance', e.target.value)} />
+                <p className="mt-1.5 text-xs text-[var(--text-muted)]">Referência para o alerta de frequência em Estudos.</p>
+              </div>
+            </div>
+
+            <div className="rounded-[14px] border border-[var(--border)] bg-[var(--bg-muted)] p-4">
+              <p className="text-sm font-medium">Notificações e alarmes</p>
+              <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
+                Preferências salvas para os alarmes nativos do Android. No navegador (PC) notificações e alarmes não disparam.
+              </p>
+              <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-6">
+                <label className="flex cursor-pointer items-center gap-3 text-sm">
+                  <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={form.notifications} onChange={(e) => update('notifications', e.target.checked)} />
+                  Notificações ativadas
+                </label>
+                <label className="flex cursor-pointer items-center gap-3 text-sm">
+                  <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={form.sound} onChange={(e) => update('sound', e.target.checked)} />
+                  Som
+                </label>
+                <label className="flex cursor-pointer items-center gap-3 text-sm">
+                  <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={form.vibration} onChange={(e) => update('vibration', e.target.checked)} />
+                  Vibração
+                </label>
+              </div>
+            </div>
+
+            {error && <p className="text-sm text-[var(--danger)]" role="alert">{error}</p>}
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Salvando...' : 'Salvar preferências'}</button>
+              {saved && <span className="text-sm text-[var(--ok)]" role="status">Preferências salvas neste dispositivo.</span>}
+            </div>
+          </form>
+        </section>
+      </div>
+    </div>
+  );
+}

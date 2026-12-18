@@ -1,0 +1,196 @@
+﻿# Central de Rotina
+
+Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em clareza e uso amigável para pessoas com TDAH. Roda no navegador (PC, para teste/desenvolvimento) e como app Android via Capacitor.
+
+## Funcionalidades
+
+- **Meu dia (painel)**: saudação dinâmica, indicadores do dia, seção **"Preciso da sua atenção"** com fatos reais (atrasos, conflitos de horário, prazos próximos, hábitos negligenciados, dia sobrecarregado), foco atual ("Foco agora") com concluir/adiar, captura rápida de tarefa, marcação rápida de hábitos, plano do dia inteligente, linha do tempo (rotina + agenda) e demais prioridades.
+- **Planejamento e rotinas**: rotinas por dia da semana com atividades de início/fim (foco, estudo, refeição, exercício, pausa, personalizada), pausa/retomada da rotina, registros por atividade (**Feita**, **Ignorar**, **Adiar** com novo horário), visão **Meu dia**, **Próximos 7 dias** (carga de cada dia) e **Rotinas**. A carga do dia, conflitos, períodos livres e sugestões são calculados por regras locais.
+- **Plano do dia inteligente (local)**: analisa tarefas, trabalhos, hábitos, eventos e rotinas reais e sugere blocos de foco nos horários livres entre "agora" e a hora de dormir, respeitando a duração estimada das tarefas. A sugestão é sempre revisada por você antes de salvar. Nunca altera prazos nem apaga tarefas.
+- **Tarefas**: CRUD, subtarefas, prioridade, categoria, prazo, hora, **duração estimada (min)**, filtros, busca e captura rápida.
+- **Agenda**: eventos (aula, prova, trabalho, compromisso, treino…) nas visões Dia e Semana.
+- **Estudos**: disciplinas, avaliações, notas (inclusive "não avaliada"), regras de média por disciplina (ponderada, aritmética, soma, fórmula personalizada), frequência e situação.
+- **Trabalhos**: entregas com prazo, prioridade, status, etapas e progresso.
+- **Hábitos**: frequência diária ou semanal, marcação em um toque, consistência de 30 dias e histórico.
+- **Treinos**: treinos por dia da semana, exercícios (séries, repetições, carga, descanso) e registro de sessões.
+- **Anotações**: notas com categoria, tags, busca, filtro e fixar no topo.
+- **Alarmes**: cadastro/edição, ativação, repetição por dias da semana. No **Android** agenda notificações locais nativas; no **navegador** apenas salva o cadastro, sem simular alarme.
+- **Relatórios**: período de 7/30/90 dias com tarefas concluídas por dia, pendências, trabalhos, médias e frequência, hábitos, treinos e eventos — usando somente dados reais.
+- **Dados & IA**: exportação em JSON/CSV (tudo, tarefas, rotinas, hábitos, compromissos, informações acadêmicas ou por período), **Preparar para o ChatGPT**, **Importar do ChatGPT** (colar ou arquivo) com prévia/confirmação e **backup completo** com restauração.
+- **Configurações**: tema claro/escuro, nome, início do dia, hora de dormir, médias/frequência mínimas, preferências de notificação e atalho para exportar backup.
+
+- **Bloqueios fixos** (`/bloqueios`): aulas, ônibus, igreja, descanso e indisponibilidade como compromissos recorrentes da semana (entidade própria, não tarefa). O planejador do dia nunca agenda tarefas nesses horários.
+- **Caixa de entrada** (`/caixa`): captura rápida de ideias e posterior triagem para tarefa, evento, nota ou projeto.
+- **Projetos** (`/projetos`): nome, objetivo, etapas, prazo, progresso, notas e tarefas vinculadas (`tasks.project_id`, sem duplicar tarefas). Visões ativos/pausados/concluídos.
+- **Revisão e Histórico** (`/revisao`, `/historico`): fechamento do dia e da semana com dados reais; registro das ações importantes.
+- **Notas por unidade (SUAP)** em Estudos: 3 unidades × 3 avaliações de 10,0, com subdivisões, média por unidade e média geral.
+- **Glow Up** (`/glowup`): perfil de rosto/cabelo, sugestões de cortes, favoritos, próximo corte, orçamento e rotina mínima de autocuidado.
+- **Assistente local**: mini chatbot flutuante que responde sobre tarefas, atrasos, agenda, notas, trabalhos, hábitos, projetos e anotações usando apenas os dados salvos no aparelho (sem IA externa).
+- **Assistente e busca global**: `Ctrl+K` (ou `/`) abre a busca em tarefas, disciplinas, notas, projetos, hábitos, eventos e trabalhos.
+
+## Interface
+
+- Layout desktop com barra lateral fixa e layout **mobile-first** com navegação inferior (Início, Tarefas, Rotina, Agenda, Menu), áreas seguras e alvos de toque confortáveis (≥ 44 px).
+- Temas claro e escuro com tokens de cor semânticos, tipografia Inter, componentes consistentes (botões, campos, cartões, chips, modais, estados vazios) e respeito a `prefers-reduced-motion`.
+- Rotas: `/` (Meu dia), `/tarefas`, `/planejamento`, `/agenda`, `/bloqueios`, `/caixa`, `/projetos`, `/estudos`, `/trabalhos`, `/habitos`, `/treinos`, `/anotacoes`, `/glowup`, `/alarmes`, `/revisao`, `/relatorios`, `/historico`, `/dados`, `/configuracoes`, `/menu`.
+- **Backup completo** (`/dados`) inclui as novas tabelas (projetos, etapas, notas de projeto, caixa de entrada, bloqueios fixos, histórico e materiais). A troca via JSON/ChatGPT mantém `version: 1` para as categorias originais; use o backup para copiar/restaurar tudo entre aparelhos.
+
+## Stack
+
+React + TypeScript + Vite + Tailwind CSS + React Router + Zustand + React Hook Form + Zod. Ícones `lucide-react` e fonte `@fontsource-variable/inter`. Banco local com adapter duplo:
+
+- **Android nativo**: `@capacitor-community/sqlite`.
+- **Web/PC**: SQLite via `sql.js` (WASM local), com snapshot persistido em `localStorage` (`central_rotina_sqlite_v1`).
+
+## Como executar (PC)
+
+```bash
+npm install
+npm run dev
+```
+
+Build e pré-visualização:
+
+```bash
+npm run build
+npm run preview
+```
+
+Verificação de tipos e testes:
+
+```bash
+npm run lint
+npm run test
+```
+
+## Android (Capacitor)
+
+Pré-requisitos: Android Studio, JDK e SDK Android configurados.
+
+```bash
+npm run build
+npx cap sync android
+npx cap open android
+```
+
+Ou pelos scripts: `npm run cap:sync`, `npm run cap:open`.
+
+### Alarmes no Android
+
+- O agendamento usa `@capacitor/local-notifications`, com permissões `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK` e `VIBRATE` no manifesto.
+- Permita notificações quando o app pedir. Em alguns aparelhos pode ser necessário liberar "Alarmes e lembretes" e desativar a otimização de bateria para maior pontualidade.
+- A tela de Alarmes tem um botão de notificação de teste (5 segundos) visível apenas no app nativo.
+- **Validação em aparelho físico é obrigatória.** O navegador não dispara alarmes nem notificações nativas.
+
+## Dados & IA
+
+Tudo é processado e salvo localmente neste aparelho. O aplicativo **não** envia dados a servidores e **não** possui integração automática com a API do ChatGPT: o fluxo é manual (copiar/colar ou baixar/escolher arquivo JSON).
+
+### Formato de intercâmbio (`organization_data`)
+
+```json
+{
+  "format": "central-rotina",
+  "version": 1,
+  "type": "organization_data",
+  "exportedAt": "2026-12-16T12:00:00.000Z",
+  "source": "central-rotina",
+  "scope": "all",
+  "data": {
+    "tasks": [],
+    "routines": [],
+    "events": [],
+    "habits": [],
+    "assignments": [],
+    "subjects": [],
+    "notes": [],
+    "workouts": [],
+    "alarms": [],
+    "planBlocks": [],
+    "settings": []
+  }
+}
+```
+
+- `format` deve ser `"central-rotina"`; `version` é `1` (versões mais novas são rejeitadas com orientação para atualizar o app).
+- `data` contém listas; cada categoria é opcional. Também é aceito um objeto simples na raiz com essas listas (ex.: `{ "tasks": [...], "events": [...] }`) e JSON dentro de bloco markdown ```` ```json ```` com texto ao redor — útil para respostas do ChatGPT.
+- Datas em `AAAA-MM-DD` e horários em `HH:mm` (24h). Valores em português e sinônimos comuns (`titulo`, `prazo`, `prioridade`, `urgente`, `estudos`, `prova`, `pausa`…) são normalizados. Datas inválidas viram aviso (e `null` quando aplicável), prioridades/categorias desconhecidas caem no padrão.
+- Campos principais por categoria (todos com `title`/`name` obrigatório; itens sem título ou inválidos geram erro na prévia e não bloqueiam os demais):
+  - **tasks**: `title`, `description`, `category` (`school|study|home|personal|workout|other`), `priority` (`low|medium|high|urgent`), `status` (`pending|in_progress|completed|postponed|cancelled`), `dueDate`, `dueTime`, `estimatedMinutes`, `subtasks: [{ title, completed }]`.
+  - **routines**: `title`, `description`, `daysOfWeek` (0=domingo … 6=sábado), `activities: [{ title, startTime, endTime, kind: focus|study|meal|exercise|rest|custom, notes }]`.
+  - **events**: `title`, `type` (`class|exam|assignment|appointment|workout|personal|other`), `startDate`, `startTime`, `endTime`, `location`, `description`.
+  - **habits**: `name`, `category`, `frequency` (`daily|weekly`), `weekdays`, `time`, `targetCount`.
+  - **assignments**: `title`, `subjectName` (disciplina criada automaticamente se não existir), `dueDate`, `priority`, `status` (`not_started|in_progress|waiting|review|completed|delivered`), `steps: [{ title, completed }]`.
+  - **subjects**: `name`, `teacherName`, `minGrade`, `grades: [{ name, score, maxScore, weight }]`.
+  - **notes**: `title`, `content`, `category`, `tags`, `pinned`.
+  - **workouts**: `name`, `weekday`, `exercises: [{ name, setsCount, reps, weight }]`.
+  - **alarms** / **planBlocks** / **settings**: exportados e importáveis; o tema não é alterado pela importação.
+
+### Exportar
+
+- Escopos: **Tudo**, **Somente tarefas**, **Somente rotinas**, **Somente hábitos**, **Somente compromissos**, **Somente informações acadêmicas** (disciplinas, notas, frequência, trabalhos) ou **Por período** (datas inicial/final).
+- **Baixar JSON** (envelope acima), **Copiar JSON**, **Baixar CSV** (separado por `;`, com BOM e acentuação, compatível com Excel pt-BR; colunas padronizadas por categoria: categoria, identificador, título, data, horário, prioridade, status, detalhes).
+
+### Preparar para o ChatGPT
+
+- O botão **Preparar prompt** monta um texto com as instruções do formato, um retrato dos dados atuais (envelope `organization_data`) e o seu pedido opcional (ex.: "distribua minhas tarefas atrasadas em blocos de 30 a 50 minutos sem mudar os prazos").
+- Copie o prompt, cole no ChatGPT, peça o que precisa e traga o JSON devolvido para **Importar do ChatGPT**. Nada é enviado automaticamente.
+
+### Importar do ChatGPT
+
+1. Cole o JSON (ou parte da resposta) ou escolha um arquivo `.json` e clique em **Analisar prévia**.
+2. A prévia valida formato/versão, mostra erros e avisos por item/categoria, duplicatas dentro do arquivo e as categorias encontradas com suas contagens. Você escolhe quais categorias importar.
+3. Escolha o modo:
+   - **Adicionar**: inclui somente registros novos; itens que já existem (mesma chave de duplicidade) são ignorados. Nada é sobrescrito.
+   - **Atualizar**: registros que correspondem a um item existente são atualizados com os dados do arquivo; os demais são adicionados. Exige marcar a ciência na confirmação.
+   - **Substituir**: remove os registros atuais **apenas das categorias selecionadas** e insere os do arquivo. Exige confirmação explícita com caixa de ciência. As demais categorias não são tocadas.
+4. A revisão lista cada ação (`Adicionar`, `Atualizar`, `Ignorar`, `Remover`) com categoria, item e motivo. Só ao clicar em **Revisar e confirmar importação** e depois **Confirmar e importar** as alterações são gravadas.
+5. A gravação ocorre em uma única transação (`db.batch`); em caso de falha, nada é parcialmente salvo. Ao final é exibido o relatório (adicionados, atualizados, ignorados, removidos) e as telas são recarregadas.
+
+Chaves de duplicidade: tarefas e trabalhos usam título normalizado + prazo; eventos usam título + data + horário inicial; hábitos, rotinas, disciplinas e treinos usam o nome/título normalizado; anotações usam título + início do conteúdo; alarmes usam rótulo + horário + dias; notas usam nome; blocos do plano usam data + início + título.
+
+### Backup completo e restauração
+
+- Em **Dados & IA → Backup completo** (ou em Configurações) é possível **baixar um backup completo** no envelope:
+
+```json
+{
+  "format": "central-rotina",
+  "version": 1,
+  "type": "full_backup",
+  "exportedAt": "2026-12-16T12:00:00.000Z",
+  "source": "central-rotina",
+  "data": { "tables": { "tasks": [], "routines": [], "routine_activities": [], "routine_logs": [] } }
+}
+```
+
+- O backup inclui todas as tabelas: preferências, blocos do plano, tarefas, subtarefas, eventos, disciplinas, regras de avaliação, notas, frequência, trabalhos, etapas, hábitos, registros de hábitos, alarmes, anotações, treinos, exercícios, sessões, rotinas, atividades de rotina e registros de rotina.
+- A restauração aceita apenas `type: "full_backup"`, valida versão, estrutura e registros antes de qualquer alteração (arquivos de `organization_data` são rejeitados com orientação para usar a importação), mostra a contagem por tabela e exige confirmação com caixa de ciência. Ela **substitui todos os dados atuais** em uma única transação e recarrega as telas.
+- **Verificar integridade do banco** examina referências entre tabelas e informa contagens e eventuais referências órfãs.
+- Para recomeçar do zero no navegador, limpe a chave `central_rotina_sqlite_v1` do `localStorage`.
+
+## Estrutura
+
+```text
+src/
+  app/          bootstrap e rotas
+  components/   componentes compartilhados (BottomNav, SmartPlanCard, etc.)
+  database/     adapter SQLite, schema, migrações e batch transacional
+  features/     componentes de tarefas
+  layouts/      shell desktop/mobile (AppLayout)
+  pages/        telas dos módulos (inclui PlanningPage, DataPage)
+  services/     regras e acesso a dados (smartPlanner, routineEngine, dataTransfer, backup, ...)
+  stores/       estado Zustand
+  styles/       tokens e estilos globais
+  types/        tipos TypeScript
+  utils/        datas, rótulos e helpers
+android/        projeto Android gerado pelo Capacitor
+```
+
+## Limitações conhecidas
+
+- Notificações/alarmes reais só no Android; no navegador o cadastro fica salvo, mas não dispara.
+- Soneca e ações personalizadas de alarme ainda não implementadas.
+- O motor de organização é local e baseado em regras (sem IA generativa ou serviço externo). O ChatGPT entra apenas como copiar/colar manual.
+- A verificação de integridade do backup cobre referências entre tabelas; não é um teste de hardware/armazenamento.
+- Cobertura de testes automatizados cobre prioridades, motor do plano do dia, motor de rotinas e carga do dia, parsing/plano de importação, CSV, prompt do ChatGPT e leitura de backup; o restante foi validado por build, tipos e uso no navegador (Android nativo depende de aparelho físico).

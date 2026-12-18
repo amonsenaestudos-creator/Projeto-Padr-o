@@ -1,0 +1,175 @@
+﻿import { useEffect, useState } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { AppLayout } from '@/layouts/AppLayout';
+import { DashboardPage } from '@/pages/DashboardPage';
+import { TasksPage } from '@/pages/TasksPage';
+import { AgendaPage } from '@/pages/AgendaPage';
+import { StudiesPage } from '@/pages/StudiesPage';
+import { MenuPage } from '@/pages/MenuPage';
+import { SettingsPage } from '@/pages/SettingsPage';
+import { HabitsPage } from '@/pages/HabitsPage';
+import { WorkoutsPage } from '@/pages/WorkoutsPage';
+import { NotesPage } from '@/pages/NotesPage';
+import { AlarmsPage } from '@/pages/AlarmsPage';
+import { AssignmentsPage } from '@/pages/AssignmentsPage';
+import { ReportsPage } from '@/pages/ReportsPage';
+import { PlanningPage } from '@/pages/PlanningPage';
+import { DataPage } from '@/pages/DataPage';
+import { InboxPage } from '@/pages/InboxPage';
+import { ProjectsPage } from '@/pages/ProjectsPage';
+import { ReviewPage } from '@/pages/ReviewPage';
+import { HistoryPage } from '@/pages/HistoryPage';
+import { GlowUpPage } from '@/pages/GlowUpPage';
+import { FixedBlocksPage } from '@/pages/FixedBlocksPage';
+import { FinancePage } from '@/pages/FinancePage';
+import { LearningPage } from '@/pages/LearningPage';
+import { LeisurePage } from '@/pages/LeisurePage';
+import { JournalPage } from '@/pages/JournalPage';
+import { db } from '@/database/database';
+import { useAppStore } from '@/stores/appStore';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { useTaskStore } from '@/stores/taskStore';
+import { useFixedBlockStore } from '@/stores/fixedBlockStore';
+import { useProjectStore } from '@/stores/projectStore';
+import { useInboxStore } from '@/stores/inboxStore';
+
+export function App() {
+  const theme = useAppStore((s) => s.theme);
+  const setReady = useAppStore((s) => s.setReady);
+  const setDbError = useAppStore((s) => s.setDbError);
+  const ready = useAppStore((s) => s.ready);
+  const dbError = useAppStore((s) => s.dbError);
+  const loadSettings = useSettingsStore((s) => s.load);
+  const loadTasks = useTaskStore((s) => s.load);
+  const [slowInit, setSlowInit] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+  }, [theme]);
+
+  useEffect(() => {
+    // Em React StrictMode (dev) o efeito roda duas vezes: cada execução mantém o próprio
+    // controle de montagem, e db.init() é idempotente (promessa compartilhada).
+    let mounted = true;
+    const slowTimer = window.setTimeout(() => {
+      if (mounted) setSlowInit(true);
+    }, 5000);
+
+    (async () => {
+      try {
+        await db.init();
+        await loadSettings();
+        // Apply persisted theme preference if present
+        const savedTheme = useSettingsStore.getState().values.theme;
+        if (savedTheme === 'light' || savedTheme === 'dark') {
+          useAppStore.getState().setTheme(savedTheme);
+        }
+        await loadTasks();
+        void Promise.allSettled([
+          useFixedBlockStore.getState().load(),
+          useProjectStore.getState().load(),
+          useInboxStore.getState().load(),
+        ]);
+        if (mounted) setReady(true);
+      } catch (err) {
+        console.error('Erro ao inicializar app:', err);
+        if (mounted) {
+          setDbError(err instanceof Error ? err.message : 'Falha ao inicializar o banco de dados local.');
+          setReady(true);
+        }
+      } finally {
+        window.clearTimeout(slowTimer);
+      }
+    })();
+
+    return () => {
+      mounted = false;
+      window.clearTimeout(slowTimer);
+    };
+  }, [loadSettings, loadTasks, setDbError, setReady]);
+
+  if (!ready) {
+    return (
+      <div className="app-shell flex min-h-screen items-center justify-center bg-[var(--bg)] px-6 text-[var(--text)]">
+        <div className="w-full max-w-md text-center">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--bg-elev)] shadow-soft">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)]">
+              <span className="text-sm font-bold tracking-tight">CR</span>
+            </div>
+          </div>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">Central de Rotina</p>
+          <h1 className="mt-3 text-2xl font-semibold tracking-tight">Preparando seu espaço</h1>
+          <p className="mt-2 text-sm text-[var(--text-muted)]">Carregando banco de dados local e preferências.</p>
+
+          <div className="mx-auto mt-6 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-[var(--bg-muted)]">
+            <div className="h-full w-1/3 animate-pulse rounded-full bg-[var(--accent)]" />
+          </div>
+
+          {slowInit && (
+            <div className="mt-6 card-flat p-4 text-left">
+              <p className="text-sm font-medium">Isso está demorando mais que o esperado</p>
+              <p className="mt-1 text-sm text-[var(--text-muted)]">
+                O armazenamento local pode estar inicializando lentamente no navegador. Se continuar travado, tente recarregar a página.
+              </p>
+              <button className="btn-secondary mt-3" onClick={() => window.location.reload()}>
+                Recarregar
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (dbError) {
+    return (
+      <div className="app-shell flex min-h-screen items-center justify-center bg-[var(--bg)] px-6 text-[var(--text)]">
+        <div className="card w-full max-w-lg p-6">
+          <p className="section-title">Inicialização</p>
+          <h1 className="mt-2 text-xl font-semibold">Não foi possível iniciar o banco local</h1>
+          <p className="mt-2 text-sm text-[var(--text-muted)]">
+            O aplicativo precisa do armazenamento local para funcionar. Nenhum dado foi apagado intencionalmente.
+          </p>
+          <pre className="callout callout-danger mt-4 overflow-auto whitespace-pre-wrap break-words text-xs text-[var(--danger)]">{dbError}</pre>
+          <div className="mt-4 flex gap-2">
+            <button className="btn-primary" onClick={() => window.location.reload()}>
+              Tentar novamente
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Routes>
+      <Route element={<AppLayout />}>
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/tarefas" element={<TasksPage />} />
+        <Route path="/agenda" element={<AgendaPage />} />
+        <Route path="/estudos" element={<StudiesPage />} />
+        <Route path="/menu" element={<MenuPage />} />
+        <Route path="/planejamento" element={<PlanningPage />} />
+        <Route path="/dados" element={<DataPage />} />
+        <Route path="/configuracoes" element={<SettingsPage />} />
+        <Route path="/habitos" element={<HabitsPage />} />
+        <Route path="/treinos" element={<WorkoutsPage />} />
+        <Route path="/anotacoes" element={<NotesPage />} />
+        <Route path="/alarmes" element={<AlarmsPage />} />
+        <Route path="/trabalhos" element={<AssignmentsPage />} />
+        <Route path="/relatorios" element={<ReportsPage />} />
+        <Route path="/caixa" element={<InboxPage />} />
+        <Route path="/projetos" element={<ProjectsPage />} />
+        <Route path="/revisao" element={<ReviewPage />} />
+        <Route path="/historico" element={<HistoryPage />} />
+        <Route path="/glowup" element={<GlowUpPage />} />
+        <Route path="/bloqueios" element={<FixedBlocksPage />} />
+        <Route path="/financas" element={<FinancePage />} />
+        <Route path="/desenvolvimento" element={<LearningPage />} />
+        <Route path="/lazer" element={<LeisurePage />} />
+        <Route path="/diario" element={<JournalPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}

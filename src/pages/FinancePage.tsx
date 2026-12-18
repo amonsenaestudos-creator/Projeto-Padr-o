@@ -1,0 +1,234 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowDownLeft, ArrowUpRight, PiggyBank, Plus, Target, Trash2, Wallet } from 'lucide-react';
+import {
+  addGoal, addTransaction, catLabel, contributeGoal, deleteGoal, deleteTransaction, EXPENSE_CATEGORIES, INCOME_CATEGORIES,
+  listBudgets, listGoals, listTransactions, METHOD_PT, removeBudget, setBudget,
+  type FinanceBudget, type FinanceGoal, type FinanceTx, type TxType,
+} from '@/services/life';
+import { cn, formatDateBR, todayISO } from '@/utils/date';
+
+const money = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const parseMoney = (s: string) => Number(s.replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, ''));
+
+export function FinancePage() {
+  const [txs, setTxs] = useState<FinanceTx[]>([]);
+  const [budgets, setBudgets] = useState<FinanceBudget[]>([]);
+  const [goals, setGoals] = useState<FinanceGoal[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const today = todayISO();
+  const monthKey = today.slice(0, 7);
+
+  const reload = useCallback(async () => {
+    try {
+      const [t, b, g] = await Promise.all([listTransactions(), listBudgets(), listGoals()]);
+      setTxs(t); setBudgets(b); setGoals(g);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Erro ao carregar finanças.'); }
+    finally { setLoading(false); }
+  }, []);
+  useEffect(() => { void reload(); }, [reload]);
+
+  const [type, setType] = useState<TxType>('expense');
+  const [description, setDescription] = useState('');
+  const [amount, setAmount] = useState('');
+  const [category, setCategory] = useState('alimentacao');
+  const [date, setDate] = useState(today);
+  const [method, setMethod] = useState('pix');
+  const [saving, setSaving] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+
+  const cats = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const { income, expense, monthExpense } = useMemo(() => {
+    let inc = 0, exp = 0, mExp = 0;
+    for (const t of txs) {
+      if (t.type === 'income') inc += t.amount;
+      else { exp += t.amount; if (t.date.startsWith(monthKey)) mExp += t.amount; }
+    }
+    return { income: inc, expense: exp, monthExpense: mExp };
+  }, [txs, monthKey]);
+  const balance = income - expense;
+
+  const spentByCategory = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const t of txs) if (t.type === 'expense' && t.date.startsWith(monthKey)) map[t.category] = (map[t.category] ?? 0) + t.amount;
+    return map;
+  }, [txs, monthKey]);
+
+  const submitTx = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const value = parseMoney(amount);
+    if (!description.trim()) { setError('Descreva a movimentação.'); return; }
+    if (!Number.isFinite(value) || value <= 0) { setError('Informe um valor válido.'); return; }
+    setSaving(true); setError(null);
+    try {
+      await addTransaction({ type, amount: value, category, description, date: date || today, method });
+      setDescription(''); setAmount('');
+      await reload();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Não foi possível salvar.'); }
+    finally { setSaving(false); }
+  };
+
+  const [budgetCat, setBudgetCat] = useState<string>('alimentacao');
+  const [budgetLimit, setBudgetLimit] = useState('');
+  const saveBudget = async () => {
+    const limit = parseMoney(budgetLimit);
+    if (!Number.isFinite(limit) || limit <= 0) { setError('Informe um limite válido para o orçamento.'); return; }
+    setError(null);
+    try { await setBudget(budgetCat, limit); setBudgetLimit(''); await reload(); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Não foi possível salvar o orçamento.'); }
+  };
+
+  const [goalName, setGoalName] = useState('');
+  const [goalTarget, setGoalTarget] = useState('');
+  const [goalDeadline, setGoalDeadline] = useState('');
+  const addGoalSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const target = parseMoney(goalTarget);
+    if (!goalName.trim() || !Number.isFinite(target) || target <= 0) { setError('Preencha o nome e o valor desejado da meta.'); return; }
+    setError(null);
+    try { await addGoal({ name: goalName, target, deadline: goalDeadline || null }); setGoalName(''); setGoalTarget(''); setGoalDeadline(''); await reload(); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Não foi possível salvar a meta.'); }
+  };
+
+  const visibleTxs = showAll ? txs : txs.slice(0, 8);
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <p className="section-title">Dinheiro</p>
+        <h1 className="page-title mt-2">Finanças</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
+          Registre entradas e gastos manualmente. O saldo é sempre calculado pelas movimentações — sem número mágico e sem banco conectado.
+        </p>
+      </header>
+
+      <section aria-label="Resumo financeiro" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="card p-4"><p className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]"><ArrowUpRight className="h-3.5 w-3.5 text-[var(--ok)]" aria-hidden="true" /> Recebido</p><p className="mt-2 text-xl font-semibold tabular text-[var(--ok)]">{money(income)}</p></div>
+        <div className="card p-4"><p className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]"><ArrowDownLeft className="h-3.5 w-3.5 text-[var(--danger)]" aria-hidden="true" /> Gasto</p><p className="mt-2 text-xl font-semibold tabular text-[var(--danger)]">{money(expense)}</p></div>
+        <div className="card p-4"><p className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]"><Wallet className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" /> Saldo atual</p><p className={cn('mt-2 text-xl font-semibold tabular', balance < 0 ? 'text-[var(--danger)]' : '')}>{money(balance)}</p></div>
+        <div className="card p-4"><p className="text-xs font-medium text-[var(--text-muted)]">Gasto no mês</p><p className="mt-2 text-xl font-semibold tabular">{money(monthExpense)}</p></div>
+      </section>
+
+      {error && <p className="rounded-[12px] border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{error}</p>}
+
+      <div className="grid gap-5 xl:grid-cols-[1fr_1.1fr]">
+        <form onSubmit={(e) => void submitTx(e)} className="card space-y-3 p-5">
+          <h2 className="text-base font-semibold">Nova movimentação</h2>
+          <div className="flex gap-1.5" role="group" aria-label="Tipo de movimentação">
+            <button type="button" className={cn('chip flex-1 justify-center !min-h-9', type === 'expense' && 'chip-active')} aria-pressed={type === 'expense'} onClick={() => { setType('expense'); setCategory('alimentacao'); }}>Gasto</button>
+            <button type="button" className={cn('chip flex-1 justify-center !min-h-9', type === 'income' && 'chip-active')} aria-pressed={type === 'income'} onClick={() => { setType('income'); setCategory('mesada'); }}>Recebido</button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block sm:col-span-2"><span className="label">Descrição *</span><input className="input" maxLength={120} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={type === 'income' ? 'Ex.: Mesada de dezembro' : 'Ex.: Lanche na escola'} /></label>
+            <label className="block"><span className="label">Valor (R$) *</span><input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" /></label>
+            <label className="block"><span className="label">Data</span><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+            <label className="block"><span className="label">Categoria</span><select className="input" value={category} onChange={(e) => setCategory(e.target.value)}>{cats.map((c) => <option key={c} value={c}>{catLabel(c)}</option>)}</select></label>
+            <label className="block"><span className="label">Forma de pagamento</span><select className="input" value={method} onChange={(e) => setMethod(e.target.value)}>{Object.entries(METHOD_PT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          </div>
+          <button type="submit" className="btn-primary w-full" disabled={saving}><Plus className="h-4 w-4" aria-hidden="true" /> {saving ? 'Salvando...' : 'Registrar movimentação'}</button>
+        </form>
+
+        <section className="card p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">Últimas movimentações</h2>
+            <span className="badge badge-neutral">{txs.length}</span>
+          </div>
+          {!loading && txs.length === 0 && <p className="mt-4 rounded-[14px] border border-dashed border-[var(--border)] px-3 py-4 text-sm text-[var(--text-muted)]">Nenhuma movimentação ainda. Registre a primeira ao lado para o resumo começar a fazer sentido.</p>}
+          <div className="mt-3 space-y-2">
+            {visibleTxs.map((t) => (
+              <div key={t.id} className="flex items-center justify-between gap-3 rounded-[13px] border border-[var(--border)] bg-[var(--bg-muted)] px-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{t.description}</p>
+                  <p className="mt-0.5 text-xs text-[var(--text-muted)]">{formatDateBR(t.date)} • {catLabel(t.category)} • {METHOD_PT[t.method] ?? t.method}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className={cn('text-sm font-semibold tabular', t.type === 'income' ? 'text-[var(--ok)]' : 'text-[var(--danger)]')}>{t.type === 'income' ? '+' : '−'} {money(t.amount)}</span>
+                  <button className="icon-btn !h-8 !w-8" onClick={() => void deleteTransaction(t.id).then(reload)} aria-label={`Excluir ${t.description}`}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
+                </div>
+              </div>
+            ))}
+          </div>
+          {txs.length > 8 && <button className="btn-ghost mt-2 text-xs" onClick={() => setShowAll((v) => !v)}>{showAll ? 'Mostrar menos' : `Ver todas (${txs.length})`}</button>}
+        </section>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-2">
+        <section className="card p-5">
+          <div className="flex items-center gap-2"><PiggyBank className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" /><h2 className="text-base font-semibold">Orçamento do mês</h2></div>
+          <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">Defina um limite por categoria de gasto. O app avisa quando você passa de 80% do limite.</p>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <select className="input sm:flex-1" value={budgetCat} onChange={(e) => setBudgetCat(e.target.value)} aria-label="Categoria do orçamento">{EXPENSE_CATEGORIES.map((c) => <option key={c} value={c}>{catLabel(c)}</option>)}</select>
+            <input className="input sm:w-36" inputMode="decimal" placeholder="Limite R$" value={budgetLimit} onChange={(e) => setBudgetLimit(e.target.value)} aria-label="Limite mensal" />
+            <button className="btn-secondary shrink-0" onClick={() => void saveBudget()}>Salvar limite</button>
+          </div>
+          <div className="mt-4 space-y-3">
+            {budgets.length === 0 && <p className="rounded-[14px] border border-dashed border-[var(--border)] px-3 py-3 text-sm text-[var(--text-muted)]">Nenhum limite definido. Comece pelas categorias que você mais gasta.</p>}
+            {budgets.map((b) => {
+              const spent = spentByCategory[b.category] ?? 0;
+              const pct = b.monthlyLimit > 0 ? Math.round((spent / b.monthlyLimit) * 100) : 0;
+              const remaining = b.monthlyLimit - spent;
+              return (
+                <div key={b.category}>
+                  <div className="flex items-center justify-between gap-2 text-sm">
+                    <span className="font-medium">{catLabel(b.category)}</span>
+                    <span className="text-xs tabular text-[var(--text-muted)]">{money(spent)} de {money(b.monthlyLimit)}</span>
+                  </div>
+                  <div className="progress mt-1.5 !h-2"><span className={cn(pct > 100 && '!bg-[var(--danger)]', pct >= 80 && pct <= 100 && '!bg-[var(--warn,#d9a441)]')} style={{ width: `${Math.min(100, pct)}%` }} /></div>
+                  <div className="mt-1 flex items-center justify-between gap-2 text-[11px]">
+                    <span className={cn(remaining < 0 ? 'font-medium text-[var(--danger)]' : 'text-[var(--text-muted)]')}>{remaining < 0 ? `Passou ${money(Math.abs(remaining))}` : `Ainda pode gastar ${money(remaining)}`}{pct >= 80 && pct <= 100 ? ' • perto do limite' : ''}</span>
+                    <button className="text-[11px] text-[var(--text-muted)] hover:text-[var(--danger)] hover:underline" onClick={() => void removeBudget(b.category).then(reload)}>Remover</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="card p-5">
+          <div className="flex items-center gap-2"><Target className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" /><h2 className="text-base font-semibold">Metas financeiras</h2></div>
+          <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">Junte dinheiro por objetivo (fone novo, curso, viagem) e registre cada aporte.</p>
+          <form onSubmit={(e) => void addGoalSubmit(e)} className="mt-3 grid gap-2 sm:grid-cols-[1fr_130px_150px_auto]">
+            <input className="input" placeholder="Meta (ex.: Fone)" value={goalName} onChange={(e) => setGoalName(e.target.value)} aria-label="Nome da meta" />
+            <input className="input" inputMode="decimal" placeholder="Valor R$" value={goalTarget} onChange={(e) => setGoalTarget(e.target.value)} aria-label="Valor desejado" />
+            <input type="date" className="input" value={goalDeadline} onChange={(e) => setGoalDeadline(e.target.value)} aria-label="Prazo da meta" />
+            <button type="submit" className="btn-secondary shrink-0">Criar meta</button>
+          </form>
+          <div className="mt-4 space-y-3">
+            {goals.length === 0 && <p className="rounded-[14px] border border-dashed border-[var(--border)] px-3 py-3 text-sm text-[var(--text-muted)]">Nenhuma meta ainda. Uma meta pequena e concreta ajuda mais do que um número solto.</p>}
+            {goals.map((g) => <GoalCard key={g.id} goal={g} onChanged={reload} />)}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function GoalCard({ goal, onChanged }: { goal: FinanceGoal; onChanged: () => Promise<void> }) {
+  const [value, setValue] = useState('');
+  const pct = goal.target > 0 ? Math.min(100, Math.round((goal.saved / goal.target) * 100)) : 0;
+  const done = goal.saved >= goal.target && goal.target > 0;
+  const contribute = async () => {
+    const v = parseMoney(value);
+    if (!Number.isFinite(v) || v === 0) return;
+    await contributeGoal(goal.id, v);
+    setValue('');
+    await onChanged();
+  };
+  return (
+    <div className="rounded-[14px] border border-[var(--border)] bg-[var(--bg-muted)] p-3.5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium">{goal.name} {done && <span className="badge badge-completed ml-1">Concluída</span>}</p>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)]">{money(goal.saved)} de {money(goal.target)}{goal.deadline ? ` • até ${formatDateBR(goal.deadline)}` : ''}</p>
+        </div>
+        <button className="icon-btn !h-8 !w-8 shrink-0" onClick={() => void deleteGoal(goal.id).then(onChanged)} aria-label={`Excluir meta ${goal.name}`}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
+      </div>
+      <div className="progress mt-2 !h-2"><span style={{ width: `${pct}%` }} /></div>
+      <div className="mt-2 flex items-center gap-2">
+        <input className="input !min-h-9 flex-1 text-sm" inputMode="decimal" placeholder="Guardar R$ (ex.: 20)" value={value} onChange={(e) => setValue(e.target.value)} aria-label={`Valor para guardar em ${goal.name}`} />
+        <button className="btn-secondary !min-h-9 shrink-0 text-xs" onClick={() => void contribute()}>Guardar</button>
+      </div>
+      <p className="mt-1 text-[11px] text-[var(--text-muted)]">{pct}% da meta{goal.saved >= goal.target ? ' — você conseguiu!' : ''}</p>
+    </div>
+  );
+}

@@ -1,0 +1,475 @@
+﻿export const DB_NAME = 'central_rotina';
+export const DB_VERSION = 1;
+export const DB_STORAGE_KEY = 'central_rotina_sqlite_v1';
+
+export const SCHEMA_SQL = `
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  version INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  applied_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS subjects (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  teacher_name TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  color TEXT NOT NULL DEFAULT '#3b82f6',
+  period TEXT NOT NULL DEFAULT '',
+  workload_hours INTEGER,
+  status TEXT NOT NULL DEFAULT 'active',
+  min_grade REAL NOT NULL DEFAULT 6,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS grading_rules (
+  id TEXT PRIMARY KEY,
+  subject_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  formula_type TEXT NOT NULL DEFAULT 'weighted', -- arithmetic | weighted | sum | custom
+  formula_text TEXT,
+  passing_grade REAL NOT NULL DEFAULT 6,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(subject_id) REFERENCES subjects(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS grades (
+  id TEXT PRIMARY KEY,
+  subject_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  score REAL,
+  max_score REAL NOT NULL DEFAULT 10,
+  weight REAL NOT NULL DEFAULT 1,
+  date TEXT,
+  unit TEXT NOT NULL DEFAULT '',
+  type TEXT NOT NULL DEFAULT 'prova',
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(subject_id) REFERENCES subjects(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS tasks (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  due_date TEXT,
+  due_time TEXT,
+  priority TEXT NOT NULL DEFAULT 'medium',
+  category TEXT NOT NULL DEFAULT 'personal',
+  status TEXT NOT NULL DEFAULT 'pending',
+  repeat_rule TEXT NOT NULL DEFAULT 'none',
+  repeat_days TEXT,
+  reminder_minutes INTEGER,
+  estimated_minutes INTEGER,
+  preferred_time TEXT,
+  available_days TEXT,
+  flexibility TEXT NOT NULL DEFAULT 'flexible',
+  completed_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS subtasks (
+  id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  completed INTEGER NOT NULL DEFAULT 0,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(task_id) REFERENCES tasks(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS events (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  type TEXT NOT NULL DEFAULT 'personal',
+  start_date TEXT NOT NULL,
+  start_time TEXT,
+  end_date TEXT,
+  end_time TEXT,
+  location TEXT NOT NULL DEFAULT '',
+  related_subject_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(related_subject_id) REFERENCES subjects(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS assignments (
+  id TEXT PRIMARY KEY,
+  subject_id TEXT,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  teacher_name TEXT NOT NULL DEFAULT '',
+  due_date TEXT,
+  priority TEXT NOT NULL DEFAULT 'medium',
+  status TEXT NOT NULL DEFAULT 'not_started',
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(subject_id) REFERENCES subjects(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS assignment_steps (
+  id TEXT PRIMARY KEY,
+  assignment_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  completed INTEGER NOT NULL DEFAULT 0,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(assignment_id) REFERENCES assignments(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS habits (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'personal',
+  time TEXT,
+  weekdays TEXT,
+  frequency TEXT NOT NULL DEFAULT 'daily',
+  target_count INTEGER NOT NULL DEFAULT 1,
+  reminder_enabled INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS habit_logs (
+  id TEXT PRIMARY KEY,
+  habit_id TEXT NOT NULL,
+  date TEXT NOT NULL,
+  completed INTEGER NOT NULL DEFAULT 0,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(habit_id, date),
+  FOREIGN KEY(habit_id) REFERENCES habits(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS alarms (
+  id TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  time TEXT NOT NULL,
+  weekdays TEXT,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  vibrate INTEGER NOT NULL DEFAULT 1,
+  sound TEXT NOT NULL DEFAULT 'default',
+  snooze_minutes INTEGER NOT NULL DEFAULT 10,
+  next_trigger_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS notes (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  content TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'personal',
+  tags TEXT NOT NULL DEFAULT '[]',
+  pinned INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS workouts (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  weekday INTEGER,
+  notes TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS exercises (
+  id TEXT PRIMARY KEY,
+  workout_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  muscle_group TEXT NOT NULL DEFAULT '',
+  sets_count INTEGER NOT NULL DEFAULT 3,
+  reps TEXT NOT NULL DEFAULT '',
+  weight TEXT NOT NULL DEFAULT '',
+  rest_seconds INTEGER,
+  notes TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(workout_id) REFERENCES workouts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS workout_logs (
+  id TEXT PRIMARY KEY,
+  workout_id TEXT,
+  date TEXT NOT NULL,
+  duration_minutes INTEGER,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(workout_id) REFERENCES workouts(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS attendance (
+  id TEXT PRIMARY KEY,
+  subject_id TEXT NOT NULL,
+  date TEXT NOT NULL,
+  status TEXT NOT NULL, -- present | absent | justified
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(subject_id) REFERENCES subjects(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS plan_blocks (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  title TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'task', -- task | assignment | habit | custom | break
+  ref_id TEXT,
+  detail TEXT NOT NULL DEFAULT '',
+  done INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS routines (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  days_of_week TEXT NOT NULL DEFAULT '[0,1,2,3,4,5,6]', -- JSON: 0=domingo ... 6=sábado
+  color TEXT NOT NULL DEFAULT 'sage',
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS routine_activities (
+  id TEXT PRIMARY KEY,
+  routine_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'custom', -- focus | study | meal | exercise | rest | custom
+  notes TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(routine_id) REFERENCES routines(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS routine_logs (
+  id TEXT PRIMARY KEY,
+  routine_id TEXT NOT NULL,
+  activity_id TEXT NOT NULL,
+  date TEXT NOT NULL,
+  status TEXT NOT NULL, -- done | skipped | postponed
+  moved_to_time TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(activity_id, date),
+  FOREIGN KEY(routine_id) REFERENCES routines(id) ON DELETE CASCADE,
+  FOREIGN KEY(activity_id) REFERENCES routine_activities(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_routine_activities_routine ON routine_activities(routine_id);
+CREATE INDEX IF NOT EXISTS idx_routine_logs_date ON routine_logs(date);
+CREATE INDEX IF NOT EXISTS idx_tasks_due_date ON tasks(due_date);
+CREATE INDEX IF NOT EXISTS idx_plan_blocks_date ON plan_blocks(date);
+CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
+CREATE INDEX IF NOT EXISTS idx_events_start_date ON events(start_date);
+CREATE INDEX IF NOT EXISTS idx_assignments_due_date ON assignments(due_date);
+CREATE INDEX IF NOT EXISTS idx_grades_subject ON grades(subject_id);
+CREATE INDEX IF NOT EXISTS idx_habit_logs_date ON habit_logs(date);
+
+CREATE TABLE IF NOT EXISTS projects (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  objective TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active', -- active | paused | done
+  due_date TEXT,
+  color TEXT NOT NULL DEFAULT 'sage',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS project_steps (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  completed INTEGER NOT NULL DEFAULT 0,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS project_notes (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  content TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS inbox_items (
+  id TEXT PRIMARY KEY,
+  content TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'idea', -- idea | reminder | task | event | note | problem
+  status TEXT NOT NULL DEFAULT 'pending', -- pending | processed | archived
+  processed_to TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS fixed_blocks (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'commitment', -- class | commute | commitment | rest | unavailable | custom
+  weekdays TEXT NOT NULL DEFAULT '[1,2,3,4,5]', -- JSON: 0=domingo ... 6=sábado
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  location TEXT NOT NULL DEFAULT '',
+  subject_id TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(subject_id) REFERENCES subjects(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS activity_log (
+  id TEXT PRIMARY KEY,
+  entity TEXT NOT NULL,
+  entity_id TEXT,
+  action TEXT NOT NULL,
+  summary TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS subject_materials (
+  id TEXT PRIMARY KEY,
+  subject_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  content TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'note', -- note | link | summary | material
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(subject_id) REFERENCES subjects(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_subject_materials_subject ON subject_materials(subject_id);
+CREATE INDEX IF NOT EXISTS idx_project_steps_project ON project_steps(project_id);
+CREATE INDEX IF NOT EXISTS idx_project_notes_project ON project_notes(project_id);
+CREATE INDEX IF NOT EXISTS idx_inbox_status ON inbox_items(status);
+CREATE INDEX IF NOT EXISTS idx_fixed_blocks_active ON fixed_blocks(active);
+CREATE TABLE IF NOT EXISTS finance_transactions (
+  id TEXT PRIMARY KEY,
+  type TEXT NOT NULL DEFAULT 'expense', -- income | expense
+  amount REAL NOT NULL DEFAULT 0,
+  category TEXT NOT NULL DEFAULT 'outros',
+  description TEXT NOT NULL DEFAULT '',
+  date TEXT NOT NULL,
+  method TEXT NOT NULL DEFAULT 'pix',
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS finance_budgets (
+  id TEXT PRIMARY KEY, -- categoria de despesa
+  monthly_limit REAL NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS finance_goals (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  target REAL NOT NULL DEFAULT 0,
+  saved REAL NOT NULL DEFAULT 0,
+  deadline TEXT,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS learning_tracks (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  area TEXT NOT NULL DEFAULT 'Programação',
+  status TEXT NOT NULL DEFAULT 'active', -- planned | active | done
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS learning_steps (
+  id TEXT PRIMARY KEY,
+  track_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  completed INTEGER NOT NULL DEFAULT 0,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(track_id) REFERENCES learning_tracks(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS learning_sessions (
+  id TEXT PRIMARY KEY,
+  track_id TEXT,
+  minutes INTEGER NOT NULL DEFAULT 0,
+  date TEXT NOT NULL,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY(track_id) REFERENCES learning_tracks(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS skills (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  level INTEGER NOT NULL DEFAULT 1,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS leisure_items (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'atividade', -- jogo | filme | serie | livro | lugar | atividade | experiencia
+  status TEXT NOT NULL DEFAULT 'wishlist', -- wishlist | doing | done
+  rating INTEGER,
+  notes TEXT NOT NULL DEFAULT '',
+  link TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS journal_entries (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  mood TEXT NOT NULL DEFAULT 'tranquilo',
+  energy INTEGER NOT NULL DEFAULT 3,
+  content TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_finance_tx_date ON finance_transactions(date);
+CREATE INDEX IF NOT EXISTS idx_learning_steps_track ON learning_steps(track_id);
+CREATE INDEX IF NOT EXISTS idx_learning_sessions_track ON learning_sessions(track_id);
+CREATE INDEX IF NOT EXISTS idx_leisure_status ON leisure_items(status);
+CREATE INDEX IF NOT EXISTS idx_journal_date ON journal_entries(date);
+`;

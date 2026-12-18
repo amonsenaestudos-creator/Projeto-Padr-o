@@ -1,0 +1,97 @@
+
+  [32m[1mVITE[22m v6.4.6[39m  [2mready in [0m[1m809[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m5173[22m/[39m
+  [32m➜[39m  [1mNetwork[22m: [36mhttp://192.168.3.60:[1m5173[22m/[39m
+[2m[32m  ➜[39m[22m[2m  press [22m[1mh + enter[22m[2m to show help[22m
+[2m19:31:04[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2mandroid/app/src/main/assets/public/index.html[22m
+[2m19:34:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/index.css, /src/app/App.tsx, /src/layouts/AppLayout.tsx, /src/pages/DashboardPage.tsx, /src/pages/SettingsPage.tsx, /src/pages/DataPage.tsx, /src/pages/GlowUpPage.tsx, /src/pages/MenuPage.tsx, /src/pages/StudiesPage.tsx, /src/pages/PlanningPage.tsx, /src/components/SmartPlanCard.tsx, /src/pages/HistoryPage.tsx, /src/pages/ReviewPage.tsx, /src/pages/ProjectsPage.tsx, /src/pages/InboxPage.tsx, /src/components/SearchCommand.tsx, /src/components/AssistantChat.tsx, /src/pages/TasksPage.tsx, /src/pages/ReportsPage.tsx, /src/features/tasks/TaskComponents.tsx, /src/pages/FixedBlocksPage.tsx, /src/pages/AssignmentsPage.tsx, /src/pages/HabitsPage.tsx, /src/pages/AlarmsPage.tsx, /src/pages/AgendaPage.tsx, /src/pages/NotesPage.tsx, /src/pages/WorkoutsPage.tsx[22m
+[2m19:34:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/index.css, /src/pages/SettingsPage.tsx, /src/pages/DataPage.tsx[22m
+[2m19:34:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/index.css, /src/pages/SettingsPage.tsx, /src/pages/DataPage.tsx[22m
+[2m19:36:05[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/app/App.tsx, /src/styles/index.css[22m
+[2m19:36:05[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/MenuPage.tsx, /src/styles/index.css[22m
+[2m19:36:05[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/layouts/AppLayout.tsx, /src/styles/index.css[22m
+[2m19:36:05[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/MenuPage.tsx, /src/styles/index.css[22m
+[2m19:36:05[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/app/App.tsx, /src/styles/index.css[22m
+[2m19:36:05[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/layouts/AppLayout.tsx, /src/styles/index.css[22m
+[2m19:36:13[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/DashboardPage.tsx, /src/styles/index.css[22m
+[2m19:36:14[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/DashboardPage.tsx, /src/styles/index.css[22m
+[2m19:37:25[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/LeisurePage.tsx, /src/styles/index.css[22m
+[2m19:37:25[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/MenuPage.tsx, /src/styles/index.css[22m
+[2m19:40:58[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/index.css, /src/pages/JournalPage.tsx, /src/pages/LeisurePage.tsx, /src/pages/LearningPage.tsx, /src/pages/FinancePage.tsx[22m
+[2m19:44:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2mandroid/app/src/main/assets/public/index.html[22m
+[2m19:44:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2mandroid/app/src/main/assets/public/index.html[22m
+[2m19:46:58[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/layouts/AppLayout.tsx, /src/styles/index.css[22m
+[2m19:46:58[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/layouts/AppLayout.tsx, /src/styles/index.css[22m
+[2m19:47:04[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/layouts/AppLayout.tsx, /src/styles/index.css[22m
+[2m19:47:05[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/layouts/AppLayout.tsx, /src/styles/index.css[22m
+[2m19:47:05[22m [31m[1m[vite][22m[39m [31mInternal server error: C:\Users\Conta Bahia\Documents\Projeto Padrão\src\layouts\AppLayout.tsx: Unexpected token (329:12)
+
+[0m [90m 327 |[31m         [33m<[31m[33mpath[31m d[33m=[31m[32m"M6.5 7.5h8a3 3 0 0 1 0 6h-5a2.5 2.5 0 0 0 0 5h8"[31m [33m/[31m[33m>[31m
+ [90m 328 |[31m         [33m<[31m[33mcircle[31m cx[33m=[31m[32m"17.5"[31m cy[33m=[31m[32m"18.5"[31m r[33m=[31m[32m"1.4"[31m fill[33m=[31m[32m"currentColor"[31m stroke[33m=[31m[32m"none"[31m [33m/[31m[33m>[31m
+[31m[1m>[22m[31m[90m 329 |[31m       [33m<[31m[33m/[31m[33msvg[31m[33m>[31m
+ [90m     |[31m             [31m[1m^[22m[31m[0m[39m
+  Plugin: [35mvite:react-babel[39m
+  File: [36mC:/Users/Conta Bahia/Documents/Projeto Padrão/src/layouts/AppLayout.tsx[39m:329:12
+[33m  327|          <path d="M6.5 7.5h8a3 3 0 0 1 0 6h-5a2.5 2.5 0 0 0 0 5h8" />
+  328|          <circle cx="17.5" cy="18.5" r="1.4" fill="currentColor" stroke="none" />
+  329|        </svg>
+     |              ^[39m
+      at constructor (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:369:19)
+      at TypeScriptParserMixin.raise (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3450:19)
+      at TypeScriptParserMixin.unexpected (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3470:16)
+      at TypeScriptParserMixin.jsxParseElementAt (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7520:18)
+      at TypeScriptParserMixin.jsxParseElement (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7553:17)
+      at TypeScriptParserMixin.parseExprAtom (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7563:19)
+      at TypeScriptParserMixin.parseExprSubscripts (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8087:23)
+      at TypeScriptParserMixin.parseUpdate (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8072:21)
+      at TypeScriptParserMixin.parseMaybeUnary (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8052:23)
+      at TypeScriptParserMixin.parseMaybeUnary (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13930:18)
+      at TypeScriptParserMixin.parseMaybeUnaryOrPrivate (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7889:61)
+      at TypeScriptParserMixin.parseExprOps (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7894:23)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7871:23)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14139:20)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7819:21)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13841:39
+      at TypeScriptParserMixin.tryParse (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3816:20)
+      at TypeScriptParserMixin.tsParseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13841:18)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13762:19)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7783:39
+      at TypeScriptParserMixin.allowInAnd (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9455:12)
+      at TypeScriptParserMixin.parseMaybeAssignAllowIn (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7783:17)
+      at TypeScriptParserMixin.parseMaybeAssignAllowInOrVoidPattern (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9522:17)
+      at TypeScriptParserMixin.parseParenAndDistinguishExpression (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8698:28)
+      at TypeScriptParserMixin.parseExprAtom (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8352:23)
+      at TypeScriptParserMixin.parseExprAtom (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7568:20)
+      at TypeScriptParserMixin.parseExprSubscripts (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8087:23)
+      at TypeScriptParserMixin.parseUpdate (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8072:21)
+      at TypeScriptParserMixin.parseMaybeUnary (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8052:23)
+      at TypeScriptParserMixin.parseMaybeUnary (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13930:18)
+      at TypeScriptParserMixin.parseMaybeUnaryOrPrivate (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7889:61)
+      at TypeScriptParserMixin.parseExprOps (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7894:23)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7871:23)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14139:20)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7819:21)
+      at TypeScriptParserMixin.tsParseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13852:20)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13762:19)
+      at TypeScriptParserMixin.parseExpressionBase (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7767:23)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7763:39
+      at TypeScriptParserMixin.allowInAnd (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9450:16)
+      at TypeScriptParserMixin.parseExpression (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7763:17)
+      at TypeScriptParserMixin.parseReturnStatement (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10201:28)
+      at TypeScriptParserMixin.parseStatementContent (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9844:21)
+      at TypeScriptParserMixin.parseStatementContent (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13477:18)
+      at TypeScriptParserMixin.parseStatementLike (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9813:17)
+      at TypeScriptParserMixin.parseStatementListItem (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9793:17)
+      at TypeScriptParserMixin.parseBlockOrModuleBlockBody (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10376:61)
+      at TypeScriptParserMixin.parseBlockBody (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10369:10)
+      at TypeScriptParserMixin.parseBlock (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10357:10)
+      at TypeScriptParserMixin.parseFunctionBody (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9124:24)
+[2m19:47:16[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/MenuPage.tsx, /src/styles/index.css[22m
+[2m19:47:35[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/DashboardPage.tsx, /src/styles/index.css[22m
+[2m19:47:35[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/DashboardPage.tsx, /src/styles/index.css[22m
+[2m19:47:36[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/DashboardPage.tsx, /src/styles/index.css[22m
+[2m19:47:44[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/index.css[22m
+[2m19:47:44[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/index.css[22m
+[2m19:47:51[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/BottomNav.tsx, /src/styles/index.css[22m
+[2m19:51:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2mandroid/app/src/main/assets/public/index.html[22m

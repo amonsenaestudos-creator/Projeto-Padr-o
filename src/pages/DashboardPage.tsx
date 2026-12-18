@@ -1,0 +1,763 @@
+﻿import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  AlarmClock, ArrowRight, BellRing, BookHeart, BookOpen, BriefcaseBusiness, CalendarDays, Check, CircleAlert, Clock, Code2, Dumbbell,
+  FileText, Flame, FolderKanban, Gamepad2, HeartPulse, ListChecks, Plus, Scissors, Sparkles, TriangleAlert, Wallet,
+} from 'lucide-react';
+import { useTaskStore } from '@/stores/taskStore';
+import { useEventStore, addDays } from '@/stores/eventStore';
+import { useAssignmentStore } from '@/stores/assignmentStore';
+import { useHabitStore } from '@/stores/habitStore';
+import { useRoutineStore } from '@/stores/routineStore';
+import { useProjectStore } from '@/stores/projectStore';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { listLeisure, listTransactions } from '@/services/life';
+import { SmartPlanCard } from '@/components/SmartPlanCard';
+import { getDashboardTasks } from '@/services/priorities';
+import { isAssignmentDone, isAssignmentOverdue } from '@/services/assignments';
+import { buildAttentionItems, evaluateDayLoad, expandRoutineDay, type AttentionItem, type AttentionKind } from '@/services/routineEngine';
+import { isScheduledOn } from '@/services/habits';
+import { cn, formatDateBR, getGreeting, todayISO, weekdayName } from '@/utils/date';
+import { LIFE_MODE_HINT, LIFE_MODE_LABEL, parseLifeMode, type LifeMode } from '@/utils/menuPrefs';
+import { categoryLabel } from '@/utils/labels';
+import type { TaskWithSubtasks } from '@/types';
+
+const eventTypeLabel: Record<string, string> = {
+  class: 'Aula', exam: 'Prova', assignment: 'Trabalho', appointment: 'Compromisso', workout: 'Treino', personal: 'Pessoal', other: 'Evento',
+};
+
+const attentionIcon: Record<AttentionKind, typeof CircleAlert> = {
+  conflict: TriangleAlert, overload: Flame, overdue: CircleAlert, deadline: Clock, assignment: BriefcaseBusiness,
+  habit: HeartPulse, forgotten: ListChecks, routine_missed: CalendarDays, unscheduled: Sparkles,
+};
+
+function toMin(t: string | null): number {
+  if (!t) return 0;
+  const [h, m] = t.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+export function DashboardPage() {
+  const tasks = useTaskStore((s) => s.tasks);
+  const createTask = useTaskStore((s) => s.create);
+  const updateTask = useTaskStore((s) => s.update);
+  const toggleTask = useTaskStore((s) => s.toggle);
+
+  const allEvents = useEventStore((s) => s.events);
+  const loadEvents = useEventStore((s) => s.loadRange);
+  const assignments = useAssignmentStore((s) => s.assignments);
+  const loadAssignments = useAssignmentStore((s) => s.load);
+  const habits = useHabitStore((s) => s.habits);
+  const loadHabits = useHabitStore((s) => s.load);
+  const toggleHabit = useHabitStore((s) => s.toggleDay);
+  const routines = useRoutineStore((s) => s.routines);
+  const routineLogs = useRoutineStore((s) => s.logs);
+  const routineDate = useRoutineStore((s) => s.date);
+  const loadRoutines = useRoutineStore((s) => s.load);
+  const values = useSettingsStore((s) => s.values);
+  const userName = useSettingsStore((s) => s.get('user_name', ''));
+  const setSetting = useSettingsStore((s) => s.setSetting);
+  const lifeMode = parseLifeMode(values.life_mode);
+  const modeTiles = lifeMode === 'letivo'
+    ? [
+        { to: '/estudos', icon: BookOpen, label: 'Estudos', hint: 'Notas por unidade e frequência' },
+        { to: '/trabalhos', icon: BriefcaseBusiness, label: 'Trabalhos', hint: 'Entregas e etapas' },
+        { to: '/tarefas', icon: ListChecks, label: 'Tarefas', hint: 'Prazos e prioridades' },
+        { to: '/bloqueios', icon: CalendarDays, label: 'Bloqueios', hint: 'Aulas, ônibus e rotina fixa' },
+        { to: '/financas', icon: Wallet, label: 'Finanças', hint: 'Gastos, orçamento e metas' },
+        { to: '/diario', icon: BookHeart, label: 'Diário', hint: 'Como foi o dia' },
+      ]
+    : lifeMode === 'ferias'
+      ? [
+          { to: '/projetos', icon: FolderKanban, label: 'Projetos', hint: 'Transforme ideias em etapas' },
+          { to: '/lazer', icon: Gamepad2, label: 'Lazer', hint: 'O que fazer quando estiver livre' },
+          { to: '/financas', icon: Wallet, label: 'Finanças', hint: 'Gastos, orçamento e metas' },
+          { to: '/desenvolvimento', icon: Code2, label: 'Desenvolvimento', hint: 'Trilhas, habilidades e horas' },
+          { to: '/treinos', icon: Dumbbell, label: 'Treinos', hint: 'Sessões e evolução' },
+          { to: '/glowup', icon: Scissors, label: 'Glow Up', hint: 'Cabelo, pele e autocuidado' },
+        ]
+      : [
+          { to: '/estudos', icon: BookOpen, label: 'Estudos', hint: 'Notas, médias e frequência' },
+          { to: '/projetos', icon: FolderKanban, label: 'Projetos', hint: 'Objetivos com etapas' },
+          { to: '/financas', icon: Wallet, label: 'Finanças', hint: 'Gastos, orçamento e metas' },
+          { to: '/desenvolvimento', icon: Code2, label: 'Desenvolvimento', hint: 'Trilhas e habilidades' },
+          { to: '/lazer', icon: Gamepad2, label: 'Lazer', hint: 'Tempo livre sem tédio' },
+          { to: '/diario', icon: BookHeart, label: 'Diário', hint: 'Como foi o dia' },
+        ];
+
+  const [now, setNow] = useState(new Date());
+  const [quickTitle, setQuickTitle] = useState('');
+  const [savingQuick, setSavingQuick] = useState(false);
+  const [busyAction, setBusyAction] = useState(false);
+  const [habitBusy, setHabitBusy] = useState<string | null>(null);
+  const projects = useProjectStore((s) => s.projects);
+  const loadProjects = useProjectStore((s) => s.load);
+  const [finMonth, setFinMonth] = useState<{ income: number; expense: number }>({ income: 0, expense: 0 });
+  const [leisureWishlist, setLeisureWishlist] = useState(0);
+
+  useEffect(() => {
+    const month = todayISO().slice(0, 7);
+    void (async () => {
+      try {
+        const [txs, leisure] = await Promise.all([listTransactions(), listLeisure()]);
+        let inc = 0, exp = 0;
+        for (const t of txs) {
+          if (!t.date.startsWith(month)) continue;
+          if (t.type === 'income') inc += t.amount; else exp += t.amount;
+        }
+        setFinMonth({ income: inc, expense: exp });
+        setLeisureWishlist(leisure.filter((l) => l.status === 'wishlist').length);
+      } catch { /* resumo opcional não bloqueia o painel */ }
+    })();
+    if (useProjectStore.getState().projects.length === 0) void loadProjects();
+  }, [loadProjects]);
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  const today = todayISO();
+
+  useEffect(() => {
+    void loadEvents(today, today);
+    void loadAssignments();
+    void loadHabits();
+    void loadRoutines(today);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [today, loadEvents, loadAssignments, loadHabits, loadRoutines]);
+
+  const dashboard = useMemo(() => getDashboardTasks(tasks, today), [tasks, today]);
+  const todaysLogs = routineDate === today ? routineLogs : [];
+  const dayLoad = useMemo(
+    () => evaluateDayLoad({ date: today, routines, routineLogs: todaysLogs, events: allEvents, dayStart: values.day_start || '06:00', sleepTime: values.sleep_time || '22:30' }),
+    [today, routines, todaysLogs, allEvents, values.day_start, values.sleep_time],
+  );
+  const attention = useMemo(
+    () => buildAttentionItems({
+      today, now, tasks, assignments, events: allEvents, habits, routines, routineLogs: todaysLogs,
+      dayStart: values.day_start || '06:00', sleepTime: values.sleep_time || '22:30',
+    }),
+    [today, now, tasks, assignments, allEvents, habits, routines, todaysLogs, values.day_start, values.sleep_time],
+  );
+
+  const todayEvents = useMemo(
+    () => allEvents.filter((e) => e.startDate === today).sort((a, b) => (a.startTime ?? '99').localeCompare(b.startTime ?? '99')),
+    [allEvents, today],
+  );
+  const occurrences = useMemo(() => expandRoutineDay(routines, today, todaysLogs), [routines, today, todaysLogs]);
+
+  const timeline = useMemo(() => {
+    const entries: Array<{ key: string; start: number; end: number; title: string; subtitle: string; tone: 'routine' | 'event'; status?: string }> = [];
+    for (const o of occurrences) {
+      entries.push({
+        key: `r:${o.activity.id}`, start: o.effectiveStartMin, end: o.effectiveEndMin, title: o.activity.title,
+        subtitle: `${o.routine.title} · ${fmtMin(o.effectiveStartMin)}–${fmtMin(o.effectiveEndMin)}`, tone: 'routine', status: o.log?.status,
+      });
+    }
+    for (const ev of todayEvents) {
+      const start = ev.startTime ? toMin(ev.startTime) : 24 * 60;
+      entries.push({
+        key: `e:${ev.id}`, start, end: ev.endTime ? toMin(ev.endTime) : start + 60, title: ev.title,
+        subtitle: `${eventTypeLabel[ev.type] ?? 'Evento'}${ev.location ? ` · ${ev.location}` : ''}${ev.startTime ? ` · ${ev.startTime.slice(0, 5)}${ev.endTime ? `–${ev.endTime.slice(0, 5)}` : ''}` : ' · dia inteiro'}`,
+        tone: 'event',
+      });
+    }
+    return entries.sort((a, b) => a.start - b.start || a.title.localeCompare(b.title));
+  }, [occurrences, todayEvents]);
+
+  const pendingAssignments = useMemo(
+    () => assignments.filter((a) => !isAssignmentDone(a)).sort((a, b) => {
+      if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+      return a.dueDate ? -1 : b.dueDate ? 1 : 0;
+    }),
+    [assignments],
+  );
+
+  const todayHabits = useMemo(() => habits.filter((h) => h.active && isScheduledOn(h, today)), [habits, today]);
+  const doneHabits = todayHabits.filter((h) => h.logs.some((l) => l.date === today && l.completed)).length;
+
+  const focus = dashboard.priorities[0] ?? null;
+  const otherPriorities = dashboard.priorities.slice(1, 4);
+  const completionPct = dashboard.totalTodayCount > 0 ? Math.round((dashboard.completedTodayCount / dashboard.totalTodayCount) * 100) : 0;
+  const greeting = getGreeting(now);
+  const firstName = userName.trim().split(/\s+/)[0];
+  const dateLabel = `${capitalize(weekdayName(now))}, ${now.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' })}`;
+  const timeLabel = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const nowMin = toMin(timeLabel.replace(':', ':'));
+  const nextEntry = timeline.find((e) => e.end > nowMin && e.start >= nowMin) ?? null;
+  const loadLabel = { free: 'Dia tranquilo', balanced: 'Equilibrado', busy: 'Dia cheio', overloaded: 'Sobrecarga' }[dayLoad.level];
+
+  const submitQuick = async () => {
+    const title = quickTitle.trim();
+    if (!title) return;
+    setSavingQuick(true);
+    try {
+      await createTask({ title, dueDate: today, priority: 'medium', category: 'personal', status: 'pending' });
+      setQuickTitle('');
+    } finally {
+      setSavingQuick(false);
+    }
+  };
+
+  const postponeFocus = async () => {
+    if (!focus) return;
+    setBusyAction(true);
+    try {
+      await updateTask(focus.id, {
+        title: focus.title, description: focus.description, dueDate: addDays(today, 1), dueTime: focus.dueTime,
+        priority: focus.priority, category: focus.category, status: 'pending',
+        repeatRule: focus.repeatRule, repeatDays: null, reminderMinutes: focus.reminderMinutes,
+      });
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const markHabit = async (habitId: string) => {
+    setHabitBusy(habitId);
+    try { await toggleHabit(habitId, today); } finally { setHabitBusy(null); }
+  };
+
+  return (
+    <div className="space-y-6 md:space-y-7">
+      {/* ------------------------------ Saudação ------------------------------ */}
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--accent)]">
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+            {greeting}{firstName ? `, ${firstName}` : ''}
+          </p>
+          <h1 className="page-title mt-2">Meu dia</h1>
+          <p className="mt-2 text-sm text-[var(--text-muted)]">
+            {dateLabel} <span className="text-[var(--text-soft)]">·</span> {timeLabel}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Modo atual">
+            {(Object.keys(LIFE_MODE_LABEL) as LifeMode[]).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => void setSetting('life_mode', m)}
+                aria-pressed={lifeMode === m}
+                className={cn('chip !min-h-8 !px-3 !text-xs', lifeMode === m && 'chip-active')}
+              >
+                {LIFE_MODE_LABEL[m]}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 max-w-xl text-xs leading-5 text-[var(--text-muted)]">{LIFE_MODE_HINT[lifeMode]}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/planejamento" className="btn-secondary">
+            <CalendarDays className="h-4 w-4" aria-hidden="true" /> Planejamento
+          </Link>
+          <Link to="/tarefas" className="btn-primary">
+            <ListChecks className="h-4 w-4" aria-hidden="true" /> Ver tarefas
+          </Link>
+        </div>
+      </header>
+
+      {/* ------------------------------ Indicadores --------------------------- */}
+      <section aria-label="Resumo do dia" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiCard
+          to="/tarefas" icon={ListChecks} label="Tarefas de hoje"
+          value={`${dashboard.completedTodayCount}/${dashboard.totalTodayCount}`}
+          hint={dashboard.totalTodayCount === 0 ? 'Nenhuma tarefa para hoje' : `${completionPct}% concluído`}
+          progress={dashboard.totalTodayCount > 0 ? completionPct : undefined}
+        />
+        <KpiCard
+          to="/tarefas" icon={CircleAlert} label="Atrasadas"
+          value={String(dashboard.overdue.length)}
+          hint={dashboard.overdue.length === 0 ? 'Nada em atraso' : 'Toque para revisar e reagendar'}
+          tone={dashboard.overdue.length > 0 ? 'danger' : 'ok'}
+        />
+        <KpiCard
+          to="/planejamento" icon={Flame} label="Carga de hoje"
+          value={`${dayLoad.loadPct}%`}
+          hint={`${loadLabel} · ${Math.round(dayLoad.plannedMinutes / 6) / 10}h de ${Math.round(dayLoad.availableMinutes / 6) / 10}h`}
+          progress={Math.min(100, dayLoad.loadPct)}
+          tone={dayLoad.level === 'overloaded' ? 'danger' : dayLoad.level === 'busy' ? 'warn' : 'default'}
+        />
+        <KpiCard
+          to={nextEntry?.tone === 'routine' ? '/planejamento' : '/agenda'} icon={Clock} label="Próximo bloco"
+          value={nextEntry ? fmtMin(nextEntry.start) : 'Livre'}
+          hint={nextEntry ? nextEntry.title : 'Sem mais compromissos hoje'}
+          smallValue={!!nextEntry}
+        />
+      </section>
+
+      {/* ------------------------------ Visão rápida -------------------------- */}
+      <section aria-label="Visão rápida" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <QuickTile
+          to="/habitos" icon={HeartPulse} label="Hábitos hoje"
+          value={todayHabits.length > 0 ? `${doneHabits}/${todayHabits.length}` : '—'}
+          hint={todayHabits.length > 0 ? (doneHabits === todayHabits.length ? 'Todos feitos. Excelente.' : `${todayHabits.length - doneHabits} restante(s) hoje`) : 'Nenhum hábito para hoje'}
+          tone={todayHabits.length > 0 && doneHabits === todayHabits.length ? 'ok' : 'default'}
+        />
+        <QuickTile
+          to="/projetos" icon={FolderKanban} label="Projetos ativos"
+          value={String(projects.filter((p) => p.status === 'active').length)}
+          hint={projects.length === 0 ? 'Crie seu primeiro projeto' : `${projects.filter((p) => p.status === 'done').length} concluído(s)`}
+        />
+        <QuickTile
+          to="/financas" icon={Wallet} label="Saldo do mês"
+          value={(finMonth.income - finMonth.expense).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}
+          hint={finMonth.income + finMonth.expense === 0 ? 'Sem movimentações neste mês' : `Entrou ${finMonth.income.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}`}
+          tone={finMonth.income - finMonth.expense < 0 ? 'danger' : 'default'}
+          smallValue
+        />
+        <QuickTile
+          to="/lazer" icon={Gamepad2} label="Lazer"
+          value={String(leisureWishlist)}
+          hint={leisureWishlist > 0 ? 'ideia(s) para quando estiver livre' : 'Adicione algo para o tempo livre'}
+        />
+      </section>
+
+      {/* -------------------------- Preciso da sua atenção -------------------- */}
+      <AttentionPanel items={attention} />
+
+      {/* ------------------------------ Foco + Hoje --------------------------- */}
+      <div className="grid gap-5 xl:grid-cols-[1.45fr_1fr]">
+        <section className="relative overflow-hidden rounded-[22px] border border-[color-mix(in_srgb,var(--accent)_26%,var(--border))] bg-[linear-gradient(150deg,color-mix(in_srgb,var(--accent)_13%,var(--bg-elev)),var(--bg-elev)_58%)] p-5 shadow-[var(--shadow)] md:p-7">
+          <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[var(--accent)] opacity-[0.08] blur-3xl" aria-hidden="true" />
+          <div className="relative">
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)]">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+              <p className="section-title !text-[var(--accent)]">Foco agora</p>
+            </div>
+
+            {focus ? (
+              <>
+                <h2 className="mt-4 max-w-xl text-[22px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">{focus.title}</h2>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-[var(--text-muted)]">
+                  <span className="badge badge-neutral">{categoryLabel(focus.category)}</span>
+                  <span className="badge badge-neutral">
+                    {focus.dueDate === today ? 'Para hoje' : focus.dueDate ? `Prazo ${formatDateBR(focus.dueDate)}` : 'Sem prazo'}
+                    {focus.dueTime ? ` às ${focus.dueTime.slice(0, 5)}` : ''}
+                  </span>
+                  {focus.estimatedMinutes ? <span className="badge badge-neutral">~{focus.estimatedMinutes} min</span> : null}
+                </div>
+                {focus.description && <p className="mt-3 max-w-xl text-sm leading-6 text-[var(--text-muted)]">{focus.description}</p>}
+                <div className="mt-6 flex flex-wrap gap-2">
+                  <button className="btn-primary" disabled={busyAction} onClick={async () => {
+                    setBusyAction(true);
+                    try { await toggleTask(focus.id); } finally { setBusyAction(false); }
+                  }}>
+                    <Check className="h-4 w-4" aria-hidden="true" /> Concluir
+                  </button>
+                  <button className="btn-secondary" disabled={busyAction} onClick={postponeFocus}>Adiar para amanhã</button>
+                  <Link to="/tarefas" className="btn-ghost">Detalhes</Link>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 className="mt-4 max-w-xl text-[22px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">Nada urgente agora</h2>
+                <p className="mt-3 max-w-lg text-sm leading-6 text-[var(--text-muted)]">
+                  {dashboard.totalTodayCount > 0
+                    ? 'As tarefas de hoje já foram concluídas. Respire — você pode adiantar algo ou simplesmente descansar.'
+                    : 'Quando você adicionar uma tarefa, a mais importante do momento aparece aqui. Uma coisa por vez.'}
+                </p>
+                <div className="mt-6 flex flex-wrap gap-2">
+                  <Link to="/tarefas" className="btn-secondary">Ver tarefas</Link>
+                  <Link to="/agenda" className="btn-ghost">Abrir agenda</Link>
+                </div>
+              </>
+            )}
+
+            {dashboard.totalTodayCount > 0 && (
+              <div className="mt-7 max-w-md">
+                <div className="mb-2 flex items-center justify-between text-xs text-[var(--text-muted)]">
+                  <span>Progresso de hoje</span>
+                  <span className="font-medium text-[var(--text)]">{completionPct}%</span>
+                </div>
+                <div className="progress"><span style={{ width: `${completionPct}%` }} /></div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="card flex flex-col p-5 md:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="section-title">Captura rápida</p>
+              <h2 className="mt-1.5 text-lg font-semibold tracking-[-0.01em]">Adicionar tarefa</h2>
+              <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">Só o título. Você ajusta prazo e prioridade depois, se quiser.</p>
+            </div>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-[var(--accent-muted)] text-[var(--accent)]">
+              <Plus className="h-5 w-5" aria-hidden="true" />
+            </span>
+          </div>
+          <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); void submitQuick(); }}>
+            <input
+              className="input"
+              placeholder="Ex.: Estudar 15 min de matemática"
+              value={quickTitle}
+              onChange={(e) => setQuickTitle(e.target.value)}
+              aria-label="Título da nova tarefa"
+              maxLength={120}
+            />
+            <button type="submit" className="btn-primary shrink-0 px-4" disabled={savingQuick || !quickTitle.trim()}>
+              {savingQuick ? '...' : 'Adicionar'}
+            </button>
+          </form>
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <MiniStat label="Hoje" value={String(dashboard.totalTodayCount)} />
+            <MiniStat label="Feitas" value={String(dashboard.completedTodayCount)} tone="ok" />
+            <MiniStat label="Atrasadas" value={String(dashboard.overdue.length)} tone={dashboard.overdue.length > 0 ? 'danger' : 'default'} />
+          </div>
+
+          <div className="mt-5 border-t border-[var(--border)] pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-medium">Hábitos de hoje</p>
+              <span className="text-xs text-[var(--text-muted)]">{todayHabits.length === 0 ? 'Nenhum' : `${doneHabits}/${todayHabits.length}`}</span>
+            </div>
+            {todayHabits.length === 0 ? (
+              <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
+                Nenhum hábito programado para hoje.{' '}
+                <Link to="/habitos" className="font-medium text-[var(--accent)] hover:underline">Criar hábito</Link>
+              </p>
+            ) : (
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {todayHabits.slice(0, 6).map((h) => {
+                  const done = h.logs.some((l) => l.date === today && l.completed);
+                  return (
+                    <button
+                      key={h.id}
+                      onClick={() => void markHabit(h.id)}
+                      disabled={habitBusy === h.id}
+                      aria-pressed={done}
+                      className={cn(
+                        'inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all active:scale-95',
+                        done ? 'border-[color-mix(in_srgb,var(--accent)_35%,transparent)] bg-[var(--accent-muted)] text-[var(--accent)]' : 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text)]',
+                      )}
+                    >
+                      <span className={cn('flex h-4 w-4 items-center justify-center rounded-full border', done ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]' : 'border-[var(--border-strong)]')}>
+                        {done && <Check className="h-2.5 w-2.5" strokeWidth={3} aria-hidden="true" />}
+                      </span>
+                      {h.name}
+                    </button>
+                  );
+                })}
+                {todayHabits.length > 6 && <Link to="/habitos" className="inline-flex min-h-[38px] items-center px-2 text-xs font-medium text-[var(--accent)] hover:underline">+{todayHabits.length - 6}</Link>}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <SmartPlanCard />
+
+      {/* ------------------------------ Timeline + Prioridades --------------- */}
+      <div className="grid gap-5 xl:grid-cols-[1.15fr_1fr]">
+        <section className="card p-5 md:p-6">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="section-title">Linha do tempo</p>
+              <h2 className="mt-1.5 text-lg font-semibold tracking-[-0.01em]">Agenda e rotina de hoje</h2>
+            </div>
+            <Link to="/agenda" className="inline-flex items-center gap-1 text-sm font-medium text-[var(--accent)] hover:underline">
+              Abrir agenda <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+
+          {timeline.length === 0 ? (
+            <div className="empty-state mt-4">
+              <div className="empty-icon"><CalendarDays className="h-5 w-5" aria-hidden="true" /></div>
+              <p className="text-sm font-medium">Nenhum compromisso hoje</p>
+              <p className="mt-1 max-w-sm text-sm leading-6 text-[var(--text-muted)]">Aulas, provas, treinos, eventos e atividades da rotina aparecem aqui em ordem de horário.</p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <Link to="/agenda" className="btn-secondary">Adicionar evento</Link>
+                <Link to="/planejamento" className="btn-ghost">Montar rotina</Link>
+              </div>
+            </div>
+          ) : (
+            <ol className="mt-4 space-y-1">
+              {timeline.map((entry, idx) => {
+                const isNow = nowMin >= entry.start && nowMin < entry.end && entry.tone === 'routine';
+                const isPast = entry.end <= nowMin;
+                const statusLabel = entry.status === 'done' ? 'Feita' : entry.status === 'skipped' ? 'Ignorada' : entry.status === 'postponed' ? 'Adiada' : null;
+                return (
+                  <li key={entry.key} className={cn('grid grid-cols-[54px_18px_1fr] items-start gap-2 rounded-[12px] py-2.5 transition-colors', isNow && 'bg-[var(--accent-soft)] px-2 -mx-2', isPast && !isNow && 'opacity-60')}>
+                    <div className="pt-0.5 text-xs font-semibold tabular text-[var(--text-muted)]">
+                      {entry.start >= 24 * 60 ? 'Dia' : fmtMin(entry.start)}
+                      {entry.end < 24 * 60 && entry.end > entry.start && <span className="block text-[10px] font-normal text-[var(--text-soft)]">até {fmtMin(entry.end)}</span>}
+                    </div>
+                    <div className="flex flex-col items-center pt-1">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full ring-4 ring-[var(--bg-elev)]"
+                        style={{ background: entry.tone === 'routine' ? 'var(--accent)' : 'var(--info)' }}
+                        aria-hidden="true"
+                      />
+                      {idx < timeline.length - 1 && <span className="mt-1 h-full min-h-[26px] w-px flex-1 bg-[var(--border)]" aria-hidden="true" />}
+                    </div>
+                    <div className="min-w-0 pb-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-medium">{entry.title}</p>
+                        {isNow && <span className="badge badge-ok">Agora</span>}
+                        {entry.tone === 'routine' && statusLabel && (
+                          <span className={cn('badge', entry.status === 'done' ? 'badge-ok' : entry.status === 'skipped' ? 'badge-neutral' : 'badge-warn')}>{statusLabel}</span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-xs leading-5 text-[var(--text-muted)]">{entry.subtitle}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+
+        <section className="space-y-4">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="section-title">Prioridades</p>
+              <h2 className="mt-1.5 text-lg font-semibold tracking-[-0.01em]">Depois do foco</h2>
+            </div>
+            <Link to="/tarefas" className="inline-flex items-center gap-1 text-sm font-medium text-[var(--accent)] hover:underline">
+              Ver tarefas <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+
+          {otherPriorities.length === 0 ? (
+            <div className="card flex items-start gap-3 p-5 text-sm leading-6 text-[var(--text-muted)]">
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent-muted)] text-[var(--accent)]"><Check className="h-4 w-4" aria-hidden="true" /></span>
+              <p>{focus ? 'Só essa prioridade no momento. Menos é mais.' : 'Sem prioridades pendentes. Tudo o que aparecer aqui será algo que merece atenção.'}</p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {otherPriorities.map((t) => <PriorityRow key={t.id} task={t} today={today} onToggle={async () => { await toggleTask(t.id); }} />)}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* ------------------------------ Prazos + Módulos --------------------- */}
+      <div className="grid gap-5 xl:grid-cols-[1.15fr_1fr]">
+        <section className="card p-5 md:p-6">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="section-title">Trabalhos</p>
+              <h2 className="mt-1.5 text-lg font-semibold tracking-[-0.01em]">Próximos prazos</h2>
+            </div>
+            <Link to="/trabalhos" className="inline-flex items-center gap-1 text-sm font-medium text-[var(--accent)] hover:underline">
+              Ver trabalhos <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+
+          {pendingAssignments.length === 0 ? (
+            <div className="empty-state mt-4">
+              <div className="empty-icon"><BriefcaseBusiness className="h-5 w-5" aria-hidden="true" /></div>
+              <p className="text-sm font-medium">Nenhum trabalho pendente</p>
+              <p className="mt-1 max-w-sm text-sm leading-6 text-[var(--text-muted)]">Cadastre entregas e divida em etapas pequenas para acompanhar o progresso.</p>
+              <Link to="/trabalhos" className="btn-secondary mt-3">Abrir trabalhos</Link>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-2.5">
+              {pendingAssignments.slice(0, 4).map((a) => {
+                const overdue = isAssignmentOverdue(a, today);
+                const doneSteps = a.steps.filter((s) => s.completed).length;
+                const pct = a.steps.length > 0 ? Math.round((doneSteps / a.steps.length) * 100) : 0;
+                return (
+                  <Link key={a.id} to="/trabalhos" className="block rounded-[14px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5 transition-all hover:border-[var(--border-strong)] hover:bg-[var(--bg-muted)]">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">{a.title}</p>
+                        <p className="mt-1 text-xs text-[var(--text-muted)]">
+                          {a.dueDate ? `Prazo ${formatDateBR(a.dueDate)}` : 'Sem prazo'}
+                          {a.steps.length > 0 ? ` · ${doneSteps}/${a.steps.length} etapas` : ''}
+                        </p>
+                      </div>
+                      {overdue ? <span className="badge badge-danger shrink-0">Atrasado</span> : a.dueDate === today ? <span className="badge badge-warn shrink-0">Hoje</span> : null}
+                    </div>
+                    {a.steps.length > 0 && <div className="progress mt-2.5 !h-1.5"><span style={{ width: `${pct}%` }} /></div>}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section className="card p-5 md:p-6">
+          <div>
+            <p className="section-title">Sua rotina</p>
+            <h2 className="mt-1.5 text-lg font-semibold tracking-[-0.01em]">Atalhos do modo {LIFE_MODE_LABEL[lifeMode].toLowerCase()}</h2>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
+            {modeTiles.map((t) => <ModuleTile key={t.to} to={t.to} icon={t.icon} label={t.label} hint={t.hint} />)}
+          </div>
+          <Link to="/menu" className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline">
+            Personalizar menu e ver todos os módulos <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function fmtMin(total: number): string {
+  const clamped = Math.max(0, Math.min(24 * 60, total));
+  return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`;
+}
+
+function capitalize(s: string) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+
+/* ------------------------------- Subcomponentes ------------------------------ */
+
+function KpiCard({ to, icon: Icon, label, value, hint, progress, tone = 'default', smallValue }: {
+  to: string; icon: typeof ListChecks; label: string; value: string; hint: string;
+  progress?: number; tone?: 'default' | 'ok' | 'warn' | 'danger'; smallValue?: boolean;
+}) {
+  const toneClass = tone === 'danger' ? 'text-[var(--danger)]' : tone === 'warn' ? 'text-[var(--warn)]' : tone === 'ok' ? 'text-[var(--ok)]' : 'text-[var(--text)]';
+  const iconTone = tone === 'danger' ? 'bg-[color-mix(in_srgb,var(--danger)_12%,transparent)] text-[var(--danger)]' : tone === 'warn' ? 'bg-[color-mix(in_srgb,var(--warn)_12%,transparent)] text-[var(--warn)]' : 'bg-[var(--bg-muted)] text-[var(--text-muted)]';
+  return (
+    <Link to={to} className="card-interactive group flex flex-col p-4 md:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="kpi-label">{label}</p>
+        <span className={cn('flex h-8 w-8 items-center justify-center rounded-[10px]', iconTone)}>
+          <Icon className="h-4 w-4" aria-hidden="true" />
+        </span>
+      </div>
+      <p className={cn('kpi-value tabular', smallValue && '!text-[20px] md:!text-[22px]', toneClass)}>{value}</p>
+      <p className="mt-1.5 line-clamp-1 text-xs text-[var(--text-muted)]">{hint}</p>
+      {progress !== undefined && (
+        <div className="progress mt-3 !h-1.5"><span style={{ width: `${progress}%` }} /></div>
+      )}
+    </Link>
+  );
+}
+
+function MiniStat({ label, value, tone = 'default' }: { label: string; value: string; tone?: 'default' | 'ok' | 'danger' }) {
+  const cls = tone === 'ok' ? 'text-[var(--ok)]' : tone === 'danger' ? 'text-[var(--danger)]' : 'text-[var(--text)]';
+  return (
+    <div className="rounded-[12px] border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2.5">
+      <p className={cn('text-lg font-semibold tabular leading-none', cls)}>{value}</p>
+      <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">{label}</p>
+    </div>
+  );
+}
+
+function PriorityRow({ task, today, onToggle }: { task: TaskWithSubtasks; today: string; onToggle: () => Promise<void> }) {
+  const overdue = !!task.dueDate && task.dueDate < today;
+  return (
+    <div className="card-flat flex items-start gap-3 p-4">
+      <button
+        className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-strong)] text-transparent transition-all hover:border-[var(--accent)] hover:bg-[var(--accent-muted)] hover:text-[var(--accent)]"
+        aria-label={`Concluir ${task.title}`}
+        onClick={() => void onToggle()}
+      >
+        <Check className="h-3.5 w-3.5" strokeWidth={2.6} aria-hidden="true" />
+      </button>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium leading-5">{task.title}</p>
+        <p className="mt-1 text-xs text-[var(--text-muted)]">
+          {task.dueDate ? (task.dueDate === today ? 'Hoje' : formatDateBR(task.dueDate)) : 'Sem prazo'}
+          {task.dueTime ? ` · ${task.dueTime.slice(0, 5)}` : ''}
+          {' · '}{categoryLabel(task.category)}
+        </p>
+      </div>
+      {overdue && <span className="badge badge-danger shrink-0">Atrasada</span>}
+      {!overdue && task.priority === 'urgent' && <span className="badge badge-danger shrink-0">Urgente</span>}
+    </div>
+  );
+}
+
+function ModuleTile({ to, icon: Icon, label, hint }: { to: string; icon: typeof ListChecks; label: string; hint: string }) {
+  return (
+    <Link to={to} className="group rounded-[14px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5 transition-all hover:border-[var(--border-strong)] hover:bg-[var(--bg-muted)]">
+      <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[var(--bg-elev)] text-[var(--text-muted)] shadow-[var(--shadow-xs)] transition-colors group-hover:text-[var(--accent)]">
+        <Icon className="h-4 w-4" aria-hidden="true" />
+      </span>
+      <p className="mt-2.5 text-sm font-medium">{label}</p>
+      <p className="mt-0.5 text-xs leading-5 text-[var(--text-muted)]">{hint}</p>
+    </Link>
+  );
+}
+
+function QuickTile({ to, icon: Icon, label, value, hint, tone = 'default', smallValue }: {
+  to: string; icon: typeof ListChecks; label: string; value: string; hint: string; tone?: 'default' | 'ok' | 'danger'; smallValue?: boolean;
+}) {
+  return (
+    <Link to={to} className="quick-tile group">
+      <div className="flex items-center justify-between gap-2">
+        <span className="quick-tile-icon"><Icon className="h-4 w-4" aria-hidden="true" /></span>
+        <ArrowRight className="h-3.5 w-3.5 text-[var(--text-soft)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]" aria-hidden="true" />
+      </div>
+      <p className="mt-3 text-xs font-medium text-[var(--text-muted)]">{label}</p>
+      <p className={cn('mt-0.5 font-semibold tabular tracking-[-0.02em]', smallValue ? 'text-[19px] md:text-[21px]' : 'text-[24px] md:text-[27px]', tone === 'ok' && 'text-[var(--ok)]', tone === 'danger' && 'text-[var(--danger)]')}>{value}</p>
+      <p className="mt-1 text-[11.5px] leading-4 text-[var(--text-muted)]">{hint}</p>
+    </Link>
+  );
+}
+
+function AttentionPanel({ items }: { items: AttentionItem[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? items.slice(0, 12) : items.slice(0, 4);
+  const hidden = items.length - shown.length;
+  return (
+    <section className="card overflow-hidden" aria-label="Preciso da sua atenção">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4 md:px-6">
+        <div className="flex items-center gap-3">
+          <span className={cn('relative flex h-9 w-9 items-center justify-center rounded-[12px]', items.length === 0 ? 'bg-[var(--accent-muted)] text-[var(--accent)]' : 'bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] text-[var(--warn)]')}>
+            {items.length === 0 ? <Check className="h-4 w-4" aria-hidden="true" /> : <BellRing className="h-4 w-4" aria-hidden="true" />}
+            {items.length > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg-elev)] bg-[var(--warn)]" aria-hidden="true" />}
+          </span>
+          <div>
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Preciso da sua atenção</h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              {items.length === 0 ? 'Nenhum problema identificado agora.' : `${items.length} ${items.length === 1 ? 'ponto real pede atenção' : 'pontos reais pedem atenção'} · calculado com seus dados`}
+            </p>
+          </div>
+        </div>
+        {items.length > 4 && (
+          <button className="btn-ghost px-2.5 py-1.5 text-xs" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
+            {expanded ? 'Mostrar menos' : `Ver todos (${items.length})`}
+          </button>
+        )}
+      </div>
+
+      {items.length === 0 ? (
+        <p className="px-5 py-4 text-sm leading-6 text-[var(--text-muted)] md:px-6">
+          Sem tarefas atrasadas, conflitos de horário ou hábitos em queda agora. Se algo mudar, aparece aqui — sem alarmismo.
+        </p>
+      ) : (
+        <ul className="divide-y divide-[var(--border)]">
+          {shown.map((item) => {
+            const Icon = attentionIcon[item.kind] ?? CircleAlert;
+            const tone = item.severity === 'high' ? 'danger' : item.severity === 'medium' ? 'warn' : 'neutral';
+            return (
+              <li key={item.id} className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-[var(--bg-subtle)] sm:flex-row sm:items-start md:px-6">
+                <span className={cn(
+                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]',
+                  tone === 'danger' ? 'bg-[color-mix(in_srgb,var(--danger)_12%,transparent)] text-[var(--danger)]'
+                    : tone === 'warn' ? 'bg-[color-mix(in_srgb,var(--warn)_12%,transparent)] text-[var(--warn)]'
+                      : 'bg-[var(--bg-muted)] text-[var(--text-muted)]',
+                )}>
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-medium leading-5">{item.title}</p>
+                    {item.meta && (
+                      <span className={cn('badge', tone === 'danger' ? 'badge-danger' : tone === 'warn' ? 'badge-warn' : 'badge-neutral')}>{item.meta}</span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-[13px] leading-5 text-[var(--text-muted)]">{item.detail}</p>
+                </div>
+                <Link to={item.to} className="inline-flex shrink-0 items-center gap-1 self-start rounded-[10px] px-2.5 py-1.5 text-[13px] font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent-muted)]">
+                  {item.actionLabel} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {!expanded && hidden > 0 && (
+        <div className="border-t border-[var(--border)] px-5 py-2.5 text-xs text-[var(--text-muted)] md:px-6">
+          + {hidden} {hidden === 1 ? 'outro ponto' : 'outros pontos'} — toque em "Ver todos" para expandir.
+        </div>
+      )}
+    </section>
+  );
+}

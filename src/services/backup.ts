@@ -1,0 +1,225 @@
+import { db, type DbOperation, type SqlParam } from '@/database/database';
+import { EXCHANGE_FORMAT, EXCHANGE_SOURCE, EXCHANGE_VERSION, extractJson } from './dataTransfer';
+
+export const BACKUP_TABLES = [
+  'settings',
+  'routines', 'routine_activities', 'routine_logs',
+  'plan_blocks',
+  'tasks', 'subtasks',
+  'events',
+  'subjects', 'grading_rules', 'grades', 'attendance', 'subject_materials',
+  'assignments', 'assignment_steps',
+  'habits', 'habit_logs',
+  'alarms',
+  'notes',
+  'workouts', 'exercises', 'workout_logs',
+  'projects', 'project_steps', 'project_notes',
+  'inbox_items', 'fixed_blocks', 'activity_log',
+  'finance_transactions', 'finance_budgets', 'finance_goals',
+  'learning_tracks', 'learning_steps', 'learning_sessions', 'skills',
+  'leisure_items', 'journal_entries',
+] as const;
+
+export type BackupTable = typeof BACKUP_TABLES[number];
+export type BackupTables = Partial<Record<BackupTable, Array<Record<string, unknown>>>>;
+
+/** Ordem segura para apagar (filhos antes dos pais). */
+const DELETE_ORDER: BackupTable[] = [
+  'assignment_steps', 'assignments', 'subtasks', 'tasks', 'project_steps', 'project_notes', 'projects',
+  'routine_logs', 'routine_activities', 'routines',
+  'habit_logs', 'habits', 'workout_logs', 'exercises', 'workouts', 'subject_materials',
+  'grading_rules', 'grades', 'attendance', 'fixed_blocks', 'subjects',
+  'events', 'alarms', 'notes', 'plan_blocks', 'inbox_items', 'activity_log', 'settings',
+  'finance_transactions', 'finance_budgets', 'finance_goals',
+  'learning_steps', 'learning_sessions', 'learning_tracks', 'skills',
+  'leisure_items', 'journal_entries',
+];
+
+const INSERT_ORDER: BackupTable[] = [
+  'settings', 'projects', 'subjects', 'grading_rules', 'grades', 'attendance', 'subject_materials', 'fixed_blocks',
+  'events', 'tasks', 'subtasks', 'project_steps', 'project_notes',
+  'assignments', 'assignment_steps', 'habits', 'habit_logs', 'routines', 'routine_activities', 'routine_logs',
+  'workouts', 'exercises', 'workout_logs', 'alarms', 'notes', 'plan_blocks', 'inbox_items', 'activity_log',
+  'finance_transactions', 'finance_budgets', 'finance_goals',
+  'learning_tracks', 'learning_steps', 'learning_sessions', 'skills',
+  'leisure_items', 'journal_entries',
+];
+
+export const TABLE_LABEL: Record<BackupTable, string> = {
+  settings: 'Preferências', routines: 'Rotinas', routine_activities: 'Atividades da rotina', routine_logs: 'Registros da rotina',
+  plan_blocks: 'Blocos do plano', tasks: 'Tarefas', subtasks: 'Subtarefas', events: 'Eventos', subjects: 'Disciplinas',
+  grading_rules: 'Regras de avaliação', grades: 'Notas', attendance: 'Frequência', assignments: 'Trabalhos',
+  assignment_steps: 'Etapas de trabalhos', habits: 'Hábitos', habit_logs: 'Registros de hábitos', alarms: 'Alarmes',
+  notes: 'Anotações', workouts: 'Treinos', exercises: 'Exercícios', workout_logs: 'Sessões de treino',
+  subject_materials: 'Materiais das disciplinas', projects: 'Projetos', project_steps: 'Etapas de projetos',
+  project_notes: 'Anotações de projetos', inbox_items: 'Caixa de entrada', fixed_blocks: 'Bloqueios fixos',
+  activity_log: 'Histórico de atividades',
+  finance_transactions: 'Movimentações financeiras', finance_budgets: 'Orçamentos', finance_goals: 'Metas financeiras',
+  learning_tracks: 'Trilhas de aprendizado', learning_steps: 'Etapas de aprendizado', learning_sessions: 'Sessões de estudo', skills: 'Habilidades',
+  leisure_items: 'Lazer', journal_entries: 'Diário',
+};
+
+export interface BackupEnvelope {
+  format: typeof EXCHANGE_FORMAT;
+  version: number;
+  type: 'full_backup';
+  exportedAt: string;
+  source: string;
+  data: { tables: BackupTables };
+}
+
+export async function exportBackup(now: Date = new Date()): Promise<BackupEnvelope> {
+  const tables: BackupTables = {};
+  for (const table of BACKUP_TABLES) {
+    const rows = await db.query<any>(`SELECT * FROM ${table}`);
+    tables[table] = rows as Array<Record<string, unknown>>;
+  }
+  return {
+    format: EXCHANGE_FORMAT, version: EXCHANGE_VERSION, type: 'full_backup',
+    exportedAt: now.toISOString(), source: EXCHANGE_SOURCE, data: { tables },
+  };
+}
+
+export interface BackupIssue { level: 'error' | 'warning'; message: string }
+
+export interface ParsedBackup {
+  ok: boolean;
+  fatal: boolean;
+  exportedAt: string | null;
+  tables: BackupTables;
+  counts: Record<string, number>;
+  totalRows: number;
+  issues: BackupIssue[];
+}
+
+export function parseBackup(input: string | unknown): ParsedBackup {
+  const issues: BackupIssue[] = [];
+  const empty: ParsedBackup = { ok: false, fatal: true, exportedAt: null, tables: {}, counts: {}, totalRows: 0, issues };
+  let raw: unknown;
+  if (typeof input === 'string') {
+    try { raw = extractJson(input); }
+    catch (err) {
+      return { ...empty, issues: [{ level: 'error', message: err instanceof Error ? err.message : 'JSON inválido.' }] };
+    }
+  } else raw = input;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...empty, issues: [{ level: 'error', message: 'O backup precisa ser um objeto JSON.' }] };
+  }
+  const root = raw as Record<string, unknown>;
+  if (root.format !== undefined && root.format !== EXCHANGE_FORMAT) {
+    return { ...empty, issues: [{ level: 'error', message: `Formato não reconhecido: "${String(root.format)}".` }] };
+  }
+  const version = Number(root.version ?? EXCHANGE_VERSION);
+  if (!Number.isFinite(version) || version < 1 || version > EXCHANGE_VERSION) {
+    return { ...empty, issues: [{ level: 'error', message: `Versão de backup não suportada: ${String(root.version)}.` }] };
+  }
+  if (root.type !== 'full_backup') {
+    return { ...empty, issues: [{ level: 'error', message: 'Este arquivo não é um backup completo (type deve ser "full_backup"). Para importar dados de organização, use "Importar do ChatGPT".' }] };
+  }
+  const data = root.data as Record<string, unknown> | undefined;
+  const rawTables = data && typeof data === 'object' ? (data.tables as Record<string, unknown> | undefined) : undefined;
+  if (!rawTables || typeof rawTables !== 'object' || Array.isArray(rawTables)) {
+    return { ...empty, issues: [{ level: 'error', message: 'Backup sem "data.tables".' }] };
+  }
+  const tables: BackupTables = {};
+  const counts: Record<string, number> = {};
+  let totalRows = 0;
+  let knownTables = 0;
+  for (const key of Object.keys(rawTables)) {
+    if (!(BACKUP_TABLES as readonly string[]).includes(key)) {
+      issues.push({ level: 'warning', message: `Tabela desconhecida "${key}" foi ignorada.` });
+      continue;
+    }
+    knownTables++;
+    const value = rawTables[key];
+    if (!Array.isArray(value)) {
+      issues.push({ level: 'error', message: `"${key}" deveria ser uma lista; foi ignorada.` });
+      continue;
+    }
+    const table = key as BackupTable;
+    const validRows: Array<Record<string, unknown>> = [];
+    value.forEach((row, i) => {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) {
+        issues.push({ level: 'warning', message: `Linha inválida em ${key} (#${i + 1}) foi ignorada.` });
+        return;
+      }
+      const clean: Record<string, unknown> = {};
+      for (const [col, val] of Object.entries(row as Record<string, unknown>)) {
+        if (!/^[a-z_][a-z0-9_]*$/i.test(col)) continue;
+        clean[col] = typeof val === 'boolean' ? (val ? 1 : 0) : val;
+      }
+      validRows.push(clean);
+    });
+    tables[table] = validRows;
+    counts[table] = validRows.length;
+    totalRows += validRows.length;
+  }
+  if (knownTables === 0) {
+    return { ...empty, issues: [...issues, { level: 'error', message: 'Nenhuma tabela conhecida encontrada no backup.' }] };
+  }
+  return {
+    ok: true, fatal: false, exportedAt: typeof root.exportedAt === 'string' ? root.exportedAt : null,
+    tables, counts, totalRows, issues,
+  };
+}
+
+export interface RestoreResult { restoredRows: number; tables: Record<string, number> }
+
+/**
+ * Restaura um backup completo: limpa as tabelas do app e reinsere os dados do arquivo.
+ * Só deve ser chamado após confirmação explícita do usuário.
+ */
+export async function restoreBackup(parsed: ParsedBackup): Promise<RestoreResult> {
+  if (!parsed.ok) throw new Error('Backup inválido.');
+  const ops: DbOperation[] = [];
+  for (const table of DELETE_ORDER) ops.push({ sql: `DELETE FROM ${table}` });
+  for (const table of INSERT_ORDER) {
+    const rows = parsed.tables[table];
+    if (!rows || rows.length === 0) continue;
+    for (const row of rows) {
+      const cols = Object.keys(row);
+      if (cols.length === 0) continue;
+      ops.push({
+        sql: `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+        params: cols.map((c) => {
+          const v = row[c];
+          if (v === undefined) return null;
+          if (typeof v === 'number' || typeof v === 'string' || v === null) return v as SqlParam;
+          if (typeof v === 'boolean') return v ? 1 : 0;
+          return JSON.stringify(v);
+        }),
+      });
+    }
+  }
+  await db.batch(ops);
+  const tables: Record<string, number> = {};
+  let total = 0;
+  for (const [k, v] of Object.entries(parsed.counts)) { tables[k] = v; total += v; }
+  return { restoredRows: total, tables };
+}
+
+/** Validação de integridade básica do banco local (contagens + checagem referencial). */
+export async function checkIntegrity(): Promise<{ ok: boolean; counts: Record<string, number>; orphanRefs: string[] }> {
+  const counts: Record<string, number> = {};
+  for (const table of BACKUP_TABLES) {
+    const rows = await db.query<{ c: number }>(`SELECT COUNT(*) AS c FROM ${table}`);
+    counts[table] = Number(rows[0]?.c ?? 0);
+  }
+  const orphanRefs: string[] = [];
+  const checks: Array<[string, string]> = [
+    ['subtarefas sem tarefa', 'SELECT COUNT(*) AS c FROM subtasks WHERE task_id NOT IN (SELECT id FROM tasks)'],
+    ['etapas sem trabalho', 'SELECT COUNT(*) AS c FROM assignment_steps WHERE assignment_id NOT IN (SELECT id FROM assignments)'],
+    ['atividades sem rotina', 'SELECT COUNT(*) AS c FROM routine_activities WHERE routine_id NOT IN (SELECT id FROM routines)'],
+    ['notas sem disciplina', 'SELECT COUNT(*) AS c FROM grades WHERE subject_id NOT IN (SELECT id FROM subjects)'],
+    ['registros de hábito sem hábito', 'SELECT COUNT(*) AS c FROM habit_logs WHERE habit_id NOT IN (SELECT id FROM habits)'],
+    ['etapas sem projeto', 'SELECT COUNT(*) AS c FROM project_steps WHERE project_id NOT IN (SELECT id FROM projects)'],
+    ['anotações sem projeto', 'SELECT COUNT(*) AS c FROM project_notes WHERE project_id NOT IN (SELECT id FROM projects)'],
+    ['materiais sem disciplina', 'SELECT COUNT(*) AS c FROM subject_materials WHERE subject_id NOT IN (SELECT id FROM subjects)'],
+    ['tarefas com projeto inexistente', 'SELECT COUNT(*) AS c FROM tasks WHERE project_id IS NOT NULL AND project_id NOT IN (SELECT id FROM projects)'],
+  ];
+  for (const [label, sql] of checks) {
+    const rows = await db.query<{ c: number }>(sql);
+    if (Number(rows[0]?.c ?? 0) > 0) orphanRefs.push(label);
+  }
+  return { ok: orphanRefs.length === 0, counts, orphanRefs };
+}
