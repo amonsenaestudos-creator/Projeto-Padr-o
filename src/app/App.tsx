@@ -27,6 +27,7 @@ import { LeisurePage } from '@/pages/LeisurePage';
 import { JournalPage } from '@/pages/JournalPage';
 import { db } from '@/database/database';
 import { useAppStore } from '@/stores/appStore';
+import { applyAccent } from '@/utils/accent';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useTaskStore } from '@/stores/taskStore';
 import { useFixedBlockStore } from '@/stores/fixedBlockStore';
@@ -41,10 +42,20 @@ export function App() {
   const dbError = useAppStore((s) => s.dbError);
   const loadSettings = useSettingsStore((s) => s.load);
   const loadTasks = useTaskStore((s) => s.load);
+  const accentColor = useSettingsStore((s) => s.values.accent_color);
   const [slowInit, setSlowInit] = useState(false);
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    applyAccent(accentColor);
+  }, [accentColor]);
+
+  useEffect(() => {
+    useAppStore.getState().setTheme(theme);
+    if (theme !== 'system') return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => useAppStore.getState().setTheme('system');
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
   }, [theme]);
 
   useEffect(() => {
@@ -61,7 +72,7 @@ export function App() {
         await loadSettings();
         // Apply persisted theme preference if present
         const savedTheme = useSettingsStore.getState().values.theme;
-        if (savedTheme === 'light' || savedTheme === 'dark') {
+        if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
           useAppStore.getState().setTheme(savedTheme);
         }
         await loadTasks();

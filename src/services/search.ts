@@ -1,6 +1,10 @@
 import type {
   AssignmentWithSteps, EventItem, HabitWithLogs, Note, ProjectWithDetails, RoutineWithActivities, SubjectWithData, TaskWithSubtasks,
 } from '@/types';
+import {
+  catLabel, LEISURE_KIND_PT, TRACK_STATUS_PT,
+  type FinanceTx, type JournalEntry, type LearningTrack, type LeisureItem, type Skill,
+} from '@/services/life';
 
 export interface SearchSources {
   tasks: TaskWithSubtasks[];
@@ -11,10 +15,15 @@ export interface SearchSources {
   habits: HabitWithLogs[];
   projects: ProjectWithDetails[];
   routines: RoutineWithActivities[];
+  finance?: FinanceTx[];
+  tracks?: LearningTrack[];
+  skills?: Skill[];
+  leisure?: LeisureItem[];
+  journal?: JournalEntry[];
 }
 
 export interface SearchResult {
-  group: 'Tarefas' | 'Anotações' | 'Compromissos' | 'Trabalhos' | 'Disciplinas' | 'Hábitos' | 'Projetos' | 'Rotinas';
+  group: 'Tarefas' | 'Anotações' | 'Compromissos' | 'Trabalhos' | 'Disciplinas' | 'Hábitos' | 'Projetos' | 'Rotinas' | 'Finanças' | 'Desenvolvimento' | 'Lazer' | 'Diário';
   id: string;
   title: string;
   subtitle: string;
@@ -48,6 +57,12 @@ export function globalSearch(query: string, sources: SearchSources, limitPerGrou
   for (const h of sources.habits) push('Hábitos', h.id, h.name, `${h.frequency === 'daily' ? 'diário' : 'semanal'}${h.active ? '' : ' • pausado'}`, '/habitos', `${h.name} ${h.category}`);
   for (const p of sources.projects) push('Projetos', p.id, p.name, [p.status === 'active' ? 'ativo' : p.status === 'paused' ? 'pausado' : 'concluído', p.objective].filter(Boolean).join(' • '), '/projetos', `${p.name} ${p.description} ${p.objective} ${p.notes.map((n) => n.content).join(' ')} ${p.steps.map((s) => s.title).join(' ')}`);
   for (const r of sources.routines) push('Rotinas', r.id, r.title, r.activities.map((a) => a.title).join(', ') || r.description || 'Rotina', '/planejamento', `${r.title} ${r.description} ${r.activities.map((a) => `${a.title} ${a.notes}`).join(' ')}`);
+  const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  for (const f of sources.finance ?? []) push('Finanças', f.id, f.description || catLabel(f.category), `${f.type === 'income' ? 'Receita' : 'Gasto'} • ${brl(f.amount)} • ${f.date.split('-').reverse().join('/')}`, '/financas', `${f.description} ${catLabel(f.category)} ${f.category} ${f.notes} ${f.method} ${f.type === 'income' ? 'receita entrada' : 'gasto despesa'} ${f.date}`);
+  for (const t of sources.tracks ?? []) push('Desenvolvimento', t.id, t.title, `${t.area} • ${TRACK_STATUS_PT[t.status]} • ${t.steps.filter((s) => s.completed).length}/${t.steps.length} etapas`, '/desenvolvimento', `${t.title} ${t.area} ${t.notes} ${t.steps.map((s) => s.title).join(' ')} trilha`);
+  for (const s of sources.skills ?? []) push('Desenvolvimento', s.id, s.name, `Habilidade • nível ${s.level}/5`, '/desenvolvimento', `${s.name} ${s.notes} habilidade`);
+  for (const l of sources.leisure ?? []) push('Lazer', l.id, l.title, `${LEISURE_KIND_PT[l.kind]}${l.notes ? ` • ${l.notes.slice(0, 60)}` : ''}`, '/lazer', `${l.title} ${LEISURE_KIND_PT[l.kind]} ${l.notes} ${l.link} ${l.status === 'done' ? 'feito' : l.status === 'doing' ? 'fazendo' : 'quero fazer'}`);
+  for (const j of sources.journal ?? []) push('Diário', j.id, j.content.slice(0, 60) || `Diário de ${j.date}`, `${j.date.split('-').reverse().join('/')} • ${j.mood} • energia ${j.energy}/5`, '/diario', `${j.content} ${j.mood} diario`);
 
   return results;
 }

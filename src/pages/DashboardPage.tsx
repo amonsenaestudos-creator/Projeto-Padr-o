@@ -1,8 +1,8 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlarmClock, ArrowRight, BellRing, BookHeart, BookOpen, BriefcaseBusiness, CalendarDays, Check, CircleAlert, Clock, Code2, Dumbbell,
-  FileText, Flame, FolderKanban, Gamepad2, HeartPulse, ListChecks, Plus, Scissors, Sparkles, TriangleAlert, Wallet,
+  AlarmClock, ArrowDown, ArrowRight, ArrowUp, BellRing, BookHeart, BookOpen, BriefcaseBusiness, CalendarDays, Check, CircleAlert, Clock, Code2, Dumbbell,
+  Eye, EyeOff, FileText, Flame, FolderKanban, Gamepad2, HeartPulse, ListChecks, Pencil, Plus, RotateCcw, Scissors, Sparkles, TriangleAlert, Wallet,
 } from 'lucide-react';
 import { useTaskStore } from '@/stores/taskStore';
 import { useEventStore, addDays } from '@/stores/eventStore';
@@ -25,6 +25,30 @@ import type { TaskWithSubtasks } from '@/types';
 const eventTypeLabel: Record<string, string> = {
   class: 'Aula', exam: 'Prova', assignment: 'Trabalho', appointment: 'Compromisso', workout: 'Treino', personal: 'Pessoal', other: 'Evento',
 };
+
+type DashWidgetId = 'quick' | 'attention' | 'focus' | 'plan' | 'timeline' | 'deadlines';
+const DASH_WIDGETS: Array<{ id: DashWidgetId; label: string; hint: string }> = [
+  { id: 'quick', label: 'Visão rápida', hint: 'Hábitos, projetos, saldo do mês e lazer' },
+  { id: 'attention', label: 'Preciso da sua atenção', hint: 'Atrasos, prazos, conflitos e pendências' },
+  { id: 'focus', label: 'Foco agora + captura rápida', hint: 'Prioridade do momento e adicionar tarefa' },
+  { id: 'plan', label: 'Plano sugerido do dia', hint: 'Blocos livres com bloqueios fixos respeitados' },
+  { id: 'timeline', label: 'Agenda e rotina de hoje', hint: 'Linha do tempo e próximas prioridades' },
+  { id: 'deadlines', label: 'Próximos prazos e atalhos', hint: 'Trabalhos, atalhos do modo e menu' },
+];
+const DASH_WIDGET_IDS = DASH_WIDGETS.map((w) => w.id);
+
+function parseDashLayout(raw: string | undefined): { order: DashWidgetId[]; hidden: DashWidgetId[] } {
+  try {
+    const parsed = raw ? JSON.parse(raw) as { order?: unknown; hidden?: unknown } : {};
+    const isId = (v: unknown): v is DashWidgetId => typeof v === 'string' && (DASH_WIDGET_IDS as string[]).includes(v);
+    const orderRaw = Array.isArray(parsed.order) ? parsed.order.filter(isId) : [];
+    const order = [...new Set<DashWidgetId>([...orderRaw, ...DASH_WIDGET_IDS])];
+    const hidden = Array.isArray(parsed.hidden) ? [...new Set(parsed.hidden.filter(isId))] : [];
+    return { order, hidden };
+  } catch {
+    return { order: [...DASH_WIDGET_IDS], hidden: [] };
+  }
+}
 
 const attentionIcon: Record<AttentionKind, typeof CircleAlert> = {
   conflict: TriangleAlert, overload: Flame, overdue: CircleAlert, deadline: Clock, assignment: BriefcaseBusiness,
@@ -86,6 +110,25 @@ export function DashboardPage() {
         ];
 
   const [now, setNow] = useState(new Date());
+  const [customizing, setCustomizing] = useState(false);
+  const dashLayout = useMemo(() => parseDashLayout(values.dash_layout), [values.dash_layout]);
+  const saveLayout = (next: { order: DashWidgetId[]; hidden: DashWidgetId[] }) => {
+    void setSetting('dash_layout', JSON.stringify(next));
+  };
+  const toggleWidget = (id: DashWidgetId) => {
+    const hidden = dashLayout.hidden.includes(id) ? dashLayout.hidden.filter((h) => h !== id) : [...dashLayout.hidden, id];
+    saveLayout({ order: dashLayout.order, hidden });
+  };
+  const moveWidget = (id: DashWidgetId, dir: -1 | 1) => {
+    const idx = dashLayout.order.indexOf(id);
+    const swap = idx + dir;
+    if (idx < 0 || swap < 0 || swap >= dashLayout.order.length) return;
+    const order = [...dashLayout.order];
+    [order[idx], order[swap]] = [order[swap]!, order[idx]!];
+    saveLayout({ order, hidden: dashLayout.hidden });
+  };
+  const widgetStyle = (id: DashWidgetId): React.CSSProperties => ({ order: 2 + dashLayout.order.indexOf(id) });
+  const widgetVisible = (id: DashWidgetId) => !dashLayout.hidden.includes(id);
   const [quickTitle, setQuickTitle] = useState('');
   const [savingQuick, setSavingQuick] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
@@ -220,7 +263,7 @@ export function DashboardPage() {
   };
 
   return (
-    <div className="space-y-6 md:space-y-7">
+    <div className="flex flex-col gap-6 md:gap-7">
       {/* ------------------------------ Saudação ------------------------------ */}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -248,6 +291,9 @@ export function DashboardPage() {
           <p className="mt-2 max-w-xl text-xs leading-5 text-[var(--text-muted)]">{LIFE_MODE_HINT[lifeMode]}</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-secondary" aria-expanded={customizing} aria-controls="dashboard-customize" onClick={() => setCustomizing((v) => !v)}>
+            <Pencil className="h-4 w-4" aria-hidden="true" /> {customizing ? 'Concluir' : 'Personalizar painel'}
+          </button>
           <Link to="/planejamento" className="btn-secondary">
             <CalendarDays className="h-4 w-4" aria-hidden="true" /> Planejamento
           </Link>
@@ -256,6 +302,39 @@ export function DashboardPage() {
           </Link>
         </div>
       </header>
+
+      {customizing && (
+        <section id="dashboard-customize" className="card order-1 space-y-3 p-5" aria-label="Personalizar widgets do painel">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="section-title">Personalizar painel</p>
+              <p className="mt-1 text-sm text-[var(--text-muted)]">Oculte o que não usa e mude a ordem das seções abaixo dos indicadores. Fica salvo neste aparelho — nada é apagado.</p>
+            </div>
+            <button type="button" className="btn-ghost !min-h-8 text-xs" onClick={() => saveLayout({ order: [...DASH_WIDGET_IDS], hidden: [] })}>
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Restaurar padrão
+            </button>
+          </div>
+          <ul className="space-y-2">
+            {dashLayout.order.map((id, idx) => {
+              const meta = DASH_WIDGETS.find((w) => w.id === id)!;
+              const hidden = dashLayout.hidden.includes(id);
+              return (
+                <li key={id} className={cn('flex items-center gap-2 rounded-[14px] border border-[var(--border)] bg-[var(--bg-subtle)] p-2.5 sm:p-3', hidden && 'opacity-60')}>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">{meta.label}</p>
+                    <p className="mt-0.5 hidden text-xs text-[var(--text-muted)] sm:block">{meta.hint}</p>
+                  </div>
+                  <button type="button" className="icon-btn !h-8 !w-8" onClick={() => moveWidget(id, -1)} disabled={idx === 0} aria-label={`Mover ${meta.label} para cima`} title="Mover para cima"><ArrowUp className="h-4 w-4" aria-hidden="true" /></button>
+                  <button type="button" className="icon-btn !h-8 !w-8" onClick={() => moveWidget(id, 1)} disabled={idx === dashLayout.order.length - 1} aria-label={`Mover ${meta.label} para baixo`} title="Mover para baixo"><ArrowDown className="h-4 w-4" aria-hidden="true" /></button>
+                  <button type="button" className="icon-btn !h-8 !w-8" onClick={() => toggleWidget(id)} aria-pressed={!hidden} aria-label={hidden ? `Mostrar ${meta.label}` : `Ocultar ${meta.label}`} title={hidden ? 'Mostrar seção' : 'Ocultar seção'}>
+                    {hidden ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {/* ------------------------------ Indicadores --------------------------- */}
       <section aria-label="Resumo do dia" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -287,7 +366,8 @@ export function DashboardPage() {
       </section>
 
       {/* ------------------------------ Visão rápida -------------------------- */}
-      <section aria-label="Visão rápida" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {widgetVisible('quick') && (
+      <section aria-label="Visão rápida" style={widgetStyle('quick')} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <QuickTile
           to="/habitos" icon={HeartPulse} label="Hábitos hoje"
           value={todayHabits.length > 0 ? `${doneHabits}/${todayHabits.length}` : '—'}
@@ -312,12 +392,14 @@ export function DashboardPage() {
           hint={leisureWishlist > 0 ? 'ideia(s) para quando estiver livre' : 'Adicione algo para o tempo livre'}
         />
       </section>
+      )}
 
       {/* -------------------------- Preciso da sua atenção -------------------- */}
-      <AttentionPanel items={attention} />
+      {widgetVisible('attention') && <div style={widgetStyle('attention')}><AttentionPanel items={attention} /></div>}
 
       {/* ------------------------------ Foco + Hoje --------------------------- */}
-      <div className="grid gap-5 xl:grid-cols-[1.45fr_1fr]">
+      {widgetVisible('focus') && (
+      <div style={widgetStyle('focus')} className="grid gap-5 xl:grid-cols-[1.45fr_1fr]">
         <section className="relative overflow-hidden rounded-[22px] border border-[color-mix(in_srgb,var(--accent)_26%,var(--border))] bg-[linear-gradient(150deg,color-mix(in_srgb,var(--accent)_13%,var(--bg-elev)),var(--bg-elev)_58%)] p-5 shadow-[var(--shadow)] md:p-7">
           <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[var(--accent)] opacity-[0.08] blur-3xl" aria-hidden="true" />
           <div className="relative">
@@ -446,11 +528,13 @@ export function DashboardPage() {
           </div>
         </section>
       </div>
+      )}
 
-      <SmartPlanCard />
+      {widgetVisible('plan') && <div style={widgetStyle('plan')}><SmartPlanCard /></div>}
 
       {/* ------------------------------ Timeline + Prioridades --------------- */}
-      <div className="grid gap-5 xl:grid-cols-[1.15fr_1fr]">
+      {widgetVisible('timeline') && (
+      <div style={widgetStyle('timeline')} className="grid gap-5 xl:grid-cols-[1.15fr_1fr]">
         <section className="card p-5 md:p-6">
           <div className="flex items-end justify-between gap-3">
             <div>
@@ -532,9 +616,11 @@ export function DashboardPage() {
           )}
         </section>
       </div>
+      )}
 
       {/* ------------------------------ Prazos + Módulos --------------------- */}
-      <div className="grid gap-5 xl:grid-cols-[1.15fr_1fr]">
+      {widgetVisible('deadlines') && (
+      <div style={widgetStyle('deadlines')} className="grid gap-5 xl:grid-cols-[1.15fr_1fr]">
         <section className="card p-5 md:p-6">
           <div className="flex items-end justify-between gap-3">
             <div>
@@ -592,6 +678,7 @@ export function DashboardPage() {
           </Link>
         </section>
       </div>
+      )}
     </div>
   );
 }

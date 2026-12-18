@@ -1,11 +1,29 @@
 ﻿import { create } from 'zustand';
 
+export type ThemePreference = 'dark' | 'light' | 'system';
+export type ResolvedTheme = 'dark' | 'light';
+
+export function resolveTheme(preference: ThemePreference): ResolvedTheme {
+  if (preference === 'system') {
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  return preference;
+}
+
+export function applyTheme(preference: ThemePreference): ResolvedTheme {
+  const resolved = resolveTheme(preference);
+  document.documentElement.classList.toggle('dark', resolved === 'dark');
+  document.documentElement.style.colorScheme = resolved;
+  return resolved;
+}
+
 interface AppState {
-  theme: 'dark' | 'light';
+  theme: ThemePreference;
+  resolvedTheme: ResolvedTheme;
   ready: boolean;
   dbError: string | null;
   sidebarCollapsed: boolean;
-  setTheme: (theme: 'dark' | 'light') => void;
+  setTheme: (theme: ThemePreference) => void;
   toggleTheme: () => void;
   setReady: (ready: boolean) => void;
   setDbError: (msg: string | null) => void;
@@ -13,28 +31,31 @@ interface AppState {
   setSidebarCollapsed: (v: boolean) => void;
 }
 
-function getInitialTheme(): 'dark' | 'light' {
+function getInitialTheme(): ThemePreference {
   const saved = localStorage.getItem('central-rotina-theme');
-  if (saved === 'light' || saved === 'dark') return saved;
-  return 'dark';
+  if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+  return 'system';
 }
 
 function getInitialSidebarCollapsed(): boolean {
   return localStorage.getItem('central-rotina-sidebar-collapsed') === '1';
 }
 
+const initialTheme = getInitialTheme();
+
 export const useAppStore = create<AppState>((set, get) => ({
-  theme: getInitialTheme(),
+  theme: initialTheme,
+  resolvedTheme: resolveTheme(initialTheme),
   ready: false,
   dbError: null,
   sidebarCollapsed: getInitialSidebarCollapsed(),
   setTheme: (theme) => {
     localStorage.setItem('central-rotina-theme', theme);
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-    set({ theme });
+    const resolvedTheme = applyTheme(theme);
+    set({ theme, resolvedTheme });
   },
   toggleTheme: () => {
-    const next = get().theme === 'dark' ? 'light' : 'dark';
+    const next = get().resolvedTheme === 'dark' ? 'light' : 'dark';
     get().setTheme(next);
   },
   setReady: (ready) => set({ ready }),

@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAppStore } from '@/stores/appStore';
+import { useAppStore, type ThemePreference } from '@/stores/appStore';
+import { ACCENTS, normalizeAccent } from '@/utils/accent';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { exportBackup } from '@/services/backup';
 import { downloadTextFile } from '@/services/dataTransfer';
@@ -46,9 +47,13 @@ export function SettingsPage() {
     setError(null);
   };
 
-  const handleTheme = async (next: 'dark' | 'light') => {
+  const handleTheme = async (next: ThemePreference) => {
     setTheme(next);
     await setSetting('theme', next);
+  };
+
+  const handleAccent = async (hex: string) => {
+    await setSetting('accent_color', hex);
   };
 
   const savePreferences = async () => {
@@ -100,11 +105,38 @@ export function SettingsPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card p-5">
           <p className="section-title">Aparência</p>
-          <h2 className="mt-2 text-lg font-semibold">Tema da interface</h2>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">Escuro por padrão, com alternativa clara para diferentes ambientes.</p>
-          <div className="mt-4 flex gap-2">
-            <button className={theme === 'dark' ? 'btn-primary' : 'btn-secondary'} onClick={() => void handleTheme('dark')} aria-pressed={theme === 'dark'}>Escuro</button>
-            <button className={theme === 'light' ? 'btn-primary' : 'btn-secondary'} onClick={() => void handleTheme('light')} aria-pressed={theme === 'light'}>Claro</button>
+          <h2 className="mt-2 text-lg font-semibold">Tema e cor de destaque</h2>
+          <p className="mt-2 text-sm leading-6 text-[var(--text-muted)]">Escolha escuro, claro ou automático (segue o sistema). A cor de destaque vale para botões, gráficos, foco e realces em todo o app.</p>
+          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Tema da interface">
+            {([
+              { value: 'dark', label: 'Escuro' },
+              { value: 'light', label: 'Claro' },
+              { value: 'system', label: 'Automático (sistema)' },
+            ] as Array<{ value: ThemePreference; label: string }>).map((opt) => (
+              <button key={opt.value} className={theme === opt.value ? 'btn-primary' : 'btn-secondary'} onClick={() => void handleTheme(opt.value)} aria-pressed={theme === opt.value}>{opt.label}</button>
+            ))}
+          </div>
+          <div className="mt-5">
+            <p className="label">Cor de destaque</p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Cor de destaque">
+              {ACCENTS.map((a) => {
+                const active = normalizeAccent(values.accent_color).toLowerCase() === a.hex.toLowerCase();
+                return (
+                  <button
+                    key={a.key}
+                    type="button"
+                    onClick={() => void handleAccent(a.hex)}
+                    aria-label={`Cor ${a.label}`}
+                    aria-pressed={active}
+                    title={a.label}
+                    className={`flex h-10 w-10 items-center justify-center rounded-full border-2 transition-transform hover:scale-105 ${active ? 'border-[var(--text)] ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-elev)]' : 'border-transparent'}`}
+                  >
+                    <span className="h-7 w-7 rounded-full" style={{ background: a.hex }} aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-xs text-[var(--text-muted)]">Aplicada na hora e salva nas preferências. O tema “Automático” acompanha a mudança do sistema.</p>
           </div>
         </section>
 

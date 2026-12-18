@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Circle, FolderKanban, Pause, Pencil, Play, Plus, Target, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Circle, Columns3, FolderKanban, List, Pause, Pencil, Play, Plus, Target, Trash2, X } from 'lucide-react';
 import { useProjectStore } from '@/stores/projectStore';
 import { useTaskStore } from '@/stores/taskStore';
 import { projectProgress } from '@/services/projects';
@@ -23,6 +23,7 @@ export function ProjectsPage() {
   const tasks = useTaskStore((s) => s.tasks);
 
   const [filter, setFilter] = useState<Filter>('all');
+  const [view, setView] = useState<'list' | 'board'>(() => (localStorage.getItem('central-rotina-projects-view') === 'board' ? 'board' : 'list'));
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -63,6 +64,22 @@ export function ProjectsPage() {
     finally { setBusy(false); }
   };
 
+  const changeView = (next: 'list' | 'board') => {
+    setView(next);
+    localStorage.setItem('central-rotina-projects-view', next);
+  };
+
+  const BOARD_COLUMNS: Array<{ status: ProjectStatus; hint: string }> = [
+    { status: 'active', hint: 'Em andamento agora' },
+    { status: 'paused', hint: 'Em pausa, sem cobrança' },
+    { status: 'done', hint: 'Concluídos' },
+  ];
+  const moveStatus = (p: ProjectWithDetails, dir: -1 | 1) => {
+    const order: ProjectStatus[] = ['active', 'paused', 'done'];
+    const idx = Math.max(0, Math.min(order.length - 1, order.indexOf(p.status) + dir));
+    if (order[idx] !== p.status) void setStatus(p, order[idx]!);
+  };
+
   return (
     <div className="space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -76,12 +93,22 @@ export function ProjectsPage() {
         <button className="btn-primary shrink-0" onClick={openNew}><Plus className="h-4 w-4" aria-hidden="true" /> Novo projeto</button>
       </header>
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar projetos">
-        {(['all', 'active', 'paused', 'done'] as Filter[]).map((f) => (
-          <button key={f} type="button" className={cn('chip', filter === f && 'chip-active')} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-            {f === 'all' ? 'Todos' : STATUS_LABEL[f]} ({counts[f]})
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar projetos">
+          {(['all', 'active', 'paused', 'done'] as Filter[]).map((f) => (
+            <button key={f} type="button" className={cn('chip', filter === f && 'chip-active')} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              {f === 'all' ? 'Todos' : STATUS_LABEL[f]} ({counts[f]})
+            </button>
+          ))}
+        </div>
+        <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--bg-muted)] p-1" role="group" aria-label="Modo de visualização">
+          <button type="button" className={cn('inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors', view === 'list' ? 'bg-[var(--bg-elev)] text-[var(--text)] shadow-[var(--shadow-xs)]' : 'text-[var(--text-muted)]')} aria-pressed={view === 'list'} onClick={() => changeView('list')}>
+            <List className="h-3.5 w-3.5" aria-hidden="true" /> Lista
           </button>
-        ))}
+          <button type="button" className={cn('inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors', view === 'board' ? 'bg-[var(--bg-elev)] text-[var(--text)] shadow-[var(--shadow-xs)]' : 'text-[var(--text-muted)]')} aria-pressed={view === 'board'} onClick={() => changeView('board')}>
+            <Columns3 className="h-3.5 w-3.5" aria-hidden="true" /> Quadro
+          </button>
+        </div>
       </div>
 
       {showForm && (
@@ -137,17 +164,83 @@ export function ProjectsPage() {
         <p className="text-sm text-[var(--text-muted)]">Nenhum projeto neste filtro.</p>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        {visible.map((p) => (
-          <ProjectCard
-            key={p.id} project={p} tasks={tasks} busy={busy}
-            onEdit={() => openEdit(p)} onStatus={(s) => void setStatus(p, s)}
-            confirmDelete={confirmId === p.id}
-            onAskDelete={() => setConfirmId(p.id)} onCancelDelete={() => setConfirmId(null)}
-            onDelete={() => { setBusy(true); void remove(p.id).finally(() => { setConfirmId(null); setBusy(false); }); }}
-          />
-        ))}
-      </div>
+      {view === 'board' ? (
+        visible.length === 0 ? null : (
+          <div className="grid items-start gap-4 md:grid-cols-3" aria-label="Quadro de projetos por situação">
+            {BOARD_COLUMNS.filter((col) => filter === 'all' || filter === col.status).map((col) => {
+              const colProjects = projects.filter((p) => p.status === col.status);
+              const accent = col.status === 'active' ? 'var(--accent)' : col.status === 'paused' ? 'var(--warn)' : 'var(--text-soft)';
+              return (
+                <section key={col.status} className="rounded-[20px] border border-[var(--border)] bg-[color-mix(in_srgb,var(--bg-muted)_70%,transparent)] p-3" aria-label={`Coluna ${STATUS_LABEL[col.status]}`}>
+                  <header className="flex items-center justify-between gap-2 px-1.5 pb-2.5 pt-1">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: accent }} aria-hidden="true" />
+                      <h2 className="text-sm font-semibold">{STATUS_LABEL[col.status]}</h2>
+                      <span className="badge badge-neutral">{colProjects.length}</span>
+                    </div>
+                    <p className="hidden text-[11px] text-[var(--text-muted)] sm:block">{col.hint}</p>
+                  </header>
+                  {colProjects.length === 0 ? (
+                    <p className="rounded-[14px] border border-dashed border-[var(--border)] px-3 py-5 text-center text-xs text-[var(--text-muted)]">Nenhum projeto aqui.</p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {colProjects.map((p) => {
+                        const pr = projectProgress(p);
+                        const linked = tasks.filter((t) => t.projectId === p.id);
+                        const openCount = linked.filter(isTaskPending).length;
+                        const overdue = p.status !== 'done' && !!p.dueDate && p.dueDate < todayISO();
+                        const nextStep = p.steps.find((s) => !s.completed);
+                        return (
+                          <article key={p.id} className="card p-3.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openEdit(p)} title="Abrir projeto">
+                                <h3 className="break-words text-sm font-semibold leading-5">{p.name}</h3>
+                              </button>
+                              {p.status === 'active'
+                                ? <button className="icon-btn !h-8 !w-8 shrink-0" onClick={() => void setStatus(p, 'paused')} disabled={busy} aria-label={`Pausar ${p.name}`} title="Pausar"><Pause className="h-3.5 w-3.5" aria-hidden="true" /></button>
+                                : <button className="icon-btn !h-8 !w-8 shrink-0" onClick={() => void setStatus(p, 'active')} disabled={busy} aria-label={`Retomar ${p.name}`} title="Retomar"><Play className="h-3.5 w-3.5" aria-hidden="true" /></button>}
+                            </div>
+                            {p.objective && <p className="mt-1 line-clamp-2 text-xs leading-5 text-[var(--text-muted)]">{p.objective}</p>}
+                            <div className="mt-2.5 flex items-center gap-2">
+                              <div className="progress flex-1 !h-1.5"><span style={{ width: `${pr.pct}%` }} /></div>
+                              <span className="text-[11px] tabular text-[var(--text-muted)]">{pr.done}/{pr.total} · {pr.pct}%</span>
+                            </div>
+                            {nextStep && <p className="mt-2 truncate text-[11px] text-[var(--text-muted)]">Próxima etapa: <span className="text-[var(--text)]">{nextStep.title}</span></p>}
+                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                              {openCount > 0 && <span className="badge badge-neutral">{openCount} tarefa(s) aberta(s)</span>}
+                              {p.dueDate && <span className={cn('badge', overdue ? 'badge-danger' : 'badge-neutral')}>{overdue ? 'Venceu ' : 'Prazo '}{formatDateBR(p.dueDate)}</span>}
+                            </div>
+                            <div className="mt-3 flex items-center justify-between border-t border-[var(--border)] pt-2.5">
+                              <button type="button" className="btn-ghost !min-h-7 !px-2 text-[11px]" disabled={busy || p.status === 'active'} onClick={() => moveStatus(p, -1)} aria-label={`Mover ${p.name} para coluna anterior`}>
+                                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Anterior
+                              </button>
+                              <button type="button" className="btn-ghost !min-h-7 !px-2 text-[11px]" disabled={busy || p.status === 'done'} onClick={() => moveStatus(p, 1)} aria-label={`Mover ${p.name} para próxima coluna`}>
+                                Próxima <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        )
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-2">
+          {visible.map((p) => (
+            <ProjectCard
+              key={p.id} project={p} tasks={tasks} busy={busy}
+              onEdit={() => openEdit(p)} onStatus={(s) => void setStatus(p, s)}
+              confirmDelete={confirmId === p.id}
+              onAskDelete={() => setConfirmId(p.id)} onCancelDelete={() => setConfirmId(null)}
+              onDelete={() => { setBusy(true); void remove(p.id).finally(() => { setConfirmId(null); setBusy(false); }); }}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -14,10 +14,14 @@ import { isTaskOverdue, isTaskPending } from '@/services/priorities';
 import { isScheduledOn } from '@/services/habits';
 import { formatDateBR, todayISO } from '@/utils/date';
 import { addDaysISO } from '@/services/smartPlanner';
+import {
+  listGoals, listJournal, listLeisure, listSkills, listTracks, listTransactions,
+  type FinanceGoal, type FinanceTx, type JournalEntry, type LearningTrack, type LeisureItem, type Skill,
+} from '@/services/life';
 
 interface Message { role: 'user' | 'bot'; text: string }
 
-const SUGGESTIONS = ['O que tenho hoje?', 'Tarefas atrasadas', 'Como estão minhas notas?', 'Próximos trabalhos', 'Hábitos de hoje'];
+const SUGGESTIONS = ['O que tenho hoje?', 'Tarefas atrasadas', 'Como estão minhas notas?', 'Como está meu saldo?', 'O que estudar na trilha?', 'Ideia de lazer'];
 
 export function AssistantChat() {
   const [open, setOpen] = useState(false);
@@ -34,6 +38,12 @@ export function AssistantChat() {
   const habits = useHabitStore((s) => s.habits);
   const notes = useNoteStore((s) => s.notes);
   const projects = useProjectStore((s) => s.projects);
+  const [finance, setFinance] = useState<FinanceTx[]>([]);
+  const [goals, setGoals] = useState<FinanceGoal[]>([]);
+  const [tracks, setTracks] = useState<LearningTrack[]>([]);
+  const [skills, setSkills] = useState<Skill[]>([]);
+  const [leisure, setLeisure] = useState<LeisureItem[]>([]);
+  const [journal, setJournal] = useState<JournalEntry[]>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -46,6 +56,12 @@ export function AssistantChat() {
       useHabitStore.getState().load(),
       useNoteStore.getState().load(),
       useProjectStore.getState().load(),
+      listTransactions().then(setFinance),
+      listGoals().then(setGoals),
+      listTracks().then(setTracks),
+      listSkills().then(setSkills),
+      listLeisure().then(setLeisure),
+      listJournal().then(setJournal),
     ]);
   }, [open]);
 
@@ -102,10 +118,48 @@ export function AssistantChat() {
       if (notes.length === 0) return 'Nenhuma anotação salva ainda. A Caixa de entrada é ótima para guardar ideias rapidamente.';
       return `Você tem ${notes.length} anotação(ões). Recentes: ${list(notes.slice(0, 4).map((n) => n.title))}`;
     }
+    if (/saldo|gast|dinheiro|financ|orcamento|receita|despesa|meta financ/.test(q)) {
+      const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      if (finance.length === 0) return 'Ainda não há movimentações em Finanças. Registre receitas e gastos manualmente e o saldo será calculado sozinho — sem banco conectado.';
+      const income = finance.filter((f) => f.type === 'income').reduce((s, f) => s + f.amount, 0);
+      const expense = finance.filter((f) => f.type === 'expense').reduce((s, f) => s + f.amount, 0);
+      const month = today.slice(0, 7);
+      const monthExpense = finance.filter((f) => f.type === 'expense' && f.date.startsWith(month)).reduce((s, f) => s + f.amount, 0);
+      const top = [...finance].filter((f) => f.type === 'expense').sort((a, b) => b.amount - a.amount)[0];
+      let msg = `Seu saldo pelas movimentações é ${brl(income - expense)}: receitas ${brl(income)} e gastos ${brl(expense)}. Neste mês você gastou ${brl(monthExpense)}${top ? `; maior gasto: ${top.description} (${brl(top.amount)})` : ''}.`;
+      if (goals.length > 0) msg += ` Metas financeiras: ${list(goals.map((g) => `${g.name} (${Math.round((g.saved / (g.target || 1)) * 100)}%)`), 3)}`;
+      return msg;
+    }
+    if (/trilha|habilidade|aprender|programacao|curso|desenvolvimento|estudar (?:programacao|web|ingles|typescript|javascript)/.test(q)) {
+      const active = tracks.filter((t) => t.status !== 'done');
+      const parts: string[] = [];
+      if (active.length === 0) parts.push('Nenhuma trilha em andamento. Em Desenvolvimento você cria trilhas com etapas pequenas (ex.: HTML, JavaScript, TypeScript) e registra minutos de estudo.');
+      else parts.push(`Trilhas em andamento: ${list(active.map((t) => {
+        const done = t.steps.filter((s) => s.completed).length;
+        const next = t.steps.find((s) => !s.completed);
+        return `${t.title} (${done}/${t.steps.length} etapas${next ? `, próxima: ${next.title}` : ''})`;
+      }), 4)}`);
+      if (skills.length > 0) parts.push(`Habilidades: ${list(skills.map((s) => `${s.name} (nível ${s.level}/5)`), 5)}`);
+      parts.push('O progresso vem das etapas concluídas — sem meta inventada.');
+      return parts.join(' ');
+    }
+    if (/lazer|jogo|filme|serie|livro|tedio|sem nada|descans|diversao/.test(q)) {
+      const wishlist = leisure.filter((l) => l.status !== 'done');
+      if (wishlist.length === 0) return 'Sua lista de lazer está vazia. Em Lazer você guarda jogos, filmes, livros, lugares e atividades; quando não tiver nada para fazer, usa o botão “Sortear ideia”.';
+      return `Para o tempo livre (${wishlist.length} ideia(s) na lista): ${list(wishlist.map((l) => `${l.title} [${l.kind}]`), 5)} Abra Lazer e toque em “Sortear ideia” se quiser escolher sem pensar.`;
+    }
+    if (/diario|humor|energia|como foi meu dia|registro pessoal/.test(q)) {
+      if (journal.length === 0) return 'Seu diário ainda está vazio. Em Diário você registra humor, energia (1 a 5) e um texto livre — sem certo ou errado.';
+      const last = [...journal].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))[0]!;
+      return `Você tem ${journal.length} registro(s) no diário. Último: ${formatDateBR(last.date)} • humor ${last.mood} • energia ${last.energy}/5${last.date === today ? ' (hoje)' : ''}. Abra Diário para escrever como foi hoje.`;
+    }
     if (/projeto/.test(q)) {
       const active = projects.filter((p) => p.status === 'active');
-      if (active.length === 0) return 'Nenhum projeto ativo no momento. Em Projetos você transforma objetivos em etapas e tarefas.';
-      return `Projetos ativos: ${list(active.map((p) => `${p.name} (${p.steps.filter((s) => s.completed).length}/${p.steps.length} etapas)`))}`;
+      if (active.length === 0) return 'Nenhum projeto ativo no momento. Em Projetos você transforma objetivos em etapas e tarefas — com visão em lista ou quadro.';
+      return `Projetos ativos: ${list(active.map((p) => {
+        const next = p.steps.find((s) => !s.completed);
+        return `${p.name} (${p.steps.filter((s) => s.completed).length}/${p.steps.length} etapas${next ? `, próxima: ${next.title}` : ''})`;
+      }), 4)}`;
     }
     if (/treino|academia|exercicio/.test(q)) return 'Seus treinos ficam em Treinos, com exercícios e histórico de sessões. O app não recomenda aumentar carga automaticamente — registre o que você fez e evolua com segurança.';
     if (/corte|cabelo|glow|estetica|pele/.test(q)) return 'A área Glow Up organiza cortes de cabelo, formato do rosto, rotina de pele e próximos cuidados. Toque em Glow Up no menu para montar seu plano.';
@@ -114,8 +168,8 @@ export function AssistantChat() {
       if (ranked.length === 0) return 'Sem prazos imediatos. Sugestão: escolha uma tarefa pequena (até 15 min) e comece por ela para criar embalo.';
       return `Sugestão de foco: ${ranked.slice(0, 3).map((t, i) => `${i + 1}. ${t.title}${t.dueDate === today ? ' (hoje)' : ''}`).join(' • ')}. Comece pela mais curta se estiver sem energia.`;
     }
-    return `Não entendi como pergunta de organização, mas posso ajudar com: tarefas e atrasos, o que tenho hoje, notas e unidades, trabalhos, hábitos, projetos, anotações e Glow Up. Exemplo: “o que tenho amanhã?” ou “como estão minhas médias?”.`;
-  }, [tasks, events, subjects, assignments, habits, notes, projects]);
+    return 'Não entendi como pergunta de organização, mas posso ajudar com: tarefas e atrasos, o que tenho hoje, notas e unidades, trabalhos, hábitos, projetos, finanças (saldo e gastos), trilhas e habilidades, lazer, diário e Glow Up. Exemplo: “como está meu saldo?” ou “o que estudar na trilha?”.';
+  }, [tasks, events, subjects, assignments, habits, notes, projects, finance, goals, tracks, skills, leisure, journal]);
 
   const send = (text: string) => {
     const clean = text.trim();

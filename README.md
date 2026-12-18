@@ -21,18 +21,25 @@ Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em
 
 - **Bloqueios fixos** (`/bloqueios`): aulas, ônibus, igreja, descanso e indisponibilidade como compromissos recorrentes da semana (entidade própria, não tarefa). O planejador do dia nunca agenda tarefas nesses horários.
 - **Caixa de entrada** (`/caixa`): captura rápida de ideias e posterior triagem para tarefa, evento, nota ou projeto.
-- **Projetos** (`/projetos`): nome, objetivo, etapas, prazo, progresso, notas e tarefas vinculadas (`tasks.project_id`, sem duplicar tarefas). Visões ativos/pausados/concluídos.
+- **Projetos** (`/projetos`): nome, objetivo, etapas, prazo, progresso, notas e tarefas vinculadas (`tasks.project_id`, sem duplicar tarefas). Visão em **lista** ou **quadro (Kanban)** por situação, com botões para mover entre colunas.
+- **Finanças** (`/financas`): receitas e gastos manuais, saldo calculado, gasto do mês, orçamento por categoria (alerta em 80%/100%) e metas com aportes.
+- **Desenvolvimento** (`/desenvolvimento`): trilhas com etapas e progresso real, registro de minutos de estudo e habilidades com nível 1–5.
+- **Lazer** (`/lazer`): jogos, filmes, séries, livros, lugares e atividades, com filtro por status, nota e botão “Sortear ideia”.
+- **Diário** (`/diario`): registros por dia com humor, energia (1–5) e texto livre.
+- **Períodos acadêmicos** em Estudos: cada disciplina tem o campo “Período”; filtro por período permite começar um novo ano sem apagar o anterior.
 - **Revisão e Histórico** (`/revisao`, `/historico`): fechamento do dia e da semana com dados reais; registro das ações importantes.
 - **Notas por unidade (SUAP)** em Estudos: 3 unidades × 3 avaliações de 10,0, com subdivisões, média por unidade e média geral.
 - **Glow Up** (`/glowup`): perfil de rosto/cabelo, sugestões de cortes, favoritos, próximo corte, orçamento e rotina mínima de autocuidado.
-- **Assistente local**: mini chatbot flutuante que responde sobre tarefas, atrasos, agenda, notas, trabalhos, hábitos, projetos e anotações usando apenas os dados salvos no aparelho (sem IA externa).
-- **Assistente e busca global**: `Ctrl+K` (ou `/`) abre a busca em tarefas, disciplinas, notas, projetos, hábitos, eventos e trabalhos.
+- **Assistente local**: mini chatbot flutuante (baseado em regras, sem IA externa) que responde sobre tarefas, atrasos, agenda, notas, trabalhos, hábitos, projetos, **finanças, trilhas/habilidades, lazer e diário** usando apenas os dados salvos no aparelho.
+- **Assistente e busca global**: `Ctrl+K` (ou `/`) abre a busca em tarefas, disciplinas, notas, projetos, hábitos, eventos, trabalhos, finanças, desenvolvimento, lazer e diário.
+- **Painel personalizável**: modo “Personalizar painel” no Meu dia permite ocultar, mostrar e reordenar as seções abaixo dos indicadores (salvo em `dash_layout`). O modo de vida (férias/letivo/personalizado) continua trocando os atalhos.
+- **Menu personalizável**: menu lateral agrupado em seções recolhíveis; `/menu` tem busca de módulos e botão de olho para ocultar/mostrar do menu lateral (nada é apagado).
 
 ## Interface
 
 - Layout desktop com barra lateral fixa e layout **mobile-first** com navegação inferior (Início, Tarefas, Rotina, Agenda, Menu), áreas seguras e alvos de toque confortáveis (≥ 44 px).
-- Temas claro e escuro com tokens de cor semânticos, tipografia Inter, componentes consistentes (botões, campos, cartões, chips, modais, estados vazios) e respeito a `prefers-reduced-motion`.
-- Rotas: `/` (Meu dia), `/tarefas`, `/planejamento`, `/agenda`, `/bloqueios`, `/caixa`, `/projetos`, `/estudos`, `/trabalhos`, `/habitos`, `/treinos`, `/anotacoes`, `/glowup`, `/alarmes`, `/revisao`, `/relatorios`, `/historico`, `/dados`, `/configuracoes`, `/menu`.
+- Temas **escuro, claro e automático (segue o sistema)** com tokens de cor semânticos, **cor de destaque personalizável** (6 opções salvas em `accent_color`), tipografia Inter, componentes consistentes (botões, campos, cartões, chips, modais, estados vazios) e respeito a `prefers-reduced-motion`.
+- Rotas: `/` (Meu dia), `/tarefas`, `/planejamento`, `/agenda`, `/bloqueios`, `/caixa`, `/projetos`, `/estudos`, `/trabalhos`, `/habitos`, `/treinos`, `/anotacoes`, `/glowup`, `/financas`, `/desenvolvimento`, `/lazer`, `/diario`, `/alarmes`, `/revisao`, `/relatorios`, `/historico`, `/dados`, `/configuracoes`, `/menu`.
 - **Backup completo** (`/dados`) inclui as novas tabelas (projetos, etapas, notas de projeto, caixa de entrada, bloqueios fixos, histórico e materiais). A troca via JSON/ChatGPT mantém `version: 1` para as categorias originais; use o backup para copiar/restaurar tudo entre aparelhos.
 
 ## Stack

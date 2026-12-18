@@ -46,17 +46,28 @@ export function StudiesPage() {
   const [editing, setEditing] = useState<SubjectWithData | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [periodFilter, setPeriodFilter] = useState<string>('all');
+
+  const periods = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of subjects) if (s.period.trim()) set.add(s.period.trim());
+    return Array.from(set).sort((a, b) => b.localeCompare(a, 'pt-BR', { numeric: true }));
+  }, [subjects]);
+  const visibleSubjects = useMemo(
+    () => (periodFilter === 'all' ? subjects : subjects.filter((s) => s.period.trim() === periodFilter)),
+    [subjects, periodFilter],
+  );
 
   const summary = useMemo(() => {
     let ok = 0, attention = 0, insufficient = 0;
-    for (const s of subjects) {
+    for (const s of visibleSubjects) {
       const st = academicStatus(computeAverage(s).value, s.minGrade);
       if (st === 'ok') ok++;
       else if (st === 'insufficient') insufficient++;
       else attention++;
     }
     return { ok, attention, insufficient };
-  }, [subjects]);
+  }, [visibleSubjects]);
 
   const closeForm = () => { setFormOpen(false); setEditing(null); };
 
@@ -67,9 +78,24 @@ export function StudiesPage() {
           <p className="section-title">Acadêmico</p>
           <h1 className="page-title mt-2">Estudos</h1>
           <p className="mt-2 text-sm text-[var(--text-muted)]">Disciplinas, notas e frequência — sem inventar resultados.</p>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">Começando um novo período (ex.: 2º ano)? Crie as disciplinas com o novo período no campo “Período”. As anteriores continuam guardadas — use o filtro para alternar entre elas.</p>
         </div>
         <button className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true); }}>Nova disciplina</button>
       </div>
+
+      {periods.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por período acadêmico">
+          <span className="text-xs font-medium text-[var(--text-muted)]">Período:</span>
+          <button type="button" className={cn('chip !min-h-8 !px-3 !text-xs', periodFilter === 'all' && 'chip-active')} aria-pressed={periodFilter === 'all'} onClick={() => setPeriodFilter('all')}>
+            Todos ({subjects.length})
+          </button>
+          {periods.map((p) => (
+            <button key={p} type="button" className={cn('chip !min-h-8 !px-3 !text-xs', periodFilter === p && 'chip-active')} aria-pressed={periodFilter === p} onClick={() => setPeriodFilter(p)}>
+              {p} ({subjects.filter((s) => s.period.trim() === p).length})
+            </button>
+          ))}
+        </div>
+      )}
 
       {subjects.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-3">
@@ -118,7 +144,7 @@ export function StudiesPage() {
           </div>
         )}
 
-        {subjects.map((s) => (
+        {!loading && visibleSubjects.map((s) => (
           <SubjectCard
             key={s.id}
             subject={s}

@@ -10,10 +10,14 @@ import { useHabitStore } from '@/stores/habitStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useRoutineStore } from '@/stores/routineStore';
 import { globalSearch, type SearchResult } from '@/services/search';
+import {
+  listJournal, listLeisure, listSkills, listTracks, listTransactions,
+  type FinanceTx, type JournalEntry, type LearningTrack, type LeisureItem, type Skill,
+} from '@/services/life';
 import { cn, todayISO } from '@/utils/date';
 import { addDaysISO } from '@/services/smartPlanner';
 
-const GROUPS: SearchResult['group'][] = ['Tarefas', 'Projetos', 'Trabalhos', 'Compromissos', 'Disciplinas', 'Anotações', 'Hábitos', 'Rotinas'];
+const GROUPS: SearchResult['group'][] = ['Tarefas', 'Projetos', 'Trabalhos', 'Compromissos', 'Disciplinas', 'Finanças', 'Desenvolvimento', 'Lazer', 'Diário', 'Anotações', 'Hábitos', 'Rotinas'];
 
 export function SearchCommand({ open, onClose }: { open: boolean; onClose: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -30,6 +34,11 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
   const habits = useHabitStore((s) => s.habits);
   const projects = useProjectStore((s) => s.projects);
   const routines = useRoutineStore((s) => s.routines);
+  const [finance, setFinance] = useState<FinanceTx[]>([]);
+  const [tracks, setTracks] = useState<LearningTrack[]>([]);
+  const [skills, setSkills] = useState<Skill[]>([]);
+  const [leisure, setLeisure] = useState<LeisureItem[]>([]);
+  const [journal, setJournal] = useState<JournalEntry[]>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -46,6 +55,11 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
       useProjectStore.getState().load(),
       useRoutineStore.getState().load(today),
       useEventStore.getState().loadRange(today, addDaysISO(today, 60)),
+      listTransactions().then(setFinance),
+      listTracks().then(setTracks),
+      listSkills().then(setSkills),
+      listLeisure().then(setLeisure),
+      listJournal().then(setJournal),
     ]).then(() => setReady(true));
     const timer = window.setTimeout(() => inputRef.current?.focus(), 30);
     return () => window.clearTimeout(timer);
@@ -60,8 +74,8 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
 
   const results = useMemo(() => {
     if (!query.trim()) return [];
-    return globalSearch(query, { tasks, notes, events, assignments, subjects, habits, projects, routines }, 6);
-  }, [query, tasks, notes, events, assignments, subjects, habits, projects, routines]);
+    return globalSearch(query, { tasks, notes, events, assignments, subjects, habits, projects, routines, finance, tracks, skills, leisure, journal }, 6);
+  }, [query, tasks, notes, events, assignments, subjects, habits, projects, routines, finance, tracks, skills, leisure, journal]);
 
   useEffect(() => { setActive(0); }, [query]);
 
@@ -89,7 +103,7 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
           <input
             ref={inputRef}
             className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-[var(--text-soft)]"
-            placeholder="Buscar tarefas, projetos, matérias, anotações…"
+            placeholder="Buscar tarefas, projetos, matérias, gastos, trilhas, lazer, diário…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}

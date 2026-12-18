@@ -95,3 +95,345 @@
 [2m19:47:44[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/index.css[22m
 [2m19:47:51[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/BottomNav.tsx, /src/styles/index.css[22m
 [2m19:51:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2mandroid/app/src/main/assets/public/index.html[22m
+[2m20:17:36[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/app/App.tsx, /src/styles/index.css, /src/layouts/AppLayout.tsx, /src/pages/SettingsPage.tsx[22m
+[2m20:17:38[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/app/App.tsx, /src/styles/index.css, /src/layouts/AppLayout.tsx, /src/pages/SettingsPage.tsx[22m
+[2m20:17:44[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/app/App.tsx, /src/styles/index.css[22m
+[2m20:17:44[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/app/App.tsx, /src/styles/index.css[22m
+[2m20:17:44[22m [31m[1m[vite][22m[39m [31mInternal server error: C:\Users\Conta Bahia\Documents\Projeto Padrão\src\app\App.tsx: Unexpected token (176:59)
+
+[0m [90m 174 |[31m         [33m<[31m[33mRoute[31m path[33m=[31m[32m"/historico"[31m element[33m=[31m{[33m<[31m[33mHistoryPage[31m [35m/>} /[31m[33m>[31m
+ [90m 175 |[31m         [33m<[31m[33mRoute[31m path[33m=[31m[32m"/glowup"[31m element[33m=[31m{[33m<[31m[33mGlowUpPage[31m [35m/>} /[31m[33m>[31m
+[31m[1m>[22m[31m[90m 176 |[31m         [33m<[31m[33mRoute[31m path[33m=[31m[32m"/bloqueios"[31m element[33m=[31m{[33m<[31m[33mFixedBlocksPage[31m 
+ [90m     |[31m                                                            [31m[1m^[22m[31m[0m[39m
+  Plugin: [35mvite:react-babel[39m
+  File: [36mC:/Users/Conta Bahia/Documents/Projeto Padrão/src/app/App.tsx[39m:176:59
+[33m  174|          <Route path="/historico" element={<HistoryPage />} />
+  175|          <Route path="/glowup" element={<GlowUpPage />} />
+  176|          <Route path="/bloqueios" element={<FixedBlocksPage 
+     |                                                             ^[39m
+      at constructor (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:369:19)
+      at TypeScriptParserMixin.raise (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3450:19)
+      at TypeScriptParserMixin.unexpected (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3470:16)
+      at TypeScriptParserMixin.jsxParseIdentifier (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7373:12)
+      at TypeScriptParserMixin.jsxParseNamespacedName (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7380:23)
+      at TypeScriptParserMixin.jsxParseAttribute (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7456:22)
+      at TypeScriptParserMixin.jsxParseOpeningElementAfterName (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7471:28)
+      at TypeScriptParserMixin.jsxParseOpeningElementAfterName (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14167:18)
+      at TypeScriptParserMixin.jsxParseOpeningElementAt (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7466:17)
+      at TypeScriptParserMixin.jsxParseElementAt (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7490:33)
+      at TypeScriptParserMixin.jsxParseElement (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7553:17)
+      at TypeScriptParserMixin.parseExprAtom (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7563:19)
+      at TypeScriptParserMixin.parseExprSubscripts (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8087:23)
+      at TypeScriptParserMixin.parseUpdate (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8072:21)
+      at TypeScriptParserMixin.parseMaybeUnary (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8052:23)
+      at TypeScriptParserMixin.parseMaybeUnary (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13930:18)
+      at TypeScriptParserMixin.parseMaybeUnaryOrPrivate (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7889:61)
+      at TypeScriptParserMixin.parseExprOps (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7894:23)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7871:23)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14139:20)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7819:21)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13841:39
+      at TypeScriptParserMixin.tryParse (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3816:20)
+      at TypeScriptParserMixin.tsParseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13841:18)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13762:19)
+      at TypeScriptParserMixin.parseExpressionBase (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7767:23)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7763:39
+      at TypeScriptParserMixin.allowInAnd (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9455:12)
+      at TypeScriptParserMixin.parseExpression (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7763:17)
+      at TypeScriptParserMixin.jsxParseExpressionContainer (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7436:31)
+      at TypeScriptParserMixin.jsxParseAttributeValue (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7408:21)
+      at TypeScriptParserMixin.jsxParseAttribute (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7457:38)
+      at TypeScriptParserMixin.jsxParseOpeningElementAfterName (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7471:28)
+      at TypeScriptParserMixin.jsxParseOpeningElementAfterName (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14167:18)
+      at TypeScriptParserMixin.jsxParseOpeningElementAt (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7466:17)
+      at TypeScriptParserMixin.jsxParseElementAt (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7490:33)
+      at TypeScriptParserMixin.jsxParseElementAt (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7502:32)
+      at TypeScriptParserMixin.jsxParseElementAt (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7502:32)
+      at TypeScriptParserMixin.jsxParseElement (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7553:17)
+      at TypeScriptParserMixin.parseExprAtom (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7563:19)
+      at TypeScriptParserMixin.parseExprSubscripts (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8087:23)
+      at TypeScriptParserMixin.parseUpdate (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8072:21)
+      at TypeScriptParserMixin.parseMaybeUnary (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8052:23)
+      at TypeScriptParserMixin.parseMaybeUnary (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13930:18)
+      at TypeScriptParserMixin.parseMaybeUnaryOrPrivate (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7889:61)
+      at TypeScriptParserMixin.parseExprOps (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7894:23)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7871:23)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14139:20)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7819:21)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13841:39
+[2m20:17:45[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/app/App.tsx, /src/styles/index.css[22m
+[2m20:17:50[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/app/App.tsx, /src/styles/index.css[22m
+[2m20:17:59[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/SettingsPage.tsx, /src/styles/index.css[22m
+[2m20:17:59[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/SettingsPage.tsx, /src/styles/index.css[22m
+[2m20:17:59[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/SettingsPage.tsx, /src/styles/index.css[22m
+[2m20:18:08[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/ProjectsPage.tsx, /src/styles/index.css[22m
+[2m20:18:08[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/ProjectsPage.tsx, /src/styles/index.css[22m
+[2m20:18:09[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/ProjectsPage.tsx, /src/styles/index.css[22m
+[2m20:18:18[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/ProjectsPage.tsx, /src/styles/index.css[22m
+[2m20:18:30[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/StudiesPage.tsx, /src/styles/index.css[22m
+[2m20:18:30[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/StudiesPage.tsx, /src/styles/index.css[22m
+[2m20:18:31[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/StudiesPage.tsx, /src/styles/index.css[22m
+[2m20:18:31[22m [31m[1m[vite][22m[39m [31mInternal server error: C:\Users\Conta Bahia\Documents\Projeto Padrão\src\pages\StudiesPage.tsx: Unterminated string constant. (476:69)
+
+[0m [90m 474 |[31m
+ [90m 475 |[31m [36mfunction[31m [33mMiniStat[31m({ label[33m,[31m value[33m,[31m tone [33m=[31m [32m'default'[31m }[33m:[31m { label[33m:[31m string[33m;[31m value[33m:[31m number[33m;[31m tone[33m?[31m[33m:[31m [32m'default'[31m [33m|[31m [32m'ok'[31m [33m|[31m [32m'warn'[31m }) {
+[31m[1m>[22m[31m[90m 476 |[31m   [36mconst[31m cls [33m=[31m tone [33m===[31m [32m'ok'[31m [33m?[31m [32m'text-[var(--ok)]'[31m [33m:[31m tone [33m===[31m [32m'warn'[31m [33m?[31m [32m'text-[var(--[31m
+ [90m     |[31m                                                                      [31m[1m^[22m[31m[0m[39m
+  Plugin: [35mvite:react-babel[39m
+  File: [36mC:/Users/Conta Bahia/Documents/Projeto Padrão/src/pages/StudiesPage.tsx[39m:476:69
+[33m  474|  
+  475|  function MiniStat({ label, value, tone = 'default' }: { label: string; value: number; tone?: 'default' | 'ok' | 'warn' }) {
+  476|    const cls = tone === 'ok' ? 'text-[var(--ok)]' : tone === 'warn' ? 'text-[var(--
+     |                                                                       ^[39m
+      at constructor (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:369:19)
+      at TypeScriptParserMixin.raise (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3450:19)
+      at Object.unterminated (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:2481:20)
+      at readStringContents (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:2175:14)
+      at TypeScriptParserMixin.readString (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3348:9)
+      at TypeScriptParserMixin.getTokenFromCode (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3078:14)
+      at TypeScriptParserMixin.getTokenFromCode (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7601:11)
+      at TypeScriptParserMixin.getTokenFromCode (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14073:11)
+      at TypeScriptParserMixin.nextToken (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:2601:10)
+      at TypeScriptParserMixin.next (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:2509:10)
+      at TypeScriptParserMixin.parseConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13575:10)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7875:17)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14139:20)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7819:21)
+      at TypeScriptParserMixin.tsParseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13852:20)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13762:19)
+      at TypeScriptParserMixin.parseConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13580:135)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7875:17)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14139:20)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7819:21)
+      at TypeScriptParserMixin.tsParseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13852:20)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13762:19)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7783:39
+      at TypeScriptParserMixin.allowInAnd (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9450:16)
+      at TypeScriptParserMixin.parseMaybeAssignAllowIn (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7783:17)
+      at TypeScriptParserMixin.parseVar (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10444:91)
+      at TypeScriptParserMixin.parseVarStatement (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10289:10)
+      at TypeScriptParserMixin.parseVarStatement (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13377:31)
+      at TypeScriptParserMixin.parseStatementContent (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9898:23)
+      at TypeScriptParserMixin.parseStatementContent (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13477:18)
+      at TypeScriptParserMixin.parseStatementLike (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9813:17)
+      at TypeScriptParserMixin.parseStatementListItem (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9793:17)
+      at TypeScriptParserMixin.parseBlockOrModuleBlockBody (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10376:61)
+      at TypeScriptParserMixin.parseBlockBody (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10369:10)
+      at TypeScriptParserMixin.parseBlock (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10357:10)
+      at TypeScriptParserMixin.parseFunctionBody (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9124:24)
+      at TypeScriptParserMixin.parseFunctionBodyAndFinish (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9110:10)
+      at TypeScriptParserMixin.parseFunctionBodyAndFinish (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13133:18)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10506:12
+      at TypeScriptParserMixin.withSmartMixTopicForbiddingContext (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9432:14)
+      at TypeScriptParserMixin.parseFunction (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10505:10)
+      at TypeScriptParserMixin.parseFunctionStatement (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10184:17)
+      at TypeScriptParserMixin.parseStatementContent (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9837:21)
+      at TypeScriptParserMixin.parseStatementContent (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13477:18)
+      at TypeScriptParserMixin.parseStatementLike (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9813:17)
+      at TypeScriptParserMixin.parseModuleItem (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9790:17)
+      at TypeScriptParserMixin.parseBlockOrModuleBlockBody (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10376:36)
+      at TypeScriptParserMixin.parseBlockBody (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10369:10)
+      at TypeScriptParserMixin.parseProgram (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9652:10)
+      at TypeScriptParserMixin.parseTopLevel (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9642:25)
+[2m20:18:31[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/StudiesPage.tsx, /src/styles/index.css[22m
+[2m20:18:46[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/DashboardPage.tsx, /src/styles/index.css[22m
+[2m20:18:46[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/DashboardPage.tsx, /src/styles/index.css[22m
+[2m20:18:55[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/DashboardPage.tsx, /src/styles/index.css[22m
+[2m20:18:55[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/DashboardPage.tsx, /src/styles/index.css[22m
+[2m20:18:56[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/DashboardPage.tsx, /src/styles/index.css[22m
+[2m20:19:04[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/DashboardPage.tsx, /src/styles/index.css[22m
+[2m20:19:04[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/DashboardPage.tsx, /src/styles/index.css[22m
+[2m20:19:04[22m [31m[1m[vite][22m[39m [31mInternal server error: C:\Users\Conta Bahia\Documents\Projeto Padrão\src\pages\DashboardPage.tsx: Unexpected token, expected "," (620:6)
+
+[0m [90m 618 |[31m [32m      </div>[31m
+ [90m 619 |[31m [32m[31m
+[31m[1m>[22m[31m[90m 620 |[31m [32m      {/* ------------------------------ Prazos + Módulos --------------------- */}[31m
+ [90m     |[31m       [31m[1m^[22m[31m
+ [90m 621 |[31m [32m      <div className="grid gap-5 xl:grid-cols-[1.15fr_1fr]">[31m
+ [90m 622 |[31m [32m        <section className="card p-5 md:p-6">[31m
+ [90m 623 |[31m [32m          <div className="flex items-end justify-between gap-3">[31m[0m[39m
+  Plugin: [35mvite:react-babel[39m
+  File: [36mC:/Users/Conta Bahia/Documents/Projeto Padrão/src/pages/DashboardPage.tsx[39m:620:6
+[33m  618|        </div>
+  619|  
+  620|        {/* ------------------------------ Prazos + Módulos --------------------- */}
+     |        ^
+  621|        <div className="grid gap-5 xl:grid-cols-[1.15fr_1fr]">
+  622|          <section className="card p-5 md:p-6">[39m
+      at constructor (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:369:19)
+      at TypeScriptParserMixin.raise (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3450:19)
+      at TypeScriptParserMixin.unexpected (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3470:16)
+      at TypeScriptParserMixin.expect (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3790:12)
+      at TypeScriptParserMixin.parseParenAndDistinguishExpression (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8684:14)
+      at TypeScriptParserMixin.parseExprAtom (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8352:23)
+      at TypeScriptParserMixin.parseExprAtom (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7568:20)
+      at TypeScriptParserMixin.parseExprSubscripts (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8087:23)
+      at TypeScriptParserMixin.parseUpdate (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8072:21)
+      at TypeScriptParserMixin.parseMaybeUnary (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8052:23)
+      at TypeScriptParserMixin.parseMaybeUnary (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13930:18)
+      at TypeScriptParserMixin.parseMaybeUnaryOrPrivate (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7889:61)
+      at TypeScriptParserMixin.parseExprOpBaseRightExpr (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7992:34)
+      at TypeScriptParserMixin.parseExprOpRightExpr (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7987:21)
+      at TypeScriptParserMixin.parseExprOp (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7950:27)
+      at TypeScriptParserMixin.parseExprOps (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7898:17)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7871:23)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14139:20)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7819:21)
+      at TypeScriptParserMixin.tsParseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13852:20)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13762:19)
+      at TypeScriptParserMixin.parseExpressionBase (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7767:23)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7763:39
+      at TypeScriptParserMixin.allowInAnd (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9455:12)
+      at TypeScriptParserMixin.parseExpression (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7763:17)
+      at TypeScriptParserMixin.jsxParseExpressionContainer (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7436:31)
+      at TypeScriptParserMixin.jsxParseElementAt (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7515:36)
+      at TypeScriptParserMixin.jsxParseElement (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7553:17)
+      at TypeScriptParserMixin.parseExprAtom (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7563:19)
+      at TypeScriptParserMixin.parseExprSubscripts (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8087:23)
+      at TypeScriptParserMixin.parseUpdate (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8072:21)
+      at TypeScriptParserMixin.parseMaybeUnary (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8052:23)
+      at TypeScriptParserMixin.parseMaybeUnary (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13930:18)
+      at TypeScriptParserMixin.parseMaybeUnaryOrPrivate (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7889:61)
+      at TypeScriptParserMixin.parseExprOps (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7894:23)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7871:23)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14139:20)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7819:21)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13841:39
+      at TypeScriptParserMixin.tryParse (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3816:20)
+      at TypeScriptParserMixin.tsParseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13841:18)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13762:19)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7783:39
+      at TypeScriptParserMixin.allowInAnd (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9455:12)
+      at TypeScriptParserMixin.parseMaybeAssignAllowIn (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7783:17)
+      at TypeScriptParserMixin.parseMaybeAssignAllowInOrVoidPattern (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9522:17)
+      at TypeScriptParserMixin.parseParenAndDistinguishExpression (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8698:28)
+      at TypeScriptParserMixin.parseExprAtom (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8352:23)
+      at TypeScriptParserMixin.parseExprAtom (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7568:20)
+      at TypeScriptParserMixin.parseExprSubscripts (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8087:23)
+[2m20:19:04[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/DashboardPage.tsx, /src/styles/index.css[22m
+[2m20:19:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/index.css, /src/components/SearchCommand.tsx[22m
+[2m20:19:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/index.css, /src/components/SearchCommand.tsx[22m
+[2m20:19:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/SearchCommand.tsx, /src/styles/index.css[22m
+[2m20:19:29[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/SearchCommand.tsx, /src/styles/index.css[22m
+[2m20:19:29[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/SearchCommand.tsx, /src/styles/index.css[22m
+[2m20:19:29[22m [31m[1m[vite][22m[39m [31mInternal server error: C:\Users\Conta Bahia\Documents\Projeto Padrão\src\components\SearchCommand.tsx: Unterminated JSX contents. (146:110)
+
+[0m [90m 144 |[31m                           [33m<[31m[33mp[31m className[33m=[31m[32m"truncate text-xs text-[var(--text-muted)]"[31m[33m>[31m{r[33m.[31msubtitle}[33m<[31m[33m/[31m[33mp[31m[33m>[31m
+ [90m 145 |[31m                         [33m<[31m[33m/[31m[33mdiv[31m[33m>[31m
+[31m[1m>[22m[31m[90m 146 |[31m                         [33m<[31m[33mArrowRight[31m className[33m=[31m[32m"h-4 w-4 shrink-0 text-[var(--text-soft)]"[31m aria[33m-[31mhidden[33m=[31m[32m"true"[31m [33m/[31m[33m>[31m
+ [90m     |[31m                                                                                                               [31m[1m^[22m[31m
+ [90m 147 |[31m[0m[39m
+  Plugin: [35mvite:react-babel[39m
+  File: [36mC:/Users/Conta Bahia/Documents/Projeto Padrão/src/components/SearchCommand.tsx[39m:146:110
+[33m  144|                            <p className="truncate text-xs text-[var(--text-muted)]">{r.subtitle}</p>
+  145|                          </div>
+  146|                          <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-soft)]" aria-hidden="true" />
+     |                                                                                                                ^
+  147|  [39m
+      at constructor (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:369:19)
+      at TypeScriptParserMixin.raise (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3450:19)
+      at TypeScriptParserMixin.jsxReadToken (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7252:20)
+      at TypeScriptParserMixin.getTokenFromCode (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7578:12)
+      at TypeScriptParserMixin.getTokenFromCode (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14073:11)
+      at TypeScriptParserMixin.nextToken (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:2601:10)
+      at TypeScriptParserMixin.next (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:2509:10)
+      at TypeScriptParserMixin.eat (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:2513:12)
+      at TypeScriptParserMixin.expect (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3789:15)
+      at TypeScriptParserMixin.jsxParseOpeningElementAfterName (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7475:10)
+      at TypeScriptParserMixin.jsxParseOpeningElementAfterName (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14167:18)
+      at TypeScriptParserMixin.jsxParseOpeningElementAt (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7466:17)
+      at TypeScriptParserMixin.jsxParseElementAt (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7490:33)
+      at TypeScriptParserMixin.jsxParseElementAt (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7502:32)
+      at TypeScriptParserMixin.jsxParseElement (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7553:17)
+      at TypeScriptParserMixin.parseExprAtom (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7563:19)
+      at TypeScriptParserMixin.parseExprSubscripts (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8087:23)
+      at TypeScriptParserMixin.parseUpdate (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8072:21)
+      at TypeScriptParserMixin.parseMaybeUnary (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8052:23)
+      at TypeScriptParserMixin.parseMaybeUnary (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13930:18)
+      at TypeScriptParserMixin.parseMaybeUnaryOrPrivate (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7889:61)
+      at TypeScriptParserMixin.parseExprOps (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7894:23)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7871:23)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14139:20)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7819:21)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13841:39
+      at TypeScriptParserMixin.tryParse (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3816:20)
+      at TypeScriptParserMixin.tsParseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13841:18)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13762:19)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7783:39
+      at TypeScriptParserMixin.allowInAnd (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9455:12)
+      at TypeScriptParserMixin.parseMaybeAssignAllowIn (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7783:17)
+      at TypeScriptParserMixin.parseMaybeAssignAllowInOrVoidPattern (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9522:17)
+      at TypeScriptParserMixin.parseParenAndDistinguishExpression (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8698:28)
+      at TypeScriptParserMixin.parseExprAtom (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8352:23)
+      at TypeScriptParserMixin.parseExprAtom (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7568:20)
+      at TypeScriptParserMixin.parseExprSubscripts (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8087:23)
+      at TypeScriptParserMixin.parseUpdate (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8072:21)
+      at TypeScriptParserMixin.parseMaybeUnary (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:8052:23)
+      at TypeScriptParserMixin.parseMaybeUnary (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13930:18)
+      at TypeScriptParserMixin.parseMaybeUnaryOrPrivate (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7889:61)
+      at TypeScriptParserMixin.parseExprOps (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7894:23)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7871:23)
+      at TypeScriptParserMixin.parseMaybeConditional (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14139:20)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7819:21)
+      at TypeScriptParserMixin.tsParseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13852:20)
+      at TypeScriptParserMixin.parseMaybeAssign (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13762:19)
+      at TypeScriptParserMixin.parseExpressionBase (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7767:23)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:7763:39
+      at TypeScriptParserMixin.allowInAnd (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9450:16)
+[2m20:19:29[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/SearchCommand.tsx, /src/styles/index.css[22m
+[2m20:19:36[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/AssistantChat.tsx, /src/styles/index.css[22m
+[2m20:19:36[22m [31m[1m[vite][22m[39m [31mInternal server error: C:\Users\Conta Bahia\Documents\Projeto Padrão\src\components\AssistantChat.tsx: Missing semicolon. (70:106)
+
+[0m [90m 68 |[31m [32m    const openAssignments = assignments.filter((a) => !isAssignmentDone(a));[31m
+ [90m 69 |[31m [32m    const dueSoon = openAssignments.filter((a) => a.dueDate && a.dueDate >= today && a.dueDate <= addDaysISO(today, 7)).sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));[31m
+[31m[1m>[22m[31m[90m 70 |[31m [32m    const list = (items: string[], max = 5) => items.slice(0, max).join('; ') + (items.length > max ? `[31m[33m;[31m e mais ${items[33m.[31mlength [33m-[31m max}[33m.[31m[32m` : '.');[31m
+ [90m    |[31m                                                                                                           [31m[1m^[22m[31m
+ [90m 71 |[31m [32m[31m
+ [90m 72 |[31m [32m    if (/^(oi|ola|bom dia|boa tarde|boa noite|eai|e ai)/.test(q)) {[31m
+ [90m 73 |[31m [32m      return `[31m[33mOi[31m[33m![31m [33mHoje[31m é ${formatDateBR(today)}[33m.[31m [33mVocê[31m tem ${pending[33m.[31mlength} tarefa(s) pendente(s)[33m,[31m ${todayEvents[33m.[31mlength} compromisso(s) hoje e ${openAssignments[33m.[31mlength} trabalho(s) em aberto[33m.[31m [33mQuer[31m saber o que priorizar[33m?[31m[32m`;[31m[0m[39m
+  Plugin: [35mvite:react-babel[39m
+  File: [36mC:/Users/Conta Bahia/Documents/Projeto Padrão/src/components/AssistantChat.tsx[39m:70:106
+[33m  68 |      const openAssignments = assignments.filter((a) => !isAssignmentDone(a));
+  69 |      const dueSoon = openAssignments.filter((a) => a.dueDate && a.dueDate >= today && a.dueDate <= addDaysISO(today, 7)).sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
+  70 |      const list = (items: string[], max = 5) => items.slice(0, max).join('; ') + (items.length > max ? `; e mais ${items.length - max}.` : '.');
+     |                                                                                                            ^
+  71 |  
+  72 |      if (/^(oi|ola|bom dia|boa tarde|boa noite|eai|e ai)/.test(q)) {[39m
+      at constructor (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:369:19)
+      at TypeScriptParserMixin.raise (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3450:19)
+      at TypeScriptParserMixin.semicolon (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:3786:10)
+      at TypeScriptParserMixin.parseExpressionStatement (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10345:10)
+      at TypeScriptParserMixin.parseStatementContent (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9951:19)
+      at TypeScriptParserMixin.parseStatementContent (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:13477:18)
+      at TypeScriptParserMixin.parseStatementLike (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9813:17)
+      at TypeScriptParserMixin.parseModuleItem (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9790:17)
+      at TypeScriptParserMixin.parseBlockOrModuleBlockBody (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10376:36)
+      at TypeScriptParserMixin.parseBlockBody (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:10369:10)
+      at TypeScriptParserMixin.parseProgram (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9652:10)
+      at TypeScriptParserMixin.parseTopLevel (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:9642:25)
+      at TypeScriptParserMixin.parse (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14926:25)
+      at TypeScriptParserMixin.parse (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14250:18)
+      at parse (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\parser\lib\index.js:14960:38)
+      at parser (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\core\lib\parser\index.js:41:34)
+      at parser.next (<anonymous>)
+      at normalizeFile (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\core\lib\transformation\normalize-file.js:51:37)
+      at normalizeFile.next (<anonymous>)
+      at run (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\core\lib\transformation\index.js:22:50)
+      at run.next (<anonymous>)
+      at transform (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\core\lib\transform.js:22:33)
+      at transform.next (<anonymous>)
+      at step (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\gensync\index.js:261:32)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\gensync\index.js:273:13
+      at async.call.result.err.err (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\gensync\index.js:223:11)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\gensync\index.js:189:28
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\@babel\core\lib\gensync-utils\async.js:67:7
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\gensync\index.js:113:33
+      at step (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\gensync\index.js:287:14)
+      at C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\gensync\index.js:273:13
+      at async.call.result.err.err (C:\Users\Conta Bahia\Documents\Projeto Padrão\node_modules\gensync\index.js:223:11)
+[2m20:19:41[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/AssistantChat.tsx, /src/styles/index.css[22m
+[2m20:19:41[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/AssistantChat.tsx, /src/styles/index.css[22m
+[2m20:19:56[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/AssistantChat.tsx, /src/styles/index.css[22m
+[2m20:19:56[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/components/AssistantChat.tsx, /src/styles/index.css[22m
+[2m20:20:52[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/ProjectsPage.tsx, /src/styles/index.css[22m
+[2m20:26:03[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2mandroid/app/src/main/assets/public/index.html[22m
