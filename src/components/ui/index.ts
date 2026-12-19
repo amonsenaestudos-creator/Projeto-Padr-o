@@ -1,3 +1,5 @@
+export { BrandLogo, BrandMark } from './BrandLogo';
+export type { BrandSize } from './BrandLogo';
 export { PageHeader } from './PageHeader';
 export { Section } from './Section';
 export { EmptyState } from './EmptyState';

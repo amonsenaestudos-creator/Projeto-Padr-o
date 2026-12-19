@@ -554,6 +554,26 @@ p { text-wrap: pretty; }
   --glass-bg: var(--bg-elev);
 }
 
+/* ------------------------- Fundo personalizável ------------------------- */
+/* Sem escolha = aurora (padrão). "Liso" e "Grade" são fundos alternativos. */
+:root[data-bg='plain'] .app-shell {
+  background: var(--bg);
+}
+
+:root[data-bg='grid'] .app-shell {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 10%, transparent) 1px, transparent 0),
+    radial-gradient(900px 420px at 100% -6%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 62%);
+  background-size: 22px 22px, auto;
+  background-repeat: repeat, no-repeat;
+}
+
+/* No desktop o conteúdo respira mais; no celular nada muda. */
+@media (min-width: 1536px) {
+  main#conteudo { padding-left: 48px; padding-right: 48px; }
+}
+
 .hero-card {
   position: relative;
   overflow: hidden;

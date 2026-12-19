@@ -29,7 +29,7 @@ const JournalPage = lazy(() => import('@/pages/JournalPage').then((m) => ({ defa
 import { db, STORAGE_WARNING_EVENT } from '@/database/database';
 import { useAppStore } from '@/stores/appStore';
 import { applyAccent } from '@/utils/accent';
-import { applyDensity, applyUiStyle, parseIdentity } from '@/services/identity';
+import { applyBackground, applyDensity, applyUiStyle, parseIdentity } from '@/services/identity';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useTaskStore } from '@/stores/taskStore';
 import { useFixedBlockStore } from '@/stores/fixedBlockStore';
@@ -47,6 +47,7 @@ export function App() {
   const loadSettings = useSettingsStore((s) => s.load);
   const loadTasks = useTaskStore((s) => s.load);
   const accentColor = useSettingsStore((s) => s.values.accent_color);
+  const background = useSettingsStore((s) => s.values.ui_bg);
   const density = useSettingsStore((s) => s.values.ui_density);
   const uiStyle = useSettingsStore((s) => s.values.ui_style);
   const [slowInit, setSlowInit] = useState(false);
@@ -70,6 +71,10 @@ export function App() {
     applyDensity(identity.density);
     applyUiStyle(identity.style);
   }, [density, uiStyle]);
+
+  useEffect(() => {
+    applyBackground(parseIdentity({ ui_bg: background }).background);
+  }, [background]);
 
   useEffect(() => {
     useAppStore.getState().setTheme(theme);

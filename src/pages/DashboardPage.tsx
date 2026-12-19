@@ -12,6 +12,7 @@ import { useRoutineStore } from '@/stores/routineStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { listLeisure, listTransactions } from '@/services/life';
+import { describeParsed, parseTaskText } from '@/services/assistant';
 import { SmartPlanCard } from '@/components/SmartPlanCard';
 import { getDashboardTasks } from '@/services/priorities';
 import { isAssignmentDone, isAssignmentOverdue } from '@/services/assignments';
@@ -302,13 +303,23 @@ export function DashboardPage() {
   const loadLabel = { free: 'Dia tranquilo', balanced: 'Equilibrado', busy: 'Dia cheio', overloaded: 'Sobrecarga' }[dayLoad.level];
 
   const submitQuick = async () => {
-    const title = quickTitle.trim();
-    if (!title) return;
+    const raw = quickTitle.trim();
+    if (!raw) return;
+    const parsed = parseTaskText(raw, today);
     setSavingQuick(true);
     try {
-      await createTask({ title, dueDate: today, priority: 'medium', category: 'personal', status: 'pending' });
+      await createTask({
+        title: parsed.title,
+        dueDate: parsed.dueDate ?? today,
+        dueTime: parsed.dueTime,
+        priority: parsed.priority,
+        category: parsed.category,
+        estimatedMinutes: parsed.estimatedMinutes,
+        status: 'pending',
+      });
+      const when = describeParsed(parsed, today);
       setQuickTitle('');
-      save.show('Tarefa adicionada em Tarefas.', 'ok');
+      save.show(when ? `“${parsed.title}” — ${when}.` : 'Tarefa adicionada em Tarefas.', 'ok');
     } catch (err) {
       save.error(err, 'Não foi possível adicionar a tarefa. Tente de novo.');
     } finally {
@@ -627,7 +638,7 @@ export function DashboardPage() {
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void submitQuick(); }}>
               <input
                 className="input !min-h-10 min-w-0 flex-1 text-[14px]"
-                placeholder="Adicionar tarefa para hoje"
+                placeholder="Ex.: estudar matemática amanhã 15h"
                 value={quickTitle}
                 onChange={(e) => setQuickTitle(e.target.value)}
                 aria-label="Título da nova tarefa"
