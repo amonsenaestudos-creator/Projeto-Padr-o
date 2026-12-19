@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { CloudSun, Globe2, Loader2, MapPin, PartyPopper } from 'lucide-react';
+import { CloudSun, Globe2, Loader2, MapPin, PartyPopper, TrendingUp } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settingsStore';
 import {
-  INTEGRATION_PRIVACY_NOTE, buildGeoLabel, fetchHolidays, fetchWeather, findHoliday, geocodeCity,
-  parseIntegrationSettings, weatherHeadline, type GeoResult, type WeatherInfo,
+  CURRENCY_LABEL, INTEGRATION_PRIVACY_NOTE, buildGeoLabel, currencyHeadline, fetchCurrency, fetchHolidays,
+  fetchWeather, findHoliday, geocodeCity, parseIntegrationSettings, weatherHeadline,
+  type CurrencyInfo, type GeoResult, type WeatherInfo,
 } from '@/services/integrations';
 import { todayISO } from '@/utils/date';
 
@@ -23,6 +24,8 @@ export function ConnectionsSection() {
   const [weatherBusy, setWeatherBusy] = useState(false);
   const [holiday, setHoliday] = useState<string | null>(null);
   const [holidayBusy, setHolidayBusy] = useState(false);
+  const [currency, setCurrency] = useState<CurrencyInfo | null>(null);
+  const [currencyBusy, setCurrencyBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => { setCityQuery(settings.city); }, [settings.city]);
@@ -32,9 +35,21 @@ export function ConnectionsSection() {
     if (next) void loadWeather();
   };
 
+  const toggleCurrency = async (next: boolean) => {
+    await setSetting('integration_currency', String(next));
+    if (next) void loadCurrency();
+  };
+
   const toggleHolidays = async (next: boolean) => {
     await setSetting('integration_holidays', String(next));
     if (next) void loadHolidays();
+  };
+
+  const loadCurrency = async () => {
+    setCurrencyBusy(true);
+    try {
+      setCurrency(await fetchCurrency());
+    } finally { setCurrencyBusy(false); }
   };
 
   const loadWeather = async () => {
@@ -153,6 +168,31 @@ export function ConnectionsSection() {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="mt-3 rounded-[14px] border border-[var(--border)] bg-[var(--bg-muted)] p-4">
+        <label className="flex cursor-pointer items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={settings.currency} onChange={(e) => void toggleCurrency(e.target.checked)} />
+          <span>
+            <span className="flex items-center gap-1.5 font-medium"><TrendingUp className="h-4 w-4" aria-hidden="true" /> Câmbio informativo</span>
+            <span className="mt-1 block text-xs leading-5 text-[var(--text-muted)]">Mostra dólar e euro em reais em Finanças, com um conversor rápido. Fonte: AwesomeAPI. Não converte valores já lançados.</span>
+          </span>
+        </label>
+        {settings.currency && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button className="btn-ghost !min-h-8 text-xs" onClick={() => void loadCurrency()} disabled={currencyBusy}>
+              {currencyBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null} Atualizar cotação
+            </button>
+            {currency?.rates.map((rate) => (
+              <span key={rate.code} className="badge badge-neutral">
+                {CURRENCY_LABEL[rate.code] ?? rate.code} R$ {rate.bid.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                {rate.pct !== null && ` (${rate.pct > 0 ? '+' : ''}${rate.pct.toFixed(2)}%)`}
+              </span>
+            ))}
+            {!currency && !currencyBusy && <span className="text-xs text-[var(--text-muted)]">Sem dados ainda.</span>}
+            {currency?.stale && <span className="badge badge-warn">dados guardados</span>}
+          </div>
+        )}
       </div>
 
       <p className="mt-3 text-[11px] leading-5 text-[var(--text-soft)]">{INTEGRATION_PRIVACY_NOTE}</p>

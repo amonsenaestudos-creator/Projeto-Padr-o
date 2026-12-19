@@ -6,6 +6,7 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { exportBackup } from '@/services/backup';
 import { downloadTextFile } from '@/services/dataTransfer';
 import { ConnectionsSection } from '@/features/settings/ConnectionsSection';
+import { IdentityCard } from '@/features/profile/IdentityCard';
 
 interface PrefForm {
   userName: string;
@@ -110,6 +111,8 @@ export function SettingsPage() {
         <h1 className="page-title mt-2">Configurações</h1>
         <p className="mt-2 text-sm text-[var(--text-muted)]">Ajuste preferências locais e mantenha seus dados sob controle.</p>
       </div>
+
+      <IdentityCard />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card p-5">

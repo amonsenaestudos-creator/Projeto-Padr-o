@@ -10,6 +10,7 @@ import { SearchCommand } from '@/components/SearchCommand';
 import { AssistantChat } from '@/components/AssistantChat';
 import { cn } from '@/utils/date';
 import { parseHiddenNav, toggleHiddenNav } from '@/utils/menuPrefs';
+import { parseIdentity } from '@/services/identity';
 import { useAppStore } from '@/stores/appStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 
@@ -54,6 +55,7 @@ export function AppLayout() {
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const location = useLocation();
   const userName = useSettingsStore((s) => s.values.user_name || '');
+  const identity = parseIdentity(useSettingsStore((s) => s.values));
   const hiddenRaw = useSettingsStore((s) => s.values.nav_hidden);
   const setSetting = useSettingsStore((s) => s.setSetting);
   const hiddenNav = parseHiddenNav(hiddenRaw);
@@ -212,8 +214,8 @@ export function AppLayout() {
           <div className="border-t border-[var(--border)] p-3">
             {!collapsed ? (
               <div className="flex items-center gap-3 rounded-[14px] border border-[var(--border)] bg-[var(--bg-muted)] p-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-[var(--bg-elev)] text-[11px] font-semibold text-[var(--text-muted)] shadow-[var(--shadow-xs)]" aria-hidden="true">
-                  {getInitials(userName)}
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border border-[var(--border)] bg-[var(--bg-elev)] text-[17px] shadow-[var(--shadow-xs)]" aria-hidden="true">
+                  {identity.avatar || getInitials(userName)}
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-[13px] font-medium">{userName || 'Seu espaço'}</p>
@@ -224,8 +226,8 @@ export function AppLayout() {
                 </div>
               </div>
             ) : (
-              <div className="flex h-10 items-center justify-center text-[11px] font-semibold text-[var(--text-muted)]" aria-hidden="true">
-                {getInitials(userName)}
+              <div className="flex h-10 items-center justify-center text-[18px]" aria-hidden="true">
+                {identity.avatar || getInitials(userName)}
               </div>
             )}
           </div>

@@ -20,7 +20,9 @@ import { isScheduledOn } from '@/services/habits';
 import { describeDayContext } from '@/services/dayContext';
 import { fetchHolidays, fetchWeather, findHoliday, parseIntegrationSettings, weatherHeadline, type WeatherInfo } from '@/services/integrations';
 import { areaStatusLabel, areasNeedingAttention, computeAreaBalance, type AreaStatus } from '@/services/balance';
-import { cn, formatDateBR, getGreeting, todayISO, weekdayName } from '@/utils/date';
+import { cn, formatDateBR, todayISO, weekdayName } from '@/utils/date';
+import { greetingLine, parseIdentity } from '@/services/identity';
+import { IdentityCard } from '@/features/profile/IdentityCard';
 import { LIFE_MODE_HINT, LIFE_MODE_LABEL, parseLifeMode, type LifeMode } from '@/utils/menuPrefs';
 import { categoryLabel } from '@/utils/labels';
 import type { TaskWithSubtasks } from '@/types';
@@ -90,7 +92,7 @@ export function DashboardPage() {
   const routineDate = useRoutineStore((s) => s.date);
   const loadRoutines = useRoutineStore((s) => s.load);
   const values = useSettingsStore((s) => s.values);
-  const userName = useSettingsStore((s) => s.get('user_name', ''));
+  const identity = parseIdentity(values);
   const setSetting = useSettingsStore((s) => s.setSetting);
   const lifeMode = parseLifeMode(values.life_mode);
   const modeTiles = lifeMode === 'letivo'
@@ -275,8 +277,7 @@ export function DashboardPage() {
   const focus = dashboard.priorities[0] ?? null;
   const otherPriorities = dashboard.priorities.slice(1, 4);
   const completionPct = dashboard.totalTodayCount > 0 ? Math.round((dashboard.completedTodayCount / dashboard.totalTodayCount) * 100) : 0;
-  const greeting = getGreeting(now);
-  const firstName = userName.trim().split(/\s+/)[0];
+  const greeting = greetingLine(identity, now);
   const dateLabel = `${capitalize(weekdayName(now))}, ${now.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' })}`;
   const timeLabel = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const nowMin = toMin(timeLabel.replace(':', ':'));
@@ -318,15 +319,30 @@ export function DashboardPage() {
     <div className="flex flex-col gap-6 md:gap-7">
       {/* ------------------------------ Saudação ------------------------------ */}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--accent)]">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-            {greeting}{firstName ? `, ${firstName}` : ''}
-          </p>
-          <h1 className="page-title mt-2">Meu dia</h1>
+        <div className="min-w-0">
+          <div className="flex items-center gap-3">
+            <Link
+              to="/configuracoes"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] border border-[var(--border)] bg-[var(--bg-elev)] text-[22px] shadow-[var(--shadow-xs)] transition-transform hover:scale-[1.04]"
+              title={identity.name ? `${identity.name} — editar identidade` : 'Escolher seu avatar'}
+              aria-label="Editar sua identidade e avatar"
+            >
+              <span aria-hidden="true">{identity.avatar}</span>
+            </Link>
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--accent)]">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+                {greeting}
+              </p>
+              <h1 className="page-title mt-1 !text-[clamp(1.6rem,4vw,2rem)]">Meu dia</h1>
+            </div>
+          </div>
           <p className="mt-2 text-sm text-[var(--text-muted)]">
             {dateLabel} <span className="text-[var(--text-soft)]">·</span> {timeLabel}
           </p>
+          {identity.tagline && (
+            <p className="mt-1 text-xs italic text-[var(--text-soft)]">“{identity.tagline}”</p>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Modo atual">
             {(Object.keys(LIFE_MODE_LABEL) as LifeMode[]).map((m) => (
               <button
@@ -383,6 +399,8 @@ export function DashboardPage() {
         )}
       </section>
 
+      {!identity.onboarded && <IdentityCard variant="prompt" />}
+
       {booted && tasks.length === 0 && habits.length === 0 && routines.length === 0 && projects.length === 0 && (
         <section aria-label="Primeiros passos" className="card border-[color-mix(in_srgb,var(--accent)_24%,var(--border))] p-5 md:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -390,12 +408,12 @@ export function DashboardPage() {
               <p className="section-title">Primeiros passos</p>
               <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">Tudo começa carregando sua rotina</h2>
               <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-                Em <strong>Dados → Importar → Usar rotina base</strong> existe um modelo pronto com a rotina de aula, quarta-feira,
-                domingo e férias, treinos A/B/C, hábitos, alarmes e projetos. Você vê a prévia antes de aplicar e pode editar tudo depois.
+                Em <strong>Dados → Importar → Usar rotina completa</strong> existe um pacote pronto com a rotina de aula, quarta-feira,
+                domingo e férias, treinos A/B/C, hábitos, alarmes, projetos e notas. Você vê a prévia antes de aplicar e pode editar tudo depois.
               </p>
             </div>
             <Link to="/dados" className="btn-primary shrink-0">
-              <Sparkles className="h-4 w-4" aria-hidden="true" /> Carregar rotina base
+              <Sparkles className="h-4 w-4" aria-hidden="true" /> Carregar rotina completa
             </Link>
           </div>
         </section>

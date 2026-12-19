@@ -329,12 +329,12 @@ function ImportPanel() {
     setBusy('template'); setError(null); setResult(null);
     try {
       const res = await fetch(`${import.meta.env.BASE_URL}rotinas/rotina-completa.json`, { cache: 'no-cache' });
-      if (!res.ok) throw new Error(`Não consegui carregar a rotina base (HTTP ${res.status}).`);
+      if (!res.ok) throw new Error(`Não consegui carregar a rotina completa (HTTP ${res.status}).`);
       const content = await res.text();
       setText(content);
       await analyzeText(content, 'rotina-completa.json');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Falha ao carregar a rotina base.');
+      setError(err instanceof Error ? err.message : 'Falha ao carregar a rotina completa.');
     } finally { setBusy(null); }
   };
 
@@ -377,7 +377,7 @@ function ImportPanel() {
             <p className="section-title">Entrada de dados</p>
             <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">Cole a resposta do ChatGPT ou envie um arquivo JSON</h2>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-              <strong>Usar rotina base</strong> carrega o modelo pronto com rotinas (aula, quarta, domingo e férias), bloqueios fixos, treinos A/B/C, hábitos, alarmes e projetos — você confere a prévia antes de aplicar.
+              <strong>Usar rotina completa</strong> carrega o pacote pronto com rotinas (aula, quarta, domingo e férias), bloqueios fixos, treinos A/B/C, hábitos, alarmes, projetos e notas — você confere a prévia antes de aplicar.
             </p>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
               Aceita o JSON no formato <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">{EXCHANGE_FORMAT}</code>, inclusive dentro de um bloco de código markdown, ou um objeto simples com listas como <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">tasks</code>, <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">routines</code> e <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">events</code>. Datas em AAAA-MM-DD e horários em HH:mm.

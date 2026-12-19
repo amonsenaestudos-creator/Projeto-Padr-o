@@ -5,6 +5,7 @@ import {
   type LeisureItem, type LeisureKind, type LeisureStatus,
 } from '@/services/life';
 import { cn } from '@/utils/date';
+import { BookSearch } from '@/features/leisure/BookSearch';
 
 const KINDS = Object.keys(LEISURE_KIND_PT) as LeisureKind[];
 const FILTERS: Array<{ value: 'all' | LeisureStatus; label: string }> = [
@@ -75,6 +76,9 @@ export function LeisurePage() {
         <select className="input" value={kind} onChange={(e) => setKind(e.target.value as LeisureKind)} aria-label="Tipo">{KINDS.map((k) => <option key={k} value={k}>{LEISURE_KIND_PT[k]}</option>)}</select>
         <input className="input" placeholder="Link (opcional)" value={link} onChange={(e) => setLink(e.target.value)} aria-label="Link opcional" maxLength={400} />
         <button type="submit" className="btn-primary shrink-0"><Plus className="h-4 w-4" aria-hidden="true" /> Adicionar</button>
+        {kind === 'livro' && (
+          <BookSearch onPick={(book) => { setTitle(book.title.slice(0, 120)); setLink(book.pageUrl); }} />
+        )}
       </form>
 
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por status">

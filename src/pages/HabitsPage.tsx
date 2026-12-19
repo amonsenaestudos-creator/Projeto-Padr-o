@@ -1,6 +1,6 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
 import { useHabitStore } from '@/stores/habitStore';
-import { consistency, isScheduledOn } from '@/services/habits';
+import { consistency, currentStreak, isScheduledOn } from '@/services/habits';
 import type { HabitWithLogs } from '@/types';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
 import type { HabitInput } from '@/services/habits';
@@ -35,6 +35,10 @@ export function HabitsPage() {
   const doneToday = todayList.filter((h) => h.logs.some((l) => l.date === today && l.completed)).length;
   const otherList = habits.filter((h) => !todayList.some((t) => t.id === h.id));
   const pct = todayList.length > 0 ? Math.round((doneToday / todayList.length) * 100) : 0;
+  const retomar = todayList.some((h) => {
+    const cons = consistency(h);
+    return cons !== null && cons < 40 && h.logs.some((l) => l.completed);
+  });
 
   const closeForm = () => { setFormOpen(false); setEditing(null); };
 
@@ -109,9 +113,15 @@ export function HabitsPage() {
             <p className="section-title">Para hoje</p>
             <h2 className="mt-1.5 text-lg font-semibold">Marque o que já fez</h2>
           </div>
+          {retomar && (
+            <p className="rounded-[14px] border border-[var(--border)] bg-[var(--bg-muted)] px-3.5 py-2.5 text-xs leading-5 text-[var(--text-muted)]">
+              Algum hábito ficou para trás essa semana — retomar hoje vale mais que a sequência perdida. A consistência é medida por período, não por corrente inquebrável.
+            </p>
+          )}
           {todayList.map((h) => {
             const done = h.logs.some((l) => l.date === today && l.completed);
             const cons = consistency(h);
+            const streak = currentStreak(h);
             return (
               <article key={h.id} className={cn('card p-4 md:p-5 transition-colors', done && 'border-[color-mix(in_srgb,var(--accent)_35%,var(--border))]')}>
                 <div className="flex items-start gap-3">
@@ -135,9 +145,14 @@ export function HabitsPage() {
                           {h.frequency === 'weekly' && h.weekdays?.length ? ` • ${h.weekdays.slice().sort().map((d) => weekdaysShort[d]).join(', ')}` : ' • todos os dias'}
                         </p>
                       </div>
-                      <span className={cn('badge', cons !== null && cons >= 70 ? 'badge-completed' : 'badge-neutral')}>
-                        {cons === null ? 'Sem histórico' : `${cons}% em 30 dias`}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {streak >= 2 && (
+                          <span className="badge badge-info" title="Dias previstos seguidos, sem contar hoje em aberto">{streak} dias seguidos</span>
+                        )}
+                        <span className={cn('badge', cons !== null && cons >= 70 ? 'badge-completed' : 'badge-neutral')}>
+                          {cons === null ? 'Sem histórico' : `${cons}% em 30 dias`}
+                        </span>
+                      </div>
                     </div>
 
                     {h.reminderEnabled && (

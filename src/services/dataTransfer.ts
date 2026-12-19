@@ -800,6 +800,8 @@ export function parseExchange(input: string | unknown): ParseResult {
       'notifications_enabled', 'sound_enabled', 'vibration_enabled', 'life_mode',
       'auto_done_enabled', 'auto_done_after_minutes',
       'integration_weather', 'integration_holidays', 'integration_city', 'integration_lat', 'integration_lon',
+      'integration_currency',
+      'user_avatar', 'user_tagline', 'greeting_tone', 'ui_density', 'profile_onboarded',
     ]);
     const seen = new Set<string>();
     data.settings.forEach((s) => {
