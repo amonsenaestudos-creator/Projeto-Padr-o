@@ -33,6 +33,8 @@ import { useTaskStore } from '@/stores/taskStore';
 import { useFixedBlockStore } from '@/stores/fixedBlockStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useInboxStore } from '@/stores/inboxStore';
+import { useRoutineStore } from '@/stores/routineStore';
+import { runAutoDone } from '@/services/autoDone';
 
 export function App() {
   const theme = useAppStore((s) => s.theme);
@@ -62,6 +64,7 @@ export function App() {
     // Em React StrictMode (dev) o efeito roda duas vezes: cada execução mantém o próprio
     // controle de montagem, e db.init() é idempotente (promessa compartilhada).
     let mounted = true;
+    let cleanupMaintenance: (() => void) | null = null;
     const slowTimer = window.setTimeout(() => {
       if (mounted) setSlowInit(true);
     }, 5000);
@@ -75,6 +78,15 @@ export function App() {
         if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
           useAppStore.getState().setTheme(savedTheme);
         }
+        // Conclui tarefas recorrentes/atividades de rotina que passaram do horário há muito tempo.
+        const runMaintenance = async () => {
+          const res = await runAutoDone();
+          if (res.tasks > 0) await useTaskStore.getState().load();
+          if (res.routines > 0 && useRoutineStore.getState().routines.length > 0) {
+            await useRoutineStore.getState().load(useRoutineStore.getState().date);
+          }
+        };
+        await runMaintenance().catch(() => undefined);
         await loadTasks();
         void Promise.allSettled([
           useFixedBlockStore.getState().load(),
@@ -82,6 +94,17 @@ export function App() {
           useInboxStore.getState().load(),
         ]);
         if (mounted) setReady(true);
+
+        // Enquanto o app estiver aberto, reavalia a cada 5 minutos e ao voltar para a aba.
+        const timer = window.setInterval(() => { void runMaintenance().catch(() => undefined); }, 5 * 60 * 1000);
+        const onVisible = () => {
+          if (document.visibilityState === 'visible') void runMaintenance().catch(() => undefined);
+        };
+        document.addEventListener('visibilitychange', onVisible);
+        cleanupMaintenance = () => {
+          window.clearInterval(timer);
+          document.removeEventListener('visibilitychange', onVisible);
+        };
       } catch (err) {
         console.error('Erro ao inicializar app:', err);
         if (mounted) {
@@ -95,6 +118,7 @@ export function App() {
 
     return () => {
       mounted = false;
+      cleanupMaintenance?.();
       window.clearTimeout(slowTimer);
     };
   }, [loadSettings, loadTasks, setDbError, setReady]);

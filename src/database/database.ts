@@ -232,14 +232,16 @@ class DatabaseManager {
     const adapter = this.getAdapter();
     const defaults: Array<[string, string]> = [
       ['theme', 'dark'],
-      ['day_start', '06:00'],
-      ['sleep_time', '22:30'],
+      ['day_start', '05:00'],
+      ['sleep_time', '21:30'],
       ['notifications_enabled', 'true'],
       ['sound_enabled', 'true'],
       ['vibration_enabled', 'true'],
       ['academic_min_grade', '6'],
       ['attendance_min_percent', '75'],
       ['user_name', ''],
+      ['auto_done_enabled', 'true'],
+      ['auto_done_after_minutes', '180'],
     ];
     for (const [key, value] of defaults) {
       await adapter.run(

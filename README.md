@@ -7,7 +7,8 @@ Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em
 - **Meu dia (painel)**: saudação dinâmica, indicadores do dia, seção **"Preciso da sua atenção"** com fatos reais (atrasos, conflitos de horário, prazos próximos, hábitos negligenciados, dia sobrecarregado), foco atual ("Foco agora") com concluir/adiar, captura rápida de tarefa, marcação rápida de hábitos, plano do dia inteligente, linha do tempo (rotina + agenda) e demais prioridades.
 - **Planejamento e rotinas**: rotinas por dia da semana com atividades de início/fim (foco, estudo, refeição, exercício, pausa, personalizada), pausa/retomada da rotina, registros por atividade (**Feita**, **Ignorar**, **Adiar** com novo horário), visão **Meu dia**, **Próximos 7 dias** (carga de cada dia) e **Rotinas**. A carga do dia, conflitos, períodos livres e sugestões são calculados por regras locais.
 - **Plano do dia inteligente (local)**: analisa tarefas, trabalhos, hábitos, eventos e rotinas reais e sugere blocos de foco nos horários livres entre "agora" e a hora de dormir, respeitando a duração estimada das tarefas. A sugestão é sempre revisada por você antes de salvar. Nunca altera prazos nem apaga tarefas.
-- **Tarefas**: CRUD, subtarefas, prioridade, categoria, prazo, hora, **duração estimada (min)**, filtros, busca e captura rápida.
+- **Tarefas**: CRUD, subtarefas, prioridade, categoria, prazo, hora, **duração estimada (min)**, **recorrência** (diária, dias úteis, semanal, mensal ou dias escolhidos), filtros, busca e captura rápida. Ao concluir uma recorrente, a próxima ocorrência é criada sozinha (subtarefas reiniciadas).
+- **Conclusão automática de recorrentes**: se o horário de uma tarefa recorrente ou de uma atividade de rotina de hoje passar além do limite (padrão 3h, configurável em Configurações), ela é marcada como feita automaticamente para não acumular atrasos; a próxima ocorrência futura da tarefa já é agendada. Tarefas comuns e dias anteriores nunca são alterados. Roda ao abrir o app, ao voltar para ele e a cada 5 minutos.
 - **Agenda**: eventos (aula, prova, trabalho, compromisso, treino…) nas visões Dia e Semana.
 - **Estudos**: disciplinas, avaliações, notas (inclusive "não avaliada"), regras de média por disciplina (ponderada, aritmética, soma, fórmula personalizada), frequência e situação.
 - **Trabalhos**: entregas com prazo, prioridade, status, etapas e progresso.
@@ -16,10 +17,10 @@ Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em
 - **Anotações**: notas com categoria, tags, busca, filtro e fixar no topo.
 - **Alarmes**: cadastro/edição, ativação, repetição por dias da semana. No **Android** agenda notificações locais nativas; no **navegador** apenas salva o cadastro, sem simular alarme.
 - **Relatórios**: período de 7/30/90 dias com tarefas concluídas por dia, pendências, trabalhos, médias e frequência, hábitos, treinos e eventos — usando somente dados reais.
-- **Dados & IA**: exportação em JSON/CSV (tudo, tarefas, rotinas, hábitos, compromissos, informações acadêmicas ou por período), **Preparar para o ChatGPT**, **Importar do ChatGPT** (colar ou arquivo) com prévia/confirmação e **backup completo** com restauração.
-- **Configurações**: tema claro/escuro, nome, início do dia, hora de dormir, médias/frequência mínimas, preferências de notificação e atalho para exportar backup.
+- **Dados & IA**: exportação em JSON/CSV (tudo, tarefas, rotinas, hábitos, compromissos, informações acadêmicas ou por período), **Preparar para o ChatGPT** (prompt normal ou **prompt completo** com backup de todas as tabelas), **mapa do app em JSON** (`/central-rotina-ia.json`), **Importar do ChatGPT** (colar ou arquivo) com prévia/confirmação e **backup completo** com restauração.
+- **Configurações**: tema escuro/claro/automático, cor de destaque, nome, início do dia, hora de dormir, médias/frequência mínimas, preferências de notificação, conclusão automática de recorrentes (ativar/desativar e minutos) e atalho para exportar backup.
 
-- **Bloqueios fixos** (`/bloqueios`): aulas, ônibus, igreja, descanso e indisponibilidade como compromissos recorrentes da semana (entidade própria, não tarefa). O planejador do dia nunca agenda tarefas nesses horários.
+- **Bloqueios fixos** (`/bloqueios`): aulas, ônibus, igreja, descanso e indisponibilidade como compromissos recorrentes da semana (entidade própria, não tarefa). O planejador do dia nunca agenda tarefas nesses horários. O botão **Aplicar rotina do IFBA** cadastra de uma vez a rotina base (aulas seg–sex 07h–12h40, saída 05h50, volta 14h e quarta 16h, igreja domingo 09h–12h, sono 21h30–05h) sem duplicar bloqueios existentes; cada um pode ser editado ou desativado.
 - **Caixa de entrada** (`/caixa`): captura rápida de ideias e posterior triagem para tarefa, evento, nota ou projeto.
 - **Projetos** (`/projetos`): nome, objetivo, etapas, prazo, progresso, notas e tarefas vinculadas (`tasks.project_id`, sem duplicar tarefas). Visão em **lista** ou **quadro (Kanban)** por situação, com botões para mover entre colunas.
 - **Finanças** (`/financas`): receitas e gastos manuais, saldo calculado, gasto do mês, orçamento por categoria (alerta em 80%/100%) e metas com aportes.
@@ -142,6 +143,8 @@ Tudo é processado e salvo localmente neste aparelho. O aplicativo **não** envi
 
 - O botão **Preparar prompt** monta um texto com as instruções do formato, um retrato dos dados atuais (envelope `organization_data`) e o seu pedido opcional (ex.: "distribua minhas tarefas atrasadas em blocos de 30 a 50 minutos sem mudar os prazos").
 - Copie o prompt, cole no ChatGPT, peça o que precisa e traga o JSON devolvido para **Importar do ChatGPT**. Nada é enviado automaticamente.
+- O botão **Preparar prompt completo (todas as áreas)** gera um prompt com o **backup completo atual** (projetos, finanças, desenvolvimento, lazer, diário, bloqueios fixos, caixa de entrada, preferências e todas as demais tabelas), o dicionário de colunas e regras. A IA responde outro JSON `full_backup`, que deve ser restaurado em **Backup completo** (a restauração substitui os dados atuais).
+- O arquivo **`/central-rotina-ia.json`** (baixável em Dados & IA) descreve tudo o que o app comporta e recebe: rotas, módulos, tabelas, colunas, enums, preferências, formato de intercâmbio, formato de backup e prompts prontos.
 
 ### Importar do ChatGPT
 

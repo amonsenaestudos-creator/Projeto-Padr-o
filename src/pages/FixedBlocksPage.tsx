@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bus, Check, Church, Clock, Plus, Power, Trash2, X } from 'lucide-react';
+import { Bus, Check, Church, Clock, Moon, Plus, Power, Trash2, X } from 'lucide-react';
 import { useFixedBlockStore } from '@/stores/fixedBlockStore';
 import { useAcademicsStore } from '@/stores/academicsStore';
 import { FIXED_BLOCK_LABEL, FIXED_BLOCK_KINDS } from '@/services/fixedBlocks';
@@ -12,12 +12,16 @@ const WEEKDAYS = [
   { value: 5, short: 'Sex', label: 'sexta' }, { value: 6, short: 'Sáb', label: 'sábado' }, { value: 0, short: 'Dom', label: 'domingo' },
 ];
 
-const PRESETS: Array<{ label: string; icon: typeof Bus; title: string; kind: FixedBlockKind; weekdays: number[]; startTime: string; endTime: string; location?: string }> = [
-  { label: 'Aulas IFBA', icon: Clock, title: 'Aulas no IFBA', kind: 'class', weekdays: [1, 2, 3, 4, 5], startTime: '07:30', endTime: '17:00', location: 'IFBA' },
-  { label: 'Ônibus ida', icon: Bus, title: 'Ônibus para o IFBA', kind: 'commute', weekdays: [1, 2, 3, 4, 5], startTime: '06:10', endTime: '07:20' },
-  { label: 'Ônibus volta', icon: Bus, title: 'Ônibus de volta', kind: 'commute', weekdays: [1, 2, 3, 4, 5], startTime: '17:10', endTime: '18:20' },
-  { label: 'Igreja (domingo)', icon: Church, title: 'Igreja', kind: 'commitment', weekdays: [0], startTime: '18:00', endTime: '20:00' },
+const IFBA_ROUTINE: Array<{ label: string; icon: typeof Bus; title: string; kind: FixedBlockKind; weekdays: number[]; startTime: string; endTime: string; location?: string }> = [
+  { label: 'Aulas IFBA', icon: Clock, title: 'Aulas no IFBA', kind: 'class', weekdays: [1, 2, 3, 4, 5], startTime: '07:00', endTime: '12:40', location: 'IFBA Campus Camaçari' },
+  { label: 'Saída de casa', icon: Bus, title: 'Saída de casa para o IFBA', kind: 'commute', weekdays: [1, 2, 3, 4, 5], startTime: '05:50', endTime: '07:00' },
+  { label: 'Volta seg/ter/qui/sex', icon: Bus, title: 'Volta do IFBA', kind: 'commute', weekdays: [1, 2, 4, 5], startTime: '12:40', endTime: '14:00' },
+  { label: 'Volta quarta', icon: Bus, title: 'Volta do IFBA (quarta)', kind: 'commute', weekdays: [3], startTime: '12:40', endTime: '16:00' },
+  { label: 'Igreja (domingo)', icon: Church, title: 'Igreja', kind: 'commitment', weekdays: [0], startTime: '09:00', endTime: '12:00' },
+  { label: 'Sono (21h30–23h59)', icon: Moon, title: 'Dormir', kind: 'rest', weekdays: [0, 1, 2, 3, 4, 5, 6], startTime: '21:30', endTime: '23:59' },
+  { label: 'Sono (00h–05h)', icon: Moon, title: 'Dormir (madrugada)', kind: 'rest', weekdays: [0, 1, 2, 3, 4, 5, 6], startTime: '00:00', endTime: '05:00' },
 ];
+const PRESETS = IFBA_ROUTINE;
 
 interface FormState { title: string; kind: FixedBlockKind; weekdays: number[]; startTime: string; endTime: string; location: string; subjectId: string }
 
@@ -37,6 +41,24 @@ export function FixedBlocksPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [applying, setApplying] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const applyIfbaRoutine = async () => {
+    setApplying(true); setError(null); setNotice(null);
+    try {
+      const existing = new Set(blocks.map((b) => b.title));
+      let added = 0;
+      for (const p of IFBA_ROUTINE) {
+        if (existing.has(p.title)) continue;
+        await create({ title: p.title, kind: p.kind, weekdays: p.weekdays, startTime: p.startTime, endTime: p.endTime, location: p.location ?? '', subjectId: null });
+        added++;
+      }
+      setNotice(added === 0 ? 'Os bloqueios da rotina do IFBA já estão cadastrados.' : `${added} bloqueio(s) da rotina do IFBA adicionados. Ajuste os horários se algo mudar.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível aplicar a rotina.');
+    } finally { setApplying(false); }
+  };
 
   useEffect(() => {
     void load();
@@ -71,12 +93,21 @@ export function FixedBlocksPage() {
       </header>
 
       {!open && (
-        <div className="flex flex-wrap gap-2">
-          {PRESETS.map((p) => (
-            <button key={p.label} className="chip !min-h-9" onClick={() => { setForm({ title: p.title, kind: p.kind, weekdays: p.weekdays, startTime: p.startTime, endTime: p.endTime, location: p.location ?? '', subjectId: '' }); setOpen(true); }}>
-              <p.icon className="h-3.5 w-3.5" aria-hidden="true" /> {p.label}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-primary !min-h-9" onClick={() => void applyIfbaRoutine()} disabled={applying}>
+              <Clock className="h-4 w-4" aria-hidden="true" /> {applying ? 'Aplicando...' : 'Aplicar rotina do IFBA (aulas, ônibus, igreja e sono)'}
             </button>
-          ))}
+            {PRESETS.map((p) => (
+              <button key={p.label} className="chip !min-h-9" onClick={() => { setForm({ title: p.title, kind: p.kind, weekdays: p.weekdays, startTime: p.startTime, endTime: p.endTime, location: p.location ?? '', subjectId: '' }); setOpen(true); }}>
+                <p.icon className="h-3.5 w-3.5" aria-hidden="true" /> {p.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs leading-5 text-[var(--text-muted)]">
+            Rotina base: aulas seg–sex 07h–12h40, saída 05h50, volta 14h (quarta 16h), igreja domingo 09h–12h e sono a partir das 21h30. O botão adiciona só o que ainda não existe; você pode editar ou desativar cada bloqueio depois.
+          </p>
+          {notice && <p className="text-sm text-[var(--ok)]" role="status">{notice}</p>}
         </div>
       )}
 

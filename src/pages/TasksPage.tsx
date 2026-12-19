@@ -132,6 +132,10 @@ export function TasksPage() {
                 estimatedMinutes: minutes !== null && Number.isFinite(minutes) ? minutes : null,
                 preferredTime: values.preferredTime || null,
                 flexibility: values.flexibility ?? 'flexible',
+                repeatRule: values.repeatRule ?? 'none',
+                repeatDays: (values.repeatRule === 'weekly' || values.repeatRule === 'custom') && (values.repeatDays?.length ?? 0) > 0
+                  ? (values.repeatDays ?? []).map(String)
+                  : null,
               };
               if (editing) {
                 await update(editing.id, payload);

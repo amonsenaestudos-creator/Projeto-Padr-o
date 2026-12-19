@@ -7,6 +7,7 @@ import type { TaskWithSubtasks } from '@/types';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
 import { categoryLabel, priorityBadgeClass, priorityLabel, statusBadgeClass, statusLabel } from '@/utils/labels';
 import { isTaskOverdue, isTaskPending } from '@/services/priorities';
+import { formatRepeat, parseRepeatDays, REPEAT_RULE_LABEL, WEEKDAY_SHORT } from '@/services/recurrence';
 
 const schema = z.object({
   title: z.string().min(1, 'Informe um título.').max(120, 'Título muito longo.'),
@@ -19,6 +20,8 @@ const schema = z.object({
   estimatedMinutes: z.string().optional().default(''),
   preferredTime: z.string().optional().default(''),
   flexibility: z.enum(['flexible', 'fixed']).optional().default('flexible'),
+  repeatRule: z.enum(['none', 'daily', 'weekly', 'monthly', 'weekdays', 'custom']).optional().default('none'),
+  repeatDays: z.array(z.number()).optional().default([]),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -34,6 +37,8 @@ const defaultValues: FormValues = {
   estimatedMinutes: '',
   preferredTime: '',
   flexibility: 'flexible',
+  repeatRule: 'none',
+  repeatDays: [],
 };
 
 export function TaskForm({
@@ -48,7 +53,7 @@ export function TaskForm({
   submitLabel: string;
 }) {
   const [submitting, setSubmitting] = useState(false);
-  const { register, handleSubmit, formState: { errors }, reset } = useForm<FormValues>({
+  const { register, handleSubmit, formState: { errors }, reset, watch, setValue } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: initial
       ? {
@@ -62,9 +67,17 @@ export function TaskForm({
           estimatedMinutes: initial.estimatedMinutes ? String(initial.estimatedMinutes) : '',
           preferredTime: initial.preferredTime ?? '',
           flexibility: initial.flexibility ?? 'flexible',
+          repeatRule: initial.repeatRule ?? 'none',
+          repeatDays: parseRepeatDays(initial.repeatDays),
         }
       : defaultValues,
   });
+  const repeatRule = watch('repeatRule') ?? 'none';
+  const repeatDays = watch('repeatDays') ?? [];
+  const toggleRepeatDay = (day: number) => {
+    const next = repeatDays.includes(day) ? repeatDays.filter((d) => d !== day) : [...repeatDays, day].sort((a, b) => a - b);
+    setValue('repeatDays', next, { shouldDirty: true });
+  };
 
   return (
     <form
@@ -154,6 +167,48 @@ export function TaskForm({
         </div>
       </div>
 
+      <div className="rounded-[14px] border border-[var(--border)] bg-[var(--bg-muted)] p-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="repeatRule">Repetir tarefa</label>
+            <select id="repeatRule" className="input" {...register('repeatRule')}>
+              {(Object.keys(REPEAT_RULE_LABEL) as Array<keyof typeof REPEAT_RULE_LABEL>).map((rule) => (
+                <option key={rule} value={rule}>{REPEAT_RULE_LABEL[rule]}</option>
+              ))}
+            </select>
+          </div>
+          {(repeatRule === 'weekly' || repeatRule === 'custom') && (
+            <div>
+              <p className="label">Dias da semana</p>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Dias da semana da recorrência">
+                {WEEKDAY_SHORT.map((label, day) => {
+                  const active = repeatDays.includes(day);
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleRepeatDay(day)}
+                      className={cn(
+                        'min-h-9 rounded-lg border px-2.5 text-xs font-medium transition-colors',
+                        active
+                          ? 'border-[var(--accent)] bg-[var(--accent-muted)] text-[var(--accent)]'
+                          : 'border-[var(--border)] bg-[var(--bg-elev)] text-[var(--text-muted)] hover:text-[var(--text)]',
+                      )}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+        <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
+          Ao concluir, a próxima ocorrência é criada automaticamente. Se o horário passar muito (padrão: 3h), a ocorrência é marcada como feita sozinha para não acumular atrasos — ajuste em Configurações. Tarefas comuns não são alteradas.
+        </p>
+      </div>
+
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <button type="submit" className="btn-primary" disabled={submitting}>
           {submitting ? 'Salvando...' : submitLabel}
@@ -192,6 +247,7 @@ export function TaskItem({
     if (task.dueTime) parts.push(task.dueTime.slice(0, 5));
     if (task.estimatedMinutes) parts.push(`~${task.estimatedMinutes} min`);
     parts.push(categoryLabel(task.category));
+    if (task.repeatRule !== 'none') parts.push(`Repete: ${formatRepeat(task)}`);
     return parts.join(' • ');
   }, [task]);
 

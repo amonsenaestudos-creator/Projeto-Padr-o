@@ -2,6 +2,7 @@
 import { createId, nowIso, todayISO } from '@/utils/date';
 import type { Subtask, Task, TaskWithSubtasks, TaskStatus } from '@/types';
 import { logActivity } from './history';
+import { findStaleRecurringTasks, nextOccurrenceAfter, nextOccurrenceDate } from './recurrence';
 
 export interface TaskInput {
   title: string;
@@ -179,7 +180,83 @@ export async function updateTask(id: string, input: TaskInput): Promise<TaskWith
   );
   const task = await getTask(id);
   if (!task) throw new Error('Falha ao atualizar tarefa.');
+  // Tarefa recorrente marcada como concluída: já agenda a próxima ocorrência.
+  if (nextStatus === 'completed' && existing.status !== 'completed' && task.repeatRule !== 'none') {
+    await spawnNextOccurrence(task);
+  }
   return task;
+}
+
+/**
+ * Cria a próxima ocorrência de uma tarefa recorrente (subtarefas reiniciadas),
+ * sem duplicar se já existir uma ocorrência futura equivalente.
+ */
+export async function spawnNextOccurrence(task: TaskWithSubtasks, nextDueArg?: string | null): Promise<string | null> {
+  if (task.repeatRule === 'none') return null;
+  const base = task.dueDate ?? todayISO();
+  const nextDue = nextDueArg ?? nextOccurrenceDate(task, base);
+  if (!nextDue || nextDue === task.dueDate) return null;
+  const existing = await db.query<any>(
+    `SELECT id FROM tasks WHERE title = ? AND repeat_rule = ? AND due_date = ? AND status != 'cancelled' LIMIT 1`,
+    [task.title, task.repeatRule, nextDue],
+  );
+  if (existing.length > 0) return null;
+  const ts = nowIso();
+  const id = createId();
+  await db.run(
+    `INSERT INTO tasks (id, title, description, due_date, due_time, priority, category, status, repeat_rule, repeat_days, reminder_minutes, estimated_minutes, preferred_time, available_days, flexibility, project_id, original_due_date, completed_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+    [
+      id, task.title, task.description, nextDue, task.dueTime, task.priority, task.category,
+      task.repeatRule,
+      task.repeatDays ? JSON.stringify(repeatDaysOf(task.repeatDays)) : null,
+      task.reminderMinutes, task.estimatedMinutes, task.preferredTime,
+      task.availableDays && task.availableDays.length ? JSON.stringify(task.availableDays) : null,
+      task.flexibility, task.projectId, nextDue, ts, ts,
+    ],
+  );
+  for (const [index, sub] of task.subtasks.entries()) {
+    if (sub.completed) continue;
+    await db.run(
+      'INSERT INTO subtasks (id, task_id, title, completed, sort_order, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?, ?)',
+      [createId(), id, sub.title, index, ts, ts],
+    );
+  }
+  await logActivity('task', id, 'recurrence', `Próxima ocorrência de "${task.title}" criada para ${nextDue}`);
+  return id;
+}
+
+function repeatDaysOf(raw: string | null): number[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : [];
+  } catch { return []; }
+}
+
+/**
+ * Conclui automaticamente tarefas recorrentes cujo horário passou há mais que `graceMinutes`,
+ * criando a próxima ocorrência futura. Tarefas comuns não são alteradas.
+ */
+export async function autoCompleteStaleRecurringTasks(
+  now: Date = new Date(),
+  graceMinutes: number = 180,
+): Promise<number> {
+  const stale = findStaleRecurringTasks(await listTasks(), now, graceMinutes);
+  if (stale.length === 0) return 0;
+  const ts = nowIso();
+  for (const { task, nextDue } of stale) {
+    await db.run(
+      "UPDATE tasks SET status = 'completed', completed_at = ?, updated_at = ? WHERE id = ?",
+      [ts, ts, task.id],
+    );
+    await logActivity(
+      'task', task.id, 'auto_completed',
+      `Tarefa recorrente concluída automaticamente (${graceMinutes} min após ${task.dueDate}${task.dueTime ? ` ${task.dueTime.slice(0, 5)}` : ''}): ${task.title}`,
+    );
+    await spawnNextOccurrence(task, nextDue);
+  }
+  return stale.length;
 }
 
 export async function deleteTask(id: string): Promise<void> {
@@ -203,6 +280,9 @@ export async function toggleTaskCompleted(id: string): Promise<TaskWithSubtasks 
     'task', id, next === 'completed' ? 'completed' : 'reopened',
     next === 'completed' ? `Tarefa concluída: ${task.title}` : `Tarefa reaberta: ${task.title}`,
   );
+  if (next === 'completed' && task.repeatRule !== 'none') {
+    await spawnNextOccurrence(task, nextOccurrenceAfter(task, task.dueDate ?? todayISO(), todayISO()));
+  }
   return getTask(id);
 }
 

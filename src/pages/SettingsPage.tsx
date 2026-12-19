@@ -15,17 +15,21 @@ interface PrefForm {
   notifications: boolean;
   sound: boolean;
   vibration: boolean;
+  autoDone: boolean;
+  autoDoneMinutes: string;
 }
 
 const fromValues = (v: Record<string, string>): PrefForm => ({
   userName: v.user_name ?? '',
-  dayStart: v.day_start || '06:00',
-  sleepTime: v.sleep_time || '22:30',
+  dayStart: v.day_start || '05:00',
+  sleepTime: v.sleep_time || '21:30',
   minGrade: v.academic_min_grade || '6',
   attendance: v.attendance_min_percent || '75',
   notifications: v.notifications_enabled !== 'false',
   sound: v.sound_enabled !== 'false',
   vibration: v.vibration_enabled !== 'false',
+  autoDone: v.auto_done_enabled !== 'false',
+  autoDoneMinutes: v.auto_done_after_minutes || '180',
 });
 
 export function SettingsPage() {
@@ -63,6 +67,8 @@ export function SettingsPage() {
     if (form.dayStart >= form.sleepTime) { setError('O início do dia precisa ser antes da hora de dormir.'); return; }
     if (Number.isNaN(grade) || grade < 0 || grade > 10) { setError('A média mínima deve estar entre 0 e 10.'); return; }
     if (Number.isNaN(attendance) || attendance < 0 || attendance > 100) { setError('A frequência mínima deve estar entre 0 e 100%.'); return; }
+    const autoDoneMinutes = Number(form.autoDoneMinutes);
+    if (!Number.isFinite(autoDoneMinutes) || autoDoneMinutes < 0 || autoDoneMinutes > 1440) { setError('O tempo para conclusão automática deve estar entre 0 e 1440 minutos (24h).'); return; }
     setError(null); setSaving(true);
     try {
       await setSetting('user_name', form.userName.trim().slice(0, 60));
@@ -73,6 +79,8 @@ export function SettingsPage() {
       await setSetting('notifications_enabled', form.notifications ? 'true' : 'false');
       await setSetting('sound_enabled', form.sound ? 'true' : 'false');
       await setSetting('vibration_enabled', form.vibration ? 'true' : 'false');
+      await setSetting('auto_done_enabled', form.autoDone ? 'true' : 'false');
+      await setSetting('auto_done_after_minutes', String(Math.round(autoDoneMinutes)));
       setSaved(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível salvar as preferências.');
@@ -191,6 +199,11 @@ export function SettingsPage() {
                 <input id="set-att" className="input" inputMode="numeric" value={form.attendance} onChange={(e) => update('attendance', e.target.value)} />
                 <p className="mt-1.5 text-xs text-[var(--text-muted)]">Referência para o alerta de frequência em Estudos.</p>
               </div>
+              <div>
+                <label className="label" htmlFor="set-auto-done">Concluir recorrentes após (min)</label>
+                <input id="set-auto-done" className="input" inputMode="numeric" value={form.autoDoneMinutes} onChange={(e) => update('autoDoneMinutes', e.target.value)} />
+                <p className="mt-1.5 text-xs text-[var(--text-muted)]">Tempo após o horário previsto para marcar sozinho tarefas recorrentes e atividades de rotina como feitas.</p>
+              </div>
             </div>
 
             <div className="rounded-[14px] border border-[var(--border)] bg-[var(--bg-muted)] p-4">
@@ -212,6 +225,17 @@ export function SettingsPage() {
                   Vibração
                 </label>
               </div>
+            </div>
+
+            <div className="rounded-[14px] border border-[var(--border)] bg-[var(--bg-muted)] p-4">
+              <p className="text-sm font-medium">Conclusão automática de recorrentes</p>
+              <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
+                Quando o horário de uma tarefa recorrente ou de uma atividade de rotina de hoje passa muito, ela é marcada como feita sozinha e a próxima ocorrência da tarefa é criada para o próximo dia válido. Tarefas comuns e dias anteriores não são alterados.
+              </p>
+              <label className="mt-3 flex cursor-pointer items-center gap-3 text-sm">
+                <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={form.autoDone} onChange={(e) => update('autoDone', e.target.checked)} />
+                Ativar conclusão automática (padrão: 180 min = 3h)
+              </label>
             </div>
 
             {error && <p className="text-sm text-[var(--danger)]" role="alert">{error}</p>}

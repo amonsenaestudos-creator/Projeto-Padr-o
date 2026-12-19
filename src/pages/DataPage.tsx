@@ -22,6 +22,7 @@ import { useNoteStore } from '@/stores/noteStore';
 import { useWorkoutStore } from '@/stores/workoutStore';
 import { useAlarmStore } from '@/stores/alarmStore';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { buildFullBackupAIPrompt } from '@/services/aiPrompt';
 import { cn, todayISO } from '@/utils/date';
 
 type Tab = 'export' | 'import' | 'backup';
@@ -132,6 +133,13 @@ function ExportPanel() {
     setMessage({ tone: 'ok', text: 'Prompt pronto. Copie, cole no ChatGPT e traga a resposta de volta em "Importar do ChatGPT".' });
   });
 
+  const buildFullPrompt = () => run('promptFull', async () => {
+    const backup = await exportBackup();
+    const text = buildFullBackupAIPrompt(backup, request);
+    setPrompt(text);
+    setMessage({ tone: 'ok', text: 'Prompt completo gerado com todas as tabelas. A resposta da IA vem no formato de backup completo: restaure em "Backup completo" (isso substitui todos os dados atuais).' });
+  });
+
   const copyPrompt = () => run('copyPrompt', async () => {
     if (!prompt) return;
     const ok = await copyToClipboard(prompt);
@@ -200,7 +208,7 @@ function ExportPanel() {
             <p className="section-title">Integração manual</p>
             <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">Preparar para o ChatGPT</h2>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-              Gera um texto com as instruções do formato e um retrato dos seus dados atuais. Cole no ChatGPT, peça o que precisa e depois traga o JSON devolvido em <strong>Importar do ChatGPT</strong>. Nada é enviado automaticamente — você controla cada cópia.
+              Gera um texto com as instruções do formato e um retrato dos seus dados atuais. Use o <strong>prompt normal</strong> para pedir mudanças pontuais (tarefas, rotinas, hábitos, compromissos, disciplinas, trabalhos, anotações, treinos) e traga o JSON em <strong>Importar do ChatGPT</strong>. Use o <strong>prompt completo</strong> para envolver TODAS as áreas do app — projetos, finanças, desenvolvimento, lazer, diário, blocos fixos, caixa de entrada e preferências — e traga a resposta em <strong>Backup completo</strong>. Nada é enviado automaticamente — você controla cada cópia.
             </p>
           </div>
         </div>
@@ -218,13 +226,22 @@ function ExportPanel() {
           <button className="btn-primary" onClick={() => void buildPrompt()} disabled={busy !== null}>
             {busy === 'prompt' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />} {prompt ? 'Gerar novamente' : 'Preparar prompt'}
           </button>
+          <button className="btn-secondary" onClick={() => void buildFullPrompt()} disabled={busy !== null}>
+            {busy === 'promptFull' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Database className="h-4 w-4" aria-hidden="true" />} Preparar prompt completo (todas as áreas)
+          </button>
           {prompt && (
             <>
               <button className="btn-secondary" onClick={() => void copyPrompt()} disabled={busy !== null}><ClipboardCopy className="h-4 w-4" aria-hidden="true" /> Copiar prompt</button>
-              <button className="btn-secondary" onClick={() => downloadTextFile(`central-rotina-prompt-chatgpt-${stamp()}.txt`, prompt, 'text/plain;charset=utf-8')}><Download className="h-4 w-4" aria-hidden="true" /> Baixar .txt</button>
+              <button className="btn-secondary" onClick={() => downloadTextFile(`central-rotina-prompt-${prompt.length > 20000 ? 'completo' : 'chatgpt'}-${stamp()}.txt`, prompt, 'text/plain;charset=utf-8')}><Download className="h-4 w-4" aria-hidden="true" /> Baixar .txt</button>
             </>
           )}
+          <a className="btn-ghost" href="/central-rotina-ia.json" download="central-rotina-ia.json">
+            <FileJson className="h-4 w-4" aria-hidden="true" /> Baixar mapa do app (JSON)
+          </a>
         </div>
+        <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
+          O <strong>prompt completo</strong> inclui o backup atual de todas as tabelas (tarefas, projetos, finanças, desenvolvimento, lazer, diário, estudos, rotinas, treinos, hábitos, bloqueios fixos, caixa de entrada, configurações…) e pede à IA um JSON no formato <code className="rounded bg-[var(--bg-muted)] px-1 py-0.5 text-[11px]">full_backup</code>. A resposta deve ser restaurada em <strong>Backup completo</strong>, que substitui os dados atuais. O arquivo <code className="rounded bg-[var(--bg-muted)] px-1 py-0.5 text-[11px]">central-rotina-ia.json</code> descreve tudo o que o app comporta e recebe.
+        </p>
 
         {prompt && (
           <div className="mt-4">

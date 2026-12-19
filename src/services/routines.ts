@@ -1,6 +1,7 @@
 import { db, type DbOperation } from '@/database/database';
 import { createId, nowIso } from '@/utils/date';
 import type { RoutineActivity, RoutineActivityKind, RoutineLog, RoutineWithActivities } from '@/types';
+import { findStaleRoutineActivities } from './recurrence';
 
 export interface RoutineActivityInput {
   title: string;
@@ -141,4 +142,24 @@ export async function setRoutineLog(activity: { id: string; routineId: string },
 
 export async function clearRoutineLog(activityId: string, date: string): Promise<void> {
   await db.run('DELETE FROM routine_logs WHERE activity_id = ? AND date = ?', [activityId, date]);
+}
+
+/**
+ * Marca como feitas as atividades de rotina de hoje cujo horário já passou há mais
+ * que `graceMinutes` e que ainda não têm registro. Não altera dias passados nem rotinas inativas.
+ */
+export async function autoCompleteStaleRoutines(now: Date = new Date(), graceMinutes: number = 180): Promise<number> {
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const [routines, logs] = await Promise.all([listRoutines(), listRoutineLogsForDate(today)]);
+  const stale = findStaleRoutineActivities(routines, logs.map((l) => l.activityId), now, graceMinutes, today);
+  if (stale.length === 0) return 0;
+  const ts = nowIso();
+  for (const item of stale) {
+    await db.run(
+      `INSERT OR IGNORE INTO routine_logs (id, routine_id, activity_id, date, status, moved_to_time, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'done', NULL, ?, ?)`,
+      [createId(), item.routine.id, item.activityId, item.date, ts, ts],
+    );
+  }
+  return stale.length;
 }
