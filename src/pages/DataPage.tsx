@@ -22,7 +22,7 @@ import { useNoteStore } from '@/stores/noteStore';
 import { useWorkoutStore } from '@/stores/workoutStore';
 import { useAlarmStore } from '@/stores/alarmStore';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { buildFullBackupAIPrompt } from '@/services/aiPrompt';
+import { buildFullBackupAIPrompt, buildFullGenerationAIPrompt } from '@/services/aiPrompt';
 import { cn, todayISO } from '@/utils/date';
 
 type Tab = 'export' | 'import' | 'backup';
@@ -140,6 +140,13 @@ function ExportPanel() {
     setMessage({ tone: 'ok', text: 'Prompt completo gerado com todas as tabelas. A resposta da IA vem no formato de backup completo: restaure em "Backup completo" (isso substitui todos os dados atuais).' });
   });
 
+  const buildEverythingPrompt = () => run('promptAll', async () => {
+    const backup = await exportBackup();
+    const text = buildFullGenerationAIPrompt(backup, request);
+    setPrompt(text);
+    setMessage({ tone: 'ok', text: 'Prompt mestre "gerar tudo" pronto: a IA vai preencher todas as tabelas com dados coerentes ao seu perfil. A resposta deve ser restaurada em "Backup completo" (substitui os dados atuais).' });
+  });
+
   const copyPrompt = () => run('copyPrompt', async () => {
     if (!prompt) return;
     const ok = await copyToClipboard(prompt);
@@ -229,6 +236,9 @@ function ExportPanel() {
           <button className="btn-secondary" onClick={() => void buildFullPrompt()} disabled={busy !== null}>
             {busy === 'promptFull' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Database className="h-4 w-4" aria-hidden="true" />} Preparar prompt completo (todas as áreas)
           </button>
+          <button className="btn-primary" onClick={() => void buildEverythingPrompt()} disabled={busy !== null}>
+            {busy === 'promptAll' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />} Gerar tudo com IA (prompt mestre)
+          </button>
           {prompt && (
             <>
               <button className="btn-secondary" onClick={() => void copyPrompt()} disabled={busy !== null}><ClipboardCopy className="h-4 w-4" aria-hidden="true" /> Copiar prompt</button>
@@ -240,7 +250,7 @@ function ExportPanel() {
           </a>
         </div>
         <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
-          O <strong>prompt completo</strong> inclui o backup atual de todas as tabelas (tarefas, projetos, finanças, desenvolvimento, lazer, diário, estudos, rotinas, treinos, hábitos, bloqueios fixos, caixa de entrada, configurações…) e pede à IA um JSON no formato <code className="rounded bg-[var(--bg-muted)] px-1 py-0.5 text-[11px]">full_backup</code>. A resposta deve ser restaurada em <strong>Backup completo</strong>, que substitui os dados atuais. O arquivo <code className="rounded bg-[var(--bg-muted)] px-1 py-0.5 text-[11px]">central-rotina-ia.json</code> descreve tudo o que o app comporta e recebe.
+          O <strong>prompt completo</strong> inclui o backup atual de todas as tabelas (tarefas, projetos, finanças, desenvolvimento, lazer, diário, estudos, rotinas, treinos, hábitos, bloqueios fixos, caixa de entrada, configurações…) e pede à IA um JSON no formato <code className="rounded bg-[var(--bg-muted)] px-1 py-0.5 text-[11px]">full_backup</code>. O <strong>prompt mestre “Gerar tudo”</strong> vai além: manda a IA criar registros para absolutamente todas as tabelas (notas, frequência, tarefas, projetos, rotinas, treinos, finanças, trilhas, lazer, diário, histórico etc.) com base no seu perfil e na sua rotina, sem deixar área vazia. As respostas devem ser restauradas em <strong>Backup completo</strong>, que substitui os dados atuais. O arquivo <code className="rounded bg-[var(--bg-muted)] px-1 py-0.5 text-[11px]">central-rotina-ia.json</code> descreve tudo o que o app comporta e recebe.
         </p>
 
         {prompt && (
