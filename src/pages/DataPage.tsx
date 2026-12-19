@@ -235,7 +235,7 @@ function ExportPanel() {
               <button className="btn-secondary" onClick={() => downloadTextFile(`central-rotina-prompt-${prompt.length > 20000 ? 'completo' : 'chatgpt'}-${stamp()}.txt`, prompt, 'text/plain;charset=utf-8')}><Download className="h-4 w-4" aria-hidden="true" /> Baixar .txt</button>
             </>
           )}
-          <a className="btn-ghost" href="/central-rotina-ia.json" download="central-rotina-ia.json">
+          <a className="btn-ghost" href={`${import.meta.env.BASE_URL}central-rotina-ia.json`} download="central-rotina-ia.json">
             <FileJson className="h-4 w-4" aria-hidden="true" /> Baixar mapa do app (JSON)
           </a>
         </div>
