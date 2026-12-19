@@ -54,7 +54,7 @@
     {
       "path": "/treinos",
       "name": "Treinos",
-      "description": "Treinos por dia da semana, exercícios (séries, repetições, carga, descanso) e sessões registradas."
+      "description": "Treinos por dia da semana, exercícios (séries, repetições, carga, descanso) e sessões registradas. Bloco de progressão mostra último registro e PR por exercício e permite anotar séries/repetições/carga do dia."
     },
     {
       "path": "/anotacoes",
@@ -64,7 +64,7 @@
     {
       "path": "/glowup",
       "name": "Glow Up",
-      "description": "Perfil de rosto/cabelo, sugestões de cortes, favoritos, próximo corte, orçamento e cuidados pessoais."
+      "description": "Perfil de rosto/cabelo, sugestões de corte, favoritos, orçamento, rotina mínima de autocuidado e diário de cortes com foto (data, visual, barbeiro, preço, nota, comparação com o anterior, próximo intervalo sugerido)."
     },
     {
       "path": "/projetos",
@@ -129,7 +129,7 @@
     {
       "path": "/configuracoes",
       "name": "Configurações",
-      "description": "Tema escuro/claro/automático, cor de destaque, nome, início do dia, hora de dormir, médias/frequência mínimas, notificações e conclusão automática de recorrentes."
+      "description": "Tema escuro/claro/automático, cor de destaque, nome, início do dia, hora de dormir, médias/frequência mínimas, notificações e conclusão automática de recorrentes. Seção Conexões (desligada por padrão): clima via Open-Meteo e feriados nacionais via BrasilAPI, com cache local e falha silenciosa."
     },
     {
       "path": "/menu",
@@ -525,6 +525,33 @@
         "content",
         "created_at",
         "updated_at"
+      ],
+      "glowup_cuts": [
+        "id",
+        "date",
+        "cut_id",
+        "title",
+        "barber",
+        "price",
+        "rating",
+        "notes",
+        "photo_id",
+        "thumb",
+        "created_at",
+        "updated_at"
+      ],
+      "exercise_logs": [
+        "id",
+        "workout_id",
+        "exercise_id",
+        "exercise_name",
+        "date",
+        "sets",
+        "reps",
+        "weight",
+        "notes",
+        "created_at",
+        "updated_at"
       ]
     },
     "enums": {
@@ -699,7 +726,12 @@
     "nav_hidden": "JSON array com ids de módulos ocultos no menu lateral",
     "nav_sections_collapsed": "JSON array com seções recolhidas do menu lateral",
     "dash_layout": "JSON { order: string[], hidden: string[] } dos widgets do painel",
-    "glowup_*": "perfil e preferências do Glow Up"
+    "glowup_*": "perfil e preferências do Glow Up",
+    "integration_weather": "true | false — clima no painel via Open-Meteo (desligado por padrão)",
+    "integration_holidays": "true | false — feriados nacionais via BrasilAPI (desligado por padrão)",
+    "integration_city": "cidade usada no clima (padrão Dias d'Ávila, BA)",
+    "integration_lat": "latitude da cidade (número)",
+    "integration_lon": "longitude da cidade (número)"
   },
   "exchangeFormat": {
     "description": "Formato para exportar/importar dados de organização via JSON e ChatGPT (Importar do ChatGPT).",

@@ -328,11 +328,11 @@ function ImportPanel() {
   const loadTemplate = async () => {
     setBusy('template'); setError(null); setResult(null);
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}rotinas/rotina-pessoal-base.json`, { cache: 'no-cache' });
+      const res = await fetch(`${import.meta.env.BASE_URL}rotinas/rotina-completa.json`, { cache: 'no-cache' });
       if (!res.ok) throw new Error(`Não consegui carregar a rotina base (HTTP ${res.status}).`);
       const content = await res.text();
       setText(content);
-      await analyzeText(content, 'rotina-pessoal-base.json');
+      await analyzeText(content, 'rotina-completa.json');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha ao carregar a rotina base.');
     } finally { setBusy(null); }
@@ -400,7 +400,7 @@ function ImportPanel() {
           </button>
           <button className="btn-secondary" onClick={() => fileRef.current?.click()} disabled={busy !== null}><FolderOpen className="h-4 w-4" aria-hidden="true" /> Escolher arquivo .json</button>
           <button className="btn-secondary" onClick={() => void loadTemplate()} disabled={busy !== null}>
-            {busy === 'template' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />} Usar rotina base
+            {busy === 'template' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />} Usar rotina completa
           </button>
           {text && <button className="btn-ghost" onClick={() => { setText(''); setParsed(null); setPlan(null); setResult(null); setError(null); setSourceName(null); }} disabled={busy !== null}>Limpar</button>}
           {sourceName && <span className="text-xs text-[var(--text-muted)]">Arquivo: {sourceName}</span>}

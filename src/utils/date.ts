@@ -17,6 +17,17 @@ export function todayISO(): string {
   return `${y}-${m}-${day}`;
 }
 
+/** Data no formato YYYY-MM-DD que existe de fato no calendário. */
+export function isValidISODate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parts = value.split('-').map(Number);
+  const y = parts[0] as number;
+  const m = parts[1] as number;
+  const d = parts[2] as number;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
 export function formatDateBR(isoDate: string): string {
   const [y, m, d] = isoDate.split('-');
   if (!y || !m || !d) return isoDate;

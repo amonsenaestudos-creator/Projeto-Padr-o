@@ -18,6 +18,7 @@ import { isAssignmentDone, isAssignmentOverdue } from '@/services/assignments';
 import { buildAttentionItems, evaluateDayLoad, expandRoutineDay, type AttentionItem, type AttentionKind } from '@/services/routineEngine';
 import { isScheduledOn } from '@/services/habits';
 import { describeDayContext } from '@/services/dayContext';
+import { fetchHolidays, fetchWeather, findHoliday, parseIntegrationSettings, weatherHeadline, type WeatherInfo } from '@/services/integrations';
 import { areaStatusLabel, areasNeedingAttention, computeAreaBalance, type AreaStatus } from '@/services/balance';
 import { cn, formatDateBR, getGreeting, todayISO, weekdayName } from '@/utils/date';
 import { LIFE_MODE_HINT, LIFE_MODE_LABEL, parseLifeMode, type LifeMode } from '@/utils/menuPrefs';
@@ -188,7 +189,34 @@ export function DashboardPage() {
   }, [today, loadEvents, loadAssignments, loadHabits, loadRoutines]);
 
   const dashboard = useMemo(() => getDashboardTasks(tasks, today), [tasks, today]);
-  const dayContext = useMemo(() => describeDayContext({ date: today, lifeMode }), [today, lifeMode]);
+  const integrations = useMemo(() => parseIntegrationSettings(values), [values]);
+  const [holidayName, setHolidayName] = useState<string | null>(null);
+  const [weatherNow, setWeatherNow] = useState<WeatherInfo | null>(null);
+
+  useEffect(() => {
+    if (!integrations.holidays) { setHolidayName(null); return; }
+    let alive = true;
+    void fetchHolidays(Number(today.slice(0, 4)))
+      .then((list) => { if (alive) setHolidayName(findHoliday(list, today)?.name ?? null); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [integrations.holidays, today]);
+
+  useEffect(() => {
+    if (!integrations.weather) { setWeatherNow(null); return; }
+    let alive = true;
+    void fetchWeather(integrations)
+      .then((info) => { if (alive) setWeatherNow(info); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [integrations.weather, integrations.lat, integrations.lon]);
+
+  const holidayForDay = lifeMode === 'letivo' ? holidayName : null;
+  const dayContext = useMemo(
+    () => describeDayContext({ date: today, lifeMode, holidayName: holidayForDay }),
+    [today, lifeMode, holidayForDay],
+  );
+  const weatherLine = useMemo(() => weatherHeadline(weatherNow), [weatherNow]);
   const todaysLogs = routineDate === today ? routineLogs : [];
   const dayLoad = useMemo(
     () => evaluateDayLoad({ date: today, routines, routineLogs: todaysLogs, events: allEvents, dayStart: values.day_start || '06:00', sleepTime: values.sleep_time || '22:30' }),
@@ -340,6 +368,11 @@ export function DashboardPage() {
           {dayContext.priorities.slice(0, 4).map((item) => (
             <li key={item} className="chip !min-h-8 !cursor-default !px-3 !text-xs">{item}</li>
           ))}
+          {weatherLine && (
+            <li className="chip !min-h-8 !cursor-default !px-3 !text-xs" title="Open-Meteo · atualizado a cada hora">
+              {weatherNow?.rainAt ? '☔' : '🌤'} {weatherLine}
+            </li>
+          )}
         </ul>
         {attentionAreas.length > 0 && (
           <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">

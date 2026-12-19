@@ -795,7 +795,12 @@ export function parseExchange(input: string | unknown): ParseResult {
 
   /* ------------------------------ preferências ------------------------ */
   if (Array.isArray(data.settings)) {
-    const allowed = new Set(['user_name', 'day_start', 'sleep_time', 'academic_min_grade', 'attendance_min_percent', 'notifications_enabled', 'sound_enabled', 'vibration_enabled', 'life_mode']);
+    const allowed = new Set([
+      'user_name', 'day_start', 'sleep_time', 'academic_min_grade', 'attendance_min_percent',
+      'notifications_enabled', 'sound_enabled', 'vibration_enabled', 'life_mode',
+      'auto_done_enabled', 'auto_done_after_minutes',
+      'integration_weather', 'integration_holidays', 'integration_city', 'integration_lat', 'integration_lon',
+    ]);
     const seen = new Set<string>();
     data.settings.forEach((s) => {
       if (!s || typeof s !== 'object') return;
