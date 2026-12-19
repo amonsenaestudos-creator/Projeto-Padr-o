@@ -323,7 +323,7 @@ export function AppLayout() {
             </div>
           </header>
 
-          <main id="conteudo" className="flex-1 px-4 pb-28 pt-5 md:px-7 md:pb-10 md:pt-7 lg:px-9">
+          <main id="conteudo" className="flex-1 px-4 pb-[140px] pt-4 md:px-7 md:pb-10 md:pt-7 lg:px-9">
             <div key={location.pathname} className="fade-up mx-auto w-full max-w-[1240px]">
               <Suspense
                 fallback={(
