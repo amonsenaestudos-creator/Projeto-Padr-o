@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BookHeart, BriefcaseBusiness, Check, Inbox, ListChecks, Plus, X, CalendarDays, HeartPulse,
 } from 'lucide-react';
 import { useTaskStore } from '@/stores/taskStore';
+import { describeParsed, parseTaskText } from '@/services/assistant';
 import { todayISO } from '@/utils/date';
 
 /**
@@ -35,6 +36,8 @@ export function QuickAddSheet({ open, onClose }: Props) {
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const parsed = useMemo(() => parseTaskText(title), [title]);
+  const hint = title.trim() ? describeParsed(parsed) : '';
 
   useEffect(() => {
     if (!open) return;
@@ -60,7 +63,15 @@ export function QuickAddSheet({ open, onClose }: Props) {
     setSaving(true);
     setError(null);
     try {
-      await createTask({ title: value, dueDate: todayISO(), priority: 'medium', category: 'personal', status: 'pending' });
+      await createTask({
+        title: parsed.title,
+        dueDate: parsed.dueDate ?? todayISO(),
+        dueTime: parsed.dueTime,
+        priority: parsed.priority,
+        category: parsed.category,
+        estimatedMinutes: parsed.estimatedMinutes,
+        status: 'pending',
+      });
       setTitle('');
       setDone(value);
     } catch (err) {
@@ -91,7 +102,7 @@ export function QuickAddSheet({ open, onClose }: Props) {
           <input
             ref={inputRef}
             className="input" maxLength={140}
-            placeholder="Ex.: entregar relatório de física"
+            placeholder="Ex.: estudar física amanhã às 15h"
             value={title}
             onChange={(e) => { setTitle(e.target.value); setDone(null); }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void submit(); } }}
@@ -101,7 +112,11 @@ export function QuickAddSheet({ open, onClose }: Props) {
             <Plus className="h-4 w-4" aria-hidden="true" /> {saving ? '…' : 'Tarefa'}
           </button>
         </div>
-        <p className="mt-1.5 text-[11px] text-[var(--text-soft)]">Entra para hoje, prioridade média — dá para ajustar em Tarefas.</p>
+        <p className="mt-1.5 text-[11px] text-[var(--text-soft)]" aria-live="polite">
+          {hint
+            ? <>Entendi: <span className="font-medium text-[var(--text-muted)]">{hint}</span>. Dá para ajustar depois em Tarefas.</>
+            : 'Escreva do seu jeito: “amanhã”, “sexta 15h”, “por 30 min”. Sem data, entra para hoje.'}
+        </p>
 
         {done && (
           <p className="mt-2 flex items-center gap-1.5 text-xs text-[var(--ok)]" role="status">

@@ -3,6 +3,7 @@ import { useTaskStore } from '@/stores/taskStore';
 import { TaskForm, TaskItem } from '@/features/tasks/TaskComponents';
 import type { TaskWithSubtasks } from '@/types';
 import { isTaskOverdue, isTaskPending } from '@/services/priorities';
+import { describeParsed, parseTaskText } from '@/services/assistant';
 import { Check, ListChecks, Search, X } from 'lucide-react';
 import { cn, todayISO } from '@/utils/date';
 import { EmptyState, PageHeader, SkeletonList, StatusMessage } from '@/components/ui';
@@ -32,14 +33,24 @@ export function TasksPage() {
   const today = todayISO();
 
   const submitQuick = async () => {
-    const title = quickTitle.trim();
-    if (!title) { setQuickError('Escreva algo para lembrar depois.'); return; }
+    const raw = quickTitle.trim();
+    if (!raw) { setQuickError('Escreva algo para lembrar depois.'); return; }
+    const parsed = parseTaskText(raw, today);
     setQuickError(null);
     setSavingQuick(true);
     try {
-      await create({ title, dueDate: today, priority: 'medium', category: 'personal', status: 'pending' });
+      await create({
+        title: parsed.title,
+        dueDate: parsed.dueDate ?? today,
+        dueTime: parsed.dueTime,
+        priority: parsed.priority,
+        category: parsed.category,
+        estimatedMinutes: parsed.estimatedMinutes,
+        status: 'pending',
+      });
+      const when = describeParsed(parsed, today);
       setQuickTitle('');
-      save.show('Tarefa criada com prazo para hoje.', 'ok');
+      save.show(when ? `“${parsed.title}” — ${when}.` : 'Tarefa criada com prazo para hoje.', 'ok');
     } catch (err) {
       save.error(err, 'Não foi possível salvar a tarefa. Tente de novo.');
     } finally {
@@ -97,7 +108,7 @@ export function TasksPage() {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <input
             className={cn('input flex-1', quickError && 'input-invalid')}
-            placeholder="Captura rápida: título e Enter"
+            placeholder="Captura rápida: “estudar inglês amanhã 19h”"
             value={quickTitle}
             onChange={(e) => { setQuickTitle(e.target.value); if (quickError) setQuickError(null); }}
             aria-label="Título da nova tarefa"

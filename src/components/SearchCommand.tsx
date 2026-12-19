@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Search, X } from 'lucide-react';
+import { ArrowRight, Plus, Search, Sparkles, X } from 'lucide-react';
 import { useTaskStore } from '@/stores/taskStore';
 import { useNoteStore } from '@/stores/noteStore';
 import { useEventStore } from '@/stores/eventStore';
@@ -16,6 +16,7 @@ import {
 } from '@/services/life';
 import { cn, todayISO } from '@/utils/date';
 import { addDaysISO } from '@/services/smartPlanner';
+import { describeParsed, parseTaskText } from '@/services/assistant';
 
 const GROUPS: SearchResult['group'][] = ['Tarefas', 'Projetos', 'Trabalhos', 'Compromissos', 'Disciplinas', 'Finanças', 'Desenvolvimento', 'Lazer', 'Diário', 'Anotações', 'Hábitos', 'Rotinas'];
 
@@ -79,7 +80,27 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
 
   useEffect(() => { setActive(0); }, [query]);
 
+  // Ação inteligente: qualquer frase vira tarefa, já com data/hora entendidas.
+  const canCreate = query.trim().length >= 3;
+  const draft = useMemo(() => (canCreate ? parseTaskText(query) : null), [canCreate, query]);
+  const totalItems = results.length + (canCreate ? 1 : 0);
+
   if (!open) return null;
+
+  const createFromQuery = async () => {
+    if (!draft) return;
+    await useTaskStore.getState().create({
+      title: draft.title,
+      dueDate: draft.dueDate ?? todayISO(),
+      dueTime: draft.dueTime,
+      priority: draft.priority,
+      category: draft.category,
+      estimatedMinutes: draft.estimatedMinutes,
+      status: 'pending',
+    });
+    onClose();
+    navigate('/tarefas');
+  };
 
   const go = (result: SearchResult) => {
     onClose();
@@ -87,12 +108,13 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => Math.min(results.length - 1, i + 1)); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => Math.min(totalItems - 1, i + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
-    else if (e.key === 'Enter' && results[active]) { e.preventDefault(); go(results[active]!); }
+    else if (e.key === 'Enter' && canCreate && active === 0) { e.preventDefault(); void createFromQuery(); }
+    else if (e.key === 'Enter' && results[active - (canCreate ? 1 : 0)]) { e.preventDefault(); go(results[active - (canCreate ? 1 : 0)]!); }
   };
 
-  let flatIndex = -1;
+  let flatIndex = canCreate ? 0 : -1;
 
   return (
     <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/45 px-3 pt-[8vh] backdrop-blur-sm sm:pt-[12vh]" role="dialog" aria-modal="true" aria-label="Busca global">
@@ -117,10 +139,33 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
               <p className="font-medium text-[var(--text)]">Busca global</p>
               <p className="mt-1">Digite para buscar em todas as áreas. Use <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px]">↑</kbd> <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px]">↓</kbd> e <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px]">Enter</kbd>.</p>
             </div>
-          ) : !ready ? (
+          ) : (
+          <>
+          {draft && (
+            <div className="mb-1">
+              <p className="px-3 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">Ação rápida</p>
+              <button
+                className={cn('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors', active === 0 ? 'bg-[var(--accent-muted)]' : 'hover:bg-[var(--bg-muted)]')}
+                onMouseEnter={() => setActive(0)}
+                onClick={() => void createFromQuery()}
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)]"><Plus className="h-4 w-4" aria-hidden="true" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">Criar tarefa “{draft.title}”</span>
+                  <span className="block truncate text-xs text-[var(--text-muted)]">
+                    {describeParsed(draft) || 'Hoje, prioridade média'} · sem sair da busca
+                  </span>
+                </span>
+                <Sparkles className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          {!ready ? (
             <p className="px-4 py-6 text-sm text-[var(--text-muted)]">Carregando dados…</p>
           ) : results.length === 0 ? (
-            <p className="px-4 py-8 text-center text-sm text-[var(--text-muted)]">Nada encontrado para “{query}”.</p>
+            <p className="px-4 py-6 text-center text-sm text-[var(--text-muted)]">
+              {canCreate ? 'Nada encontrado — use a ação acima para criar a tarefa.' : `Nada encontrado para “${query}”.`}
+            </p>
           ) : (
             GROUPS.map((group) => {
               const groupResults = results.filter((r) => r.group === group);
@@ -150,6 +195,8 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
                 </div>
               );
             })
+          )}
+          </>
           )}
         </div>
       </div>

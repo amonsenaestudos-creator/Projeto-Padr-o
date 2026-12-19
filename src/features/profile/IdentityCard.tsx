@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Loader2, Sparkles, X } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settingsStore';
 import {
-  DENSITIES, GREETING_TONES, UI_STYLES, applyDensity, applyUiStyle, greetingFor, parseIdentity,
-  type Density, type GreetingTone, type UiStyle,
+  BACKGROUNDS, DENSITIES, GREETING_TONES, UI_STYLES, applyBackground, applyDensity, applyUiStyle, greetingFor, parseIdentity,
+  type BgStyle, type Density, type GreetingTone, type UiStyle,
 } from '@/services/identity';
 import { AVATAR_ICONS, AVATAR_KEYS, AVATAR_LABEL, AvatarMark } from '@/components/AvatarMark';
 import { cn } from '@/utils/date';
@@ -28,13 +28,19 @@ export function IdentityCard({ variant = 'settings' }: Props) {
 
   const [name, setName] = useState(identity.name);
   const [tagline, setTagline] = useState(identity.tagline);
+  const [workspace, setWorkspace] = useState(identity.workspaceName);
+  const [assistantName, setAssistantName] = useState(identity.assistantName);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const nameTimer = useRef<number | null>(null);
+  const workspaceTimer = useRef<number | null>(null);
+  const assistantTimer = useRef<number | null>(null);
   const taglineTimer = useRef<number | null>(null);
 
   useEffect(() => { setName(identity.name); }, [identity.name]);
   useEffect(() => { setTagline(identity.tagline); }, [identity.tagline]);
+  useEffect(() => { setWorkspace(identity.workspaceName); }, [identity.workspaceName]);
+  useEffect(() => { setAssistantName(identity.assistantName); }, [identity.assistantName]);
 
   const flash = () => {
     setSavedAt(Date.now());
@@ -64,7 +70,20 @@ export function IdentityCard({ variant = 'settings' }: Props) {
     taglineTimer.current = window.setTimeout(() => { void save('user_tagline', value.trim().slice(0, 80)); }, 600);
   };
 
+  const saveWorkspaceDebounced = (value: string) => {
+    setWorkspace(value);
+    if (workspaceTimer.current) window.clearTimeout(workspaceTimer.current);
+    workspaceTimer.current = window.setTimeout(() => { void save('workspace_name', value.trim().slice(0, 40)); }, 600);
+  };
+
+  const saveAssistantDebounced = (value: string) => {
+    setAssistantName(value);
+    if (assistantTimer.current) window.clearTimeout(assistantTimer.current);
+    assistantTimer.current = window.setTimeout(() => { void save('assistant_name', value.trim().slice(0, 24)); }, 600);
+  };
+
   const changeTone = async (tone: GreetingTone) => { await save('greeting_tone', tone); };
+  const changeBackground = async (bg: BgStyle) => { applyBackground(bg); await save('ui_bg', bg); };
   const changeAvatar = async (avatar: string) => { await save('user_avatar', avatar); };
   const changeDensity = async (density: Density) => { applyDensity(density); await save('ui_density', density); };
   const changeStyle = async (style: UiStyle) => { applyUiStyle(style); await save('ui_style', style); };
@@ -104,7 +123,7 @@ export function IdentityCard({ variant = 'settings' }: Props) {
         </div>
       </div>
 
-      <div className={cn('grid gap-4 p-5 sm:grid-cols-2', variant === 'prompt' && 'gap-3.5 p-4 sm:grid-cols-[1fr_1fr]')}>
+      <div className={cn('grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3', variant === 'prompt' && 'gap-3.5 p-4 sm:grid-cols-[1fr_1fr]')}>
         <label className="block">
           <span className="label">Como quer ser chamado?</span>
           <input
@@ -122,6 +141,19 @@ export function IdentityCard({ variant = 'settings' }: Props) {
               value={tagline} onChange={(e) => saveTaglineDebounced(e.target.value)}
             />
             <span className="mt-1 block text-[11px] text-[var(--text-soft)]">Aparece pequena no painel, logo abaixo da data.</span>
+          </label>
+        )}
+
+        {variant === 'settings' && (
+          <label className="block sm:col-span-2">
+            <span className="label">Nome do seu espaço</span>
+            <input
+              className="input" maxLength={40} placeholder="Central de Rotina"
+              value={workspace} onChange={(e) => saveWorkspaceDebounced(e.target.value)}
+            />
+            <span className="mt-1 block text-[11px] text-[var(--text-soft)]">
+              Troca o nome na barra lateral e no título da aba. Em branco volta a “Central de Rotina”.
+            </span>
           </label>
         )}
 
@@ -171,6 +203,26 @@ export function IdentityCard({ variant = 'settings' }: Props) {
 
         {variant === 'settings' && (
         <div>
+          <span className="label">Fundo</span>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Fundo do app">
+            {BACKGROUNDS.map((option) => (
+              <button
+                key={option.value} type="button"
+                onClick={() => void changeBackground(option.value)}
+                aria-pressed={identity.background === option.value}
+                title={option.description}
+                className={cn('chip !min-h-8 !px-3 !text-xs', identity.background === option.value && 'chip-active')}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[11px] text-[var(--text-soft)]">Vale para o app inteiro, claro e escuro.</p>
+        </div>
+        )}
+
+        {variant === 'settings' && (
+        <div>
           <span className="label">Estilo visual</span>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Estilo visual">
             {UI_STYLES.map((option) => (
@@ -207,6 +259,19 @@ export function IdentityCard({ variant = 'settings' }: Props) {
           </div>
           <p className="mt-1.5 text-[11px] text-[var(--text-soft)]">“Compacta” reduz o espaço entre cartões em telas pequenas.</p>
         </div>
+        )}
+
+        {variant === 'settings' && (
+          <label className="block sm:col-span-2">
+            <span className="label">Nome do assistente (opcional)</span>
+            <input
+              className="input" maxLength={24} placeholder="Assistente"
+              value={assistantName} onChange={(e) => saveAssistantDebounced(e.target.value)}
+            />
+            <span className="mt-1 block text-[11px] text-[var(--text-soft)]">
+              Do seu jeito: “Aurora”, “Bia”, “Copiloto”. Aparece no chat e nas dicas.
+            </span>
+          </label>
         )}
       </div>
 

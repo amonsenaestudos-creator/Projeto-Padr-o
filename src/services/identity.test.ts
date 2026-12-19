@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyDensity, applyUiStyle, firstName, greetingFor, greetingLine, initialsFrom, normalizeAvatar, parseIdentity,
+  applyBackground, applyDensity, applyUiStyle, firstName, greetingFor, greetingLine, initialsFrom, normalizeAvatar, parseIdentity,
 } from './identity';
 
 const morning = new Date(2026, 11, 19, 8, 0, 0);
@@ -34,6 +34,27 @@ describe('identidade · leitura das preferências', () => {
     expect(identity.tone).toBe('auto');
     expect(identity.density).toBe('comfortable');
     expect(identity.style).toBe('aurora');
+  });
+
+  it('lê o nome do espaço, do assistente e o fundo', () => {
+    const identity = parseIdentity({
+      workspace_name: '  Meu cantinho ', assistant_name: 'Bia', ui_bg: 'grid',
+    });
+    expect(identity.workspaceName).toBe('Meu cantinho');
+    expect(identity.assistantName).toBe('Bia');
+    expect(identity.background).toBe('grid');
+  });
+
+  it('cai no fundo aurora quando o valor é desconhecido', () => {
+    expect(parseIdentity({ ui_bg: 'neon' }).background).toBe('aurora');
+    expect(parseIdentity({}).workspaceName).toBe('');
+  });
+
+  it('aplica o fundo no elemento raiz', () => {
+    applyBackground('plain');
+    expect(document.documentElement.dataset.bg).toBe('plain');
+    applyBackground('aurora');
+    expect(document.documentElement.dataset.bg).toBe('aurora');
   });
 
   it('respeita o estilo visual sereno', () => {

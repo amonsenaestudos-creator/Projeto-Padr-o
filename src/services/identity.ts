@@ -12,9 +12,16 @@ export type GreetingTone = 'auto' | 'direto' | 'leve';
 export type Density = 'comfortable' | 'compact';
 /** Estilo visual: "aurora" (gradientes e vidro) ou "calm" (superfícies lisas). */
 export type UiStyle = 'aurora' | 'calm';
+/** Fundo do app: aurora (padrão), liso ou grade sutil. */
+export type BgStyle = 'aurora' | 'plain' | 'grid';
 
 export interface Identity {
   name: string;
+  /** Nome do espaço — aparece na barra lateral e no título da aba. */
+  workspaceName: string;
+  /** Nome que você dá ao assistente (opcional). */
+  assistantName: string;
+  background: BgStyle;
   avatar: string;
   tone: GreetingTone;
   tagline: string;
@@ -60,6 +67,12 @@ export const UI_STYLES: Array<{ value: UiStyle; label: string; description: stri
   { value: 'calm', label: 'Sereno', description: 'Superfícies lisas, sem gradientes — mais sóbrio' },
 ];
 
+export const BACKGROUNDS: Array<{ value: BgStyle; label: string; description: string }> = [
+  { value: 'aurora', label: 'Aurora', description: 'Brilhos suaves da cor de destaque no fundo (padrão)' },
+  { value: 'plain', label: 'Liso', description: 'Fundo uniforme, sem brilhos — o mais discreto' },
+  { value: 'grid', label: 'Grade', description: 'Pontilhado fino, lembra papel quadriculado' },
+];
+
 export const DENSITIES: Array<{ value: Density; label: string; description: string }> = [
   { value: 'comfortable', label: 'Confortável', description: 'Mais respiro entre os cartões (padrão)' },
   { value: 'compact', label: 'Compacta', description: 'Cabe mais coisa na tela, bom para telas pequenas' },
@@ -72,6 +85,9 @@ export function parseIdentity(values: Record<string, string | undefined>): Ident
   const density = values.ui_density;
   return {
     name: (values.user_name ?? '').trim(),
+    workspaceName: (values.workspace_name ?? '').trim().slice(0, 40),
+    assistantName: (values.assistant_name ?? '').trim().slice(0, 24),
+    background: values.ui_bg === 'plain' || values.ui_bg === 'grid' ? values.ui_bg : 'aurora',
     avatar: normalizeAvatar(values.user_avatar) || DEFAULT_AVATAR,
     tone: tone === 'direto' || tone === 'leve' ? tone : 'auto',
     tagline: (values.user_tagline ?? '').trim(),
@@ -109,6 +125,12 @@ export function greetingFor(tone: GreetingTone, date = new Date()): string {
 export function applyDensity(density: Density): void {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.density = density;
+}
+
+/** Aplica o fundo no elemento raiz (CSS usa [data-bg]). */
+export function applyBackground(background: BgStyle): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset.bg = background;
 }
 
 /** Aplica o estilo visual no elemento raiz (CSS usa [data-style]). */

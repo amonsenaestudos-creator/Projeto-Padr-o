@@ -3,13 +3,14 @@ import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight,
-  ClipboardCheck, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Moon, Pencil, Plus, Scissors, Search, Settings, Sun, Wallet,
+  ClipboardCheck, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Moon, Pencil, Plus, Scissors, Search, Settings, Sparkles, Sun, Wallet,
 } from 'lucide-react';
 import { BottomNav } from '@/components/BottomNav';
 import { SearchCommand } from '@/components/SearchCommand';
 import { AssistantChat } from '@/components/AssistantChat';
 import { QuickAddSheet } from '@/components/QuickAddSheet';
 import { AvatarMark } from '@/components/AvatarMark';
+import { BrandLogo, BrandMark } from '@/components/ui';
 import { cn } from '@/utils/date';
 import { SkeletonList } from '@/components/ui';
 import { parseHiddenNav, toggleHiddenNav } from '@/utils/menuPrefs';
@@ -60,6 +61,7 @@ export function AppLayout() {
   const location = useLocation();
   const isDashboard = location.pathname === '/';
   const userName = useSettingsStore((s) => s.values.user_name || '');
+  const workspaceName = useSettingsStore((s) => s.values.workspace_name || 'Central de Rotina');
   const identity = parseIdentity(useSettingsStore((s) => s.values));
   const hiddenRaw = useSettingsStore((s) => s.values.nav_hidden);
   const setSetting = useSettingsStore((s) => s.setSetting);
@@ -106,6 +108,10 @@ export function AppLayout() {
   }, []);
 
   const page = pageMeta(location.pathname);
+
+  useEffect(() => {
+    document.title = `${page.title} · ${workspaceName}`;
+  }, [page.title, workspaceName]);
   const today = new Date();
   const todayLabel = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }).format(today);
   const dateShort = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(today).replace('.', '');
@@ -118,24 +124,23 @@ export function AppLayout() {
       >
         Pular para o conteúdo
       </a>
-      <div className="mx-auto flex min-h-screen max-w-[1680px]">
+      <div className="flex min-h-screen w-full">
         {/* ------------------------------- Sidebar ------------------------------ */}
         <aside
           className={cn(
             'sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[var(--border)] bg-[color-mix(in_srgb,var(--bg-elev)_72%,transparent)] backdrop-blur-md transition-[width] duration-200 md:flex',
-            collapsed ? 'w-[84px]' : 'w-[272px]',
+            collapsed ? 'w-[84px]' : 'w-[272px] xl:w-[288px]',
           )}
         >
           <div className={cn('flex h-[72px] items-center border-b border-[var(--border)]', collapsed ? 'justify-center px-2' : 'justify-between px-5')}>
-            <div className="flex min-w-0 items-center gap-3">
-              <BrandMark />
-              {!collapsed && (
-                <div className="min-w-0">
-                  <p className="truncate text-[15px] font-semibold tracking-[-0.02em]">Central de Rotina</p>
-                  <p className="truncate text-[11px] font-medium text-[var(--text-soft)]">Organização pessoal</p>
-                </div>
-              )}
-            </div>
+            {collapsed ? (
+              <BrandMark size="md" />
+            ) : (
+              <BrandLogo
+                name={workspaceName}
+                subtitle={identity.tagline || (identity.name ? `Espaço de ${identity.name.split(/\s+/)[0]}` : 'Organização pessoal')}
+              />
+            )}
             {!collapsed && (
               <button
                 className="icon-btn hidden !h-9 !w-9 !rounded-[10px] lg:inline-flex"
@@ -271,7 +276,7 @@ export function AppLayout() {
             <div className="flex min-h-[60px] items-center justify-between gap-3 px-4 md:min-h-[72px] md:px-7 lg:px-9">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="md:hidden">
-                  <BrandMark size="sm" />
+                  <BrandLogo size="sm" showText={false} />
                 </div>
                 {/* No celular o título já aparece no topo de cada página (h1):
                     repetir na barra gastaria altura sem informação nova. */}
@@ -296,6 +301,15 @@ export function AppLayout() {
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">Nova</span>
+                </button>
+                <button
+                  onClick={() => window.dispatchEvent(new CustomEvent('assistant:open'))}
+                  className="btn-secondary hidden !min-h-9 !px-3 text-xs lg:inline-flex"
+                  aria-label="Perguntar ao assistente"
+                  title="Perguntar ao assistente"
+                >
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  Perguntar
                 </button>
                 <button
                   onClick={() => setSearchOpen(true)}
@@ -324,7 +338,7 @@ export function AppLayout() {
           </header>
 
           <main id="conteudo" className="flex-1 px-4 pb-[140px] pt-4 md:px-7 md:pb-10 md:pt-7 lg:px-9">
-            <div key={location.pathname} className="fade-up mx-auto w-full max-w-[1240px]">
+            <div key={location.pathname} className="fade-up mx-auto w-full max-w-[1640px]">
               <Suspense
                 fallback={(
                   <div className="space-y-3" role="status" aria-label="Carregando módulo">
@@ -364,19 +378,3 @@ function pageMeta(pathname: string): { title: string; subtitle?: string } {
 
 function capitalizeFirst(s: string) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 
-function BrandMark({ size = 'md' }: { size?: 'sm' | 'md' }) {
-  return (
-    <div
-      className={cn(
-        'relative flex shrink-0 items-center justify-center overflow-hidden rounded-[13px] border border-[color-mix(in_srgb,var(--accent)_35%,transparent)] bg-[linear-gradient(145deg,color-mix(in_srgb,var(--accent)_28%,var(--bg-elev)),color-mix(in_srgb,var(--accent)_8%,var(--bg-elev)))] shadow-[0_6px_16px_-8px_color-mix(in_srgb,var(--accent)_70%,transparent)]',
-        size === 'sm' ? 'h-9 w-9' : 'h-10 w-10',
-      )}
-      aria-hidden="true"
-    >
-      <svg viewBox="0 0 24 24" className={cn('text-[var(--accent)]', size === 'sm' ? 'h-[18px] w-[18px]' : 'h-5 w-5')} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M6.5 7.5h8a3 3 0 0 1 0 6h-5a2.5 2.5 0 0 0 0 5h8" />
-        <circle cx="17.5" cy="18.5" r="1.4" fill="currentColor" stroke="none" />
-      </svg>
-    </div>
-  );
-}
