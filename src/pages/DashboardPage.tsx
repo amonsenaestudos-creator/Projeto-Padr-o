@@ -1,8 +1,8 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlarmClock, ArrowDown, ArrowRight, ArrowUp, BellRing, BookHeart, BookOpen, BriefcaseBusiness, CalendarDays, Check, CircleAlert, Clock, CloudRain, CloudSun, Code2, Dumbbell,
-  Eye, EyeOff, FileText, Flame, FolderKanban, Gamepad2, HeartPulse, ListChecks, Pencil, Plus, RotateCcw, Scissors, Sparkles, TriangleAlert, Wallet,
+  ArrowDown, ArrowRight, ArrowUp, BellRing, BookHeart, BookOpen, BriefcaseBusiness, CalendarDays, Check, CircleAlert, Clock, CloudRain, CloudSun, Code2, Dumbbell,
+  ChevronDown, Eye, EyeOff, Flame, FolderKanban, Gamepad2, HeartPulse, ListChecks, Pencil, Plus, RotateCcw, Scissors, Sparkles, TriangleAlert, Wallet,
 } from 'lucide-react';
 import { useTaskStore } from '@/stores/taskStore';
 import { useEventStore, addDays } from '@/stores/eventStore';
@@ -19,14 +19,14 @@ import { buildAttentionItems, evaluateDayLoad, expandRoutineDay, type AttentionI
 import { isScheduledOn } from '@/services/habits';
 import { describeDayContext } from '@/services/dayContext';
 import { fetchHolidays, fetchWeather, findHoliday, parseIntegrationSettings, weatherHeadline, type WeatherInfo } from '@/services/integrations';
-import { areaStatusLabel, areasNeedingAttention, computeAreaBalance, type AreaStatus } from '@/services/balance';
+import { areaStatusLabel, computeAreaBalance, type AreaStatus } from '@/services/balance';
 import { cn, formatDateBR, todayISO, weekdayName } from '@/utils/date';
 import { greetingLine, parseIdentity } from '@/services/identity';
 import { IdentityCard } from '@/features/profile/IdentityCard';
 import { AvatarMark } from '@/components/AvatarMark';
 import { EmptyState, StatusMessage } from '@/components/ui';
 import { useSaveStatus } from '@/hooks/useSaveStatus';
-import { LIFE_MODE_HINT, LIFE_MODE_LABEL, parseLifeMode, type LifeMode } from '@/utils/menuPrefs';
+import { LIFE_MODE_LABEL, parseLifeMode, type LifeMode } from '@/utils/menuPrefs';
 import { categoryLabel } from '@/utils/labels';
 import type { TaskWithSubtasks } from '@/types';
 
@@ -140,6 +140,7 @@ export function DashboardPage() {
   // Evita mostrar o convite de primeiros passos antes das stores carregarem.
   const [booted, setBooted] = useState(false);
   const [customizing, setCustomizing] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const dashLayout = useMemo(() => parseDashLayout(values.dash_layout), [values.dash_layout]);
   const saveLayout = (next: { order: DashWidgetId[]; hidden: DashWidgetId[] }) => {
     void setSetting('dash_layout', JSON.stringify(next));
@@ -251,7 +252,6 @@ export function DashboardPage() {
     () => computeAreaBalance({ today, tasks, habits, assignments, projects, routines, routineLogs: todaysLogs }),
     [today, tasks, habits, assignments, projects, routines, todaysLogs],
   );
-  const attentionAreas = useMemo(() => areasNeedingAttention(balance), [balance]);
 
   const todayEvents = useMemo(
     () => allEvents.filter((e) => e.startDate === today).sort((a, b) => (a.startTime ?? '99').localeCompare(b.startTime ?? '99')),
@@ -286,6 +286,7 @@ export function DashboardPage() {
     [assignments],
   );
 
+  const isFresh = booted && tasks.length === 0 && habits.length === 0 && routines.length === 0 && projects.length === 0;
   const todayHabits = useMemo(() => habits.filter((h) => h.active && isScheduledOn(h, today)), [habits, today]);
   const doneHabits = todayHabits.filter((h) => h.logs.some((l) => l.date === today && l.completed)).length;
 
@@ -335,190 +336,161 @@ export function DashboardPage() {
   };
 
   return (
-    <div className="flex flex-col gap-5 md:gap-6">
+    <div className="flex flex-col gap-4 md:gap-5">
       {/* ------------------------------ Herói do dia -------------------------- */}
-      <header className="hero-card p-5 md:p-7">
-        <div className="relative">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex min-w-0 items-start gap-3.5">
-              <Link
-                to="/configuracoes"
-                className="shrink-0 transition-transform hover:scale-[1.03]"
-                title={identity.name ? `${identity.name} — editar identidade` : 'Escolher seu avatar'}
-                aria-label="Editar sua identidade e avatar"
-              >
-                <AvatarMark value={identity.avatar} size={52} neutral />
-              </Link>
-              <div className="min-w-0">
-                <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--accent)]">
-                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-                  {greeting}
-                </p>
-                <h1 className="page-title mt-1 !text-[clamp(1.5rem,4vw,2rem)]">Meu dia</h1>
-                <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-                  {dateLabel} <span className="text-[var(--text-soft)]">·</span> {timeLabel}
-                </p>
-                {identity.tagline && (
-                  <p className="mt-1 text-xs italic text-[var(--text-soft)]">“{identity.tagline}”</p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <ProgressRing pct={completionPct} label={`${completionPct}% das tarefas de hoje`} />
-              <div className="hidden min-w-0 sm:block">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">Seu dia</p>
-                <p className="mt-0.5 text-sm font-medium tabular">
-                  {dashboard.completedTodayCount} de {dashboard.totalTodayCount} tarefa{dashboard.totalTodayCount === 1 ? '' : 's'}
-                </p>
-                <p className="text-xs text-[var(--text-muted)]">{loadLabel} · {dayLoad.loadPct}% da carga</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12.5px] text-[var(--text-muted)]">
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--text-soft)]" aria-hidden="true" />
-              {nowEntry ? (
-                <>
-                  <span className="font-semibold text-[var(--text)]">Agora</span>
-                  <span className="truncate">{nowEntry.title} · até {fmtMin(nowEntry.end)}</span>
-                </>
-              ) : (
-                <span>Sem atividade em andamento agora</span>
-              )}
-            </span>
-            <span className="text-[var(--text-soft)]" aria-hidden="true">·</span>
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-soft)]" aria-hidden="true" />
-              {nextEntry ? (
-                <>
-                  <span className="font-medium text-[var(--text-muted)]">Depois</span>
-                  <span className="truncate">{nextEntry.title} · {fmtMin(nextEntry.start)}</span>
-                </>
-              ) : (
-                <span>Nada marcado depois de agora</span>
-              )}
-            </span>
-            {dashboard.overdue.length > 0 && (
-              <>
-                <span className="text-[var(--text-soft)]" aria-hidden="true">·</span>
-                <Link to="/tarefas" className="inline-flex items-center gap-1.5 font-medium text-[var(--danger)] hover:underline">
-                  <CircleAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                  {dashboard.overdue.length} atrasada{dashboard.overdue.length === 1 ? '' : 's'}
-                </Link>
-              </>
-            )}
-          </div>
-
-          <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Modo atual">
-            {(Object.keys(LIFE_MODE_LABEL) as LifeMode[]).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => void setSetting('life_mode', m)}
-                aria-pressed={lifeMode === m}
-                className={cn('chip !min-h-8 !px-2.5 !text-[11.5px]', lifeMode === m && 'chip-active')}
-              >
-                {LIFE_MODE_LABEL[m]}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-3.5 flex flex-wrap items-center gap-2">
-            <Link to="/tarefas" className="btn-primary !min-h-10 text-[13px]">
-              <ListChecks className="h-4 w-4" aria-hidden="true" /> Ver tarefas
-            </Link>
-            <Link to="/planejamento" className="btn-secondary !min-h-10 text-[13px]">
-              <CalendarDays className="h-4 w-4" aria-hidden="true" /> Planejamento
-            </Link>
-            <button
-              type="button"
-              className="icon-btn !h-10 !w-10"
-              aria-expanded={customizing}
-              aria-controls="dashboard-customize"
-              aria-label={customizing ? 'Concluir personalização' : 'Personalizar painel'}
-              title={customizing ? 'Concluir personalização' : 'Personalizar painel'}
-              onClick={() => setCustomizing((v) => !v)}
+      <header className="hero-card p-4 md:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <Link
+              to="/configuracoes"
+              className="shrink-0 transition-transform hover:scale-[1.03]"
+              title={identity.name ? `${identity.name} — editar identidade` : 'Escolher seu avatar'}
+              aria-label="Editar sua identidade e avatar"
             >
-              <Pencil className="h-4 w-4" aria-hidden="true" />
-            </button>
+              <AvatarMark value={identity.avatar} size={44} neutral />
+            </Link>
+            <div className="min-w-0">
+              <p className="text-[12.5px] font-semibold text-[var(--accent)]">{greeting}</p>
+              <h1 className="page-title mt-0.5 !text-[clamp(1.35rem,5vw,1.8rem)]">Meu dia</h1>
+              <p className="mt-1 text-[12.5px] leading-5 text-[var(--text-muted)]">{dateLabel} · {timeLabel}</p>
+              {identity.tagline && (
+                <p className="mt-0.5 hidden text-[11.5px] italic text-[var(--text-soft)] sm:block">“{identity.tagline}”</p>
+              )}
+            </div>
           </div>
+
+          <div className="flex shrink-0 items-center gap-2.5">
+            <ProgressRing pct={completionPct} size={54} label={`${completionPct}% das tarefas de hoje`} />
+            <div className="hidden sm:block">
+              <p className="text-[13px] font-medium tabular">
+                {dashboard.completedTodayCount} de {dashboard.totalTodayCount} tarefa{dashboard.totalTodayCount === 1 ? '' : 's'}
+              </p>
+              <p className="text-[11.5px] text-[var(--text-muted)]">{loadLabel}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-[var(--text-muted)]">
+          <span className="inline-flex min-w-0 items-center gap-1.5">
+            <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--text-soft)]" aria-hidden="true" />
+            {nowEntry ? (
+              <>
+                <span className="font-semibold text-[var(--text)]">Agora</span>
+                <span className="truncate">{nowEntry.title} até {fmtMin(nowEntry.end)}</span>
+              </>
+            ) : nextEntry ? (
+              <>
+                <span className="font-semibold text-[var(--text)]">Depois</span>
+                <span className="truncate">{nextEntry.title} às {fmtMin(nextEntry.start)}</span>
+              </>
+            ) : (
+              <span>Sem blocos agora</span>
+            )}
+          </span>
+          <span className="text-[var(--text-soft)]" aria-hidden="true">·</span>
+          <span>{dayContext.label}</span>
+          {weatherLine && (
+            <>
+              <span className="text-[var(--text-soft)]" aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1.5" title="Open-Meteo · atualizado a cada hora">
+                {weatherNow?.rainAt
+                  ? <CloudRain className="h-3.5 w-3.5 text-[var(--info)]" aria-hidden="true" />
+                  : <CloudSun className="h-3.5 w-3.5 text-[var(--warn)]" aria-hidden="true" />}
+                {weatherLine}
+              </span>
+            </>
+          )}
+          {dashboard.overdue.length > 0 && (
+            <>
+              <span className="text-[var(--text-soft)]" aria-hidden="true">·</span>
+              <Link to="/tarefas" className="inline-flex items-center gap-1.5 font-medium text-[var(--danger)] hover:underline">
+                <CircleAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                {dashboard.overdue.length} atrasada{dashboard.overdue.length === 1 ? '' : 's'}
+              </Link>
+            </>
+          )}
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Link to="/tarefas" className="btn-primary !min-h-10 text-[13px]">
+            <ListChecks className="h-4 w-4" aria-hidden="true" /> Ver tarefas
+          </Link>
+          <Link to="/planejamento" className="btn-ghost !min-h-10 text-[13px]">
+            <CalendarDays className="h-4 w-4" aria-hidden="true" /> Planejar
+          </Link>
+          <button
+            type="button"
+            className="icon-btn !h-10 !w-10"
+            aria-expanded={customizing}
+            aria-controls="dashboard-customize"
+            aria-label={customizing ? 'Concluir personalização' : 'Personalizar painel'}
+            title={customizing ? 'Concluir personalização' : 'Personalizar painel'}
+            onClick={() => setCustomizing((v) => !v)}
+          >
+            <Pencil className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
       </header>
 
-      {/* ---------------------- Contexto do dia (aula/quarta/domingo/férias) */}
-      <section
-        aria-label="Contexto do dia"
-        className="rounded-[18px] border border-[color-mix(in_srgb,var(--accent)_22%,var(--border))] bg-[linear-gradient(120deg,color-mix(in_srgb,var(--accent)_8%,var(--bg-elev)),var(--bg-elev)_70%)] p-4 md:p-5"
-      >
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="badge badge-info">{dayContext.label}</span>
-          <p className="min-w-0 flex-1 text-sm leading-6 text-[var(--text-muted)]">{dayContext.summary}</p>
-        </div>
-        <ul className="mt-3 flex flex-wrap gap-1.5">
-          {dayContext.priorities.slice(0, 4).map((item) => (
-            <li key={item} className="chip !min-h-8 !cursor-default !px-3 !text-xs">{item}</li>
-          ))}
-          {weatherLine && (
-            <li className="chip !min-h-8 !cursor-default !gap-1.5 !px-3 !text-xs" title="Open-Meteo · atualizado a cada hora">
-              {weatherNow?.rainAt
-                ? <CloudRain className="h-3.5 w-3.5 text-[var(--info)]" aria-hidden="true" />
-                : <CloudSun className="h-3.5 w-3.5 text-[var(--warn)]" aria-hidden="true" />}
-              {weatherLine}
-            </li>
-          )}
-        </ul>
-        {attentionAreas.length > 0 && (
-          <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">
-            <span className="text-warn">Pedindo atenção:</span>{' '}
-            {attentionAreas.slice(0, 3).map((a) => a.label).join(' · ')} — detalhes em{' '}
-            <a href="#equilibrio" className="underline decoration-dotted underline-offset-2">Equilíbrio das áreas</a>.
-          </p>
-        )}
-      </section>
-
-
       {!identity.onboarded && <IdentityCard variant="prompt" />}
 
-      {booted && tasks.length === 0 && habits.length === 0 && routines.length === 0 && projects.length === 0 && (
-        <section aria-label="Primeiros passos" className="card border-[color-mix(in_srgb,var(--accent)_24%,var(--border))] p-5 md:p-6">
+      {isFresh && (
+        <section aria-label="Primeiros passos" className="card border-[color-mix(in_srgb,var(--accent)_24%,var(--border))] p-4 md:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="section-title">Primeiros passos</p>
-              <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">Tudo começa carregando sua rotina</h2>
-              <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-                Em <strong>Dados → Importar → Usar rotina completa</strong> existe um pacote pronto com a rotina de aula, quarta-feira,
-                domingo e férias, treinos A/B/C, hábitos, alarmes, projetos e notas. Você vê a prévia antes de aplicar e pode editar tudo depois.
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Tudo começa carregando sua rotina</h2>
+              <p className="mt-1 max-w-xl text-[13px] leading-5 text-[var(--text-muted)]">
+                Existe um pacote pronto com a rotina de aula, quarta-feira, domingo e férias, treinos A/B/C, hábitos e projetos.
+                Você vê a prévia antes de aplicar e pode editar tudo depois.
               </p>
             </div>
             <Link to="/dados" className="btn-primary shrink-0">
-              <Sparkles className="h-4 w-4" aria-hidden="true" /> Carregar rotina completa
+              <Sparkles className="h-4 w-4" aria-hidden="true" /> Carregar rotina
             </Link>
           </div>
         </section>
       )}
 
       {customizing && (
-        <section id="dashboard-customize" className="card order-1 space-y-3 p-5" aria-label="Personalizar widgets do painel">
+        <section id="dashboard-customize" className="card space-y-3 p-4 md:p-5" aria-label="Personalizar widgets do painel">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <p className="section-title">Personalizar painel</p>
-              <p className="mt-1 text-sm text-[var(--text-muted)]">Oculte o que não usa e mude a ordem das seções abaixo dos indicadores. Fica salvo neste aparelho — nada é apagado.</p>
+              <p className="mt-1 text-[13px] text-[var(--text-muted)]">
+                Mostre, oculte e reordene as seções. Plano, equilíbrio, visão rápida e prazos ficam em “Ver mais do seu dia”. Salvo neste aparelho.
+              </p>
             </div>
             <button type="button" className="btn-ghost !min-h-8 text-xs" onClick={() => saveLayout({ order: [...DASH_WIDGET_IDS], hidden: [] })}>
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Restaurar padrão
             </button>
           </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-[var(--text-muted)]">Modo do dia:</span>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Modo do dia">
+              {(Object.keys(LIFE_MODE_LABEL) as LifeMode[]).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => void setSetting('life_mode', m)}
+                  aria-pressed={lifeMode === m}
+                  className={cn('chip !min-h-8 !px-2.5 !text-[11.5px]', lifeMode === m && 'chip-active')}
+                >
+                  {LIFE_MODE_LABEL[m]}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <ul className="space-y-2">
             {dashLayout.order.map((id, idx) => {
               const meta = DASH_WIDGETS.find((w) => w.id === id)!;
               const hidden = dashLayout.hidden.includes(id);
               return (
-                <li key={id} className={cn('flex items-center gap-2 rounded-[14px] border border-[var(--border)] bg-[var(--bg-subtle)] p-2.5 sm:p-3', hidden && 'opacity-60')}>
+                <li key={id} className={cn('flex items-center gap-2 rounded-[14px] border border-[var(--border)] bg-[var(--bg-subtle)] p-2.5', hidden && 'opacity-60')}>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium">{meta.label}</p>
-                    <p className="mt-0.5 hidden text-xs text-[var(--text-muted)] sm:block">{meta.hint}</p>
+                    <p className="text-[13px] font-medium">{meta.label}</p>
+                    <p className="mt-0.5 hidden text-[11.5px] text-[var(--text-muted)] sm:block">{meta.hint}</p>
                   </div>
                   <button type="button" className="icon-btn !h-8 !w-8" onClick={() => moveWidget(id, -1)} disabled={idx === 0} aria-label={`Mover ${meta.label} para cima`} title="Mover para cima"><ArrowUp className="h-4 w-4" aria-hidden="true" /></button>
                   <button type="button" className="icon-btn !h-8 !w-8" onClick={() => moveWidget(id, 1)} disabled={idx === dashLayout.order.length - 1} aria-label={`Mover ${meta.label} para baixo`} title="Mover para baixo"><ArrowDown className="h-4 w-4" aria-hidden="true" /></button>
@@ -533,39 +505,38 @@ export function DashboardPage() {
       )}
 
       {/* -------------------------- Preciso da sua atenção -------------------- */}
-      {widgetVisible('attention') && <div style={widgetStyle('attention')}><AttentionPanel items={attention} /></div>}
+      {widgetVisible('attention') && attention.length > 0 && (
+        <div style={widgetStyle('attention')}><AttentionPanel items={attention} /></div>
+      )}
 
       {/* ------------------------------- Hábitos de hoje ---------------------- */}
       {widgetVisible('habits') && (
-        <section id="habitos-hoje" aria-label="Hábitos de hoje" style={widgetStyle('habits')} className="card p-5 md:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-2">
+        <section id="habitos-hoje" aria-label="Hábitos de hoje" style={widgetStyle('habits')} className="card p-4 md:p-5">
+          <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="section-title">Hábitos</p>
-              <h2 className="mt-1.5 text-lg font-semibold tracking-[-0.01em]">
-                {todayHabits.length === 0 ? 'Nada programado para hoje' : `${doneHabits} de ${todayHabits.length} ${doneHabits === 1 ? 'feito' : 'feitos'}`}
-              </h2>
-              <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">Um toque para marcar. Um dia difícil não zera o que você já construiu.</p>
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Hábitos de hoje</h2>
+              <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
+                {todayHabits.length === 0
+                  ? 'Nada programado para hoje'
+                  : doneHabits === todayHabits.length
+                    ? 'Todos feitos. Bom dia construído.'
+                    : `${doneHabits} de ${todayHabits.length} feitos`}
+              </p>
             </div>
-            <Link to="/habitos" className="btn-ghost !min-h-8 shrink-0 text-xs">
-              Ver hábitos <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
+            <Link to="/habitos" className="shrink-0 text-xs font-medium text-[var(--accent)] hover:underline">Ver todos</Link>
           </div>
 
           {todayHabits.length === 0 ? (
-            <EmptyState
-              compact
-              className="mt-4"
-              icon={HeartPulse}
-              title="Sem hábitos para hoje"
-              description="Comece com algo pequeno e possível: beber água, ler 10 minutos, alongar antes de dormir."
-              action={<Link to="/habitos" className="btn-secondary !min-h-9 text-xs">Criar hábito</Link>}
-            />
+            <p className="mt-2.5 text-[12.5px] leading-5 text-[var(--text-muted)]">
+              Comece com algo pequeno: água, 10 minutos de leitura, alongar.{' '}
+              <Link to="/habitos" className="font-medium text-[var(--accent)] hover:underline">Criar hábito</Link>
+            </p>
           ) : (
             <>
-              <div className="progress mt-4">
+              <div className="progress mt-2.5 !h-1.5">
                 <span style={{ width: `${Math.round((doneHabits / todayHabits.length) * 100)}%` }} />
               </div>
-              <div className="mt-3.5 flex flex-wrap gap-2">
+              <div className="no-scrollbar -mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-0.5 sm:flex-wrap sm:overflow-visible">
                 {todayHabits.slice(0, 8).map((h) => {
                   const done = h.logs.some((l) => l.date === today && l.completed);
                   return (
@@ -575,7 +546,7 @@ export function DashboardPage() {
                       disabled={habitBusy === h.id}
                       aria-pressed={done}
                       className={cn(
-                        'inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all active:scale-95 disabled:opacity-70',
+                        'inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[12px] font-medium transition-all active:scale-95 disabled:opacity-70 sm:shrink',
                         done
                           ? 'border-[color-mix(in_srgb,var(--accent)_35%,transparent)] bg-[var(--accent-muted)] text-[var(--accent)]'
                           : 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text)]',
@@ -589,7 +560,7 @@ export function DashboardPage() {
                   );
                 })}
                 {todayHabits.length > 8 && (
-                  <Link to="/habitos" className="inline-flex min-h-[38px] items-center px-2 text-xs font-medium text-[var(--accent)] hover:underline">
+                  <Link to="/habitos" className="inline-flex min-h-[36px] items-center px-2 text-xs font-medium text-[var(--accent)] hover:underline">
                     +{todayHabits.length - 8}
                   </Link>
                 )}
@@ -599,307 +570,320 @@ export function DashboardPage() {
         </section>
       )}
 
-      {/* ------------------------------ Foco + Hoje --------------------------- */}
+      {/* ------------------------------ Foco + captura ------------------------ */}
       {widgetVisible('focus') && (
-      <div style={widgetStyle('focus')} className="grid gap-5 xl:grid-cols-[1.45fr_1fr]">
-        <section className="relative overflow-hidden rounded-[22px] border border-[color-mix(in_srgb,var(--accent)_26%,var(--border))] bg-[linear-gradient(150deg,color-mix(in_srgb,var(--accent)_13%,var(--bg-elev)),var(--bg-elev)_58%)] p-5 shadow-[var(--shadow)] md:p-7">
-          <div className="relative">
-            <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)]">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              </span>
-              <p className="section-title !text-[var(--accent)]">Foco agora</p>
-            </div>
+        <section
+          style={widgetStyle('focus')}
+          className="rounded-[20px] border border-[color-mix(in_srgb,var(--accent)_24%,var(--border))] bg-[linear-gradient(150deg,color-mix(in_srgb,var(--accent)_9%,var(--bg-elev)),var(--bg-elev)_62%)] p-4 shadow-[var(--shadow)] md:p-5"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--accent)]">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Foco agora
+            </p>
+            <Link to="/tarefas" className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--accent)]">Abrir tarefas</Link>
+          </div>
 
-            {focus ? (
-              <>
-                <h2 className="mt-4 max-w-xl text-[22px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">{focus.title}</h2>
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-[var(--text-muted)]">
-                  <span className="badge badge-neutral">{categoryLabel(focus.category)}</span>
-                  <span className="badge badge-neutral">
-                    {focus.dueDate === today ? 'Para hoje' : focus.dueDate ? `Prazo ${formatDateBR(focus.dueDate)}` : 'Sem prazo'}
-                    {focus.dueTime ? ` às ${focus.dueTime.slice(0, 5)}` : ''}
-                  </span>
-                  {focus.estimatedMinutes ? <span className="badge badge-neutral">~{focus.estimatedMinutes} min</span> : null}
-                </div>
-                {focus.description && <p className="mt-3 max-w-xl text-sm leading-6 text-[var(--text-muted)]">{focus.description}</p>}
-                <div className="mt-6 flex flex-wrap gap-2">
-                  <button className="btn-primary" disabled={busyAction} onClick={async () => {
+          {focus ? (
+            <>
+              <h2 className="mt-2 max-w-xl text-[20px] font-semibold leading-tight tracking-[-0.02em] md:text-[24px]">{focus.title}</h2>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <span className="badge badge-neutral">
+                  {focus.dueDate === today ? 'Para hoje' : focus.dueDate ? formatDateBR(focus.dueDate) : 'Sem prazo'}
+                  {focus.dueTime ? ` · ${focus.dueTime.slice(0, 5)}` : ''}
+                </span>
+                {focus.estimatedMinutes ? <span className="badge badge-neutral">~{focus.estimatedMinutes} min</span> : null}
+              </div>
+              {focus.description && (
+                <p className="mt-2 line-clamp-2 max-w-xl text-[13px] leading-5 text-[var(--text-muted)]">{focus.description}</p>
+              )}
+              <div className="mt-3.5 flex flex-wrap gap-2">
+                <button
+                  className="btn-primary !min-h-10 text-[13px]"
+                  disabled={busyAction}
+                  onClick={async () => {
                     setBusyAction(true);
                     try { await toggleTask(focus.id); } finally { setBusyAction(false); }
-                  }}>
-                    <Check className="h-4 w-4" aria-hidden="true" /> Concluir
-                  </button>
-                  <button className="btn-secondary" disabled={busyAction} onClick={postponeFocus}>Adiar para amanhã</button>
-                  <Link to="/tarefas" className="btn-ghost">Detalhes</Link>
-                </div>
-              </>
+                  }}
+                >
+                  <Check className="h-4 w-4" aria-hidden="true" /> Concluir
+                </button>
+                <button className="btn-secondary !min-h-10 text-[13px]" disabled={busyAction} onClick={postponeFocus}>
+                  Adiar para amanhã
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 className="mt-2 text-[20px] font-semibold leading-tight tracking-[-0.02em] md:text-[24px]">Nada urgente agora</h2>
+              <p className="mt-1.5 max-w-lg text-[13px] leading-5 text-[var(--text-muted)]">
+                {dashboard.totalTodayCount > 0
+                  ? 'As tarefas de hoje já foram concluídas. Você pode adiantar algo ou simplesmente descansar.'
+                  : 'Adicione uma tarefa abaixo e a mais importante do momento aparece aqui.'}
+              </p>
+            </>
+          )}
+
+          <div className="mt-3.5 border-t border-[var(--border)] pt-3">
+            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void submitQuick(); }}>
+              <input
+                className="input !min-h-10 min-w-0 flex-1 text-[14px]"
+                placeholder="Adicionar tarefa para hoje"
+                value={quickTitle}
+                onChange={(e) => setQuickTitle(e.target.value)}
+                aria-label="Título da nova tarefa"
+                maxLength={120}
+              />
+              <button type="submit" className="btn-primary shrink-0 !min-h-10 px-3" disabled={savingQuick || !quickTitle.trim()} aria-label="Adicionar tarefa">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Adicionar</span>
+              </button>
+            </form>
+            <StatusMessage className="mt-1.5" message={save.message} tone={save.tone} />
+          </div>
+        </section>
+      )}
+
+      {/* ------------------------------ Linha do tempo + prioridades ---------- */}
+      {widgetVisible('timeline') && !isFresh && (
+        <div style={widgetStyle('timeline')} className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
+          <section className="card p-4 md:p-5">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Hoje</h2>
+              <Link to="/agenda" className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline">
+                Agenda <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+
+            {timeline.length === 0 ? (
+              <EmptyState
+                compact
+                className="mt-3"
+                icon={CalendarDays}
+                title="Nenhum compromisso hoje"
+                description="Aulas, provas, treinos e rotina aparecem aqui em ordem de horário."
+                action={<Link to="/agenda" className="btn-secondary !min-h-9 text-xs">Adicionar evento</Link>}
+              />
             ) : (
               <>
-                <h2 className="mt-4 max-w-xl text-[22px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">Nada urgente agora</h2>
-                <p className="mt-3 max-w-lg text-sm leading-6 text-[var(--text-muted)]">
-                  {dashboard.totalTodayCount > 0
-                    ? 'As tarefas de hoje já foram concluídas. Respire — você pode adiantar algo ou simplesmente descansar.'
-                    : 'Quando você adicionar uma tarefa, a mais importante do momento aparece aqui. Uma coisa por vez.'}
-                </p>
-                <div className="mt-6 flex flex-wrap gap-2">
-                  <Link to="/tarefas" className="btn-secondary">Ver tarefas</Link>
-                  <Link to="/agenda" className="btn-ghost">Abrir agenda</Link>
-                </div>
+                <ol className="mt-3 space-y-0.5">
+                  {timeline.slice(0, 4).map((entry, idx) => {
+                    const isNow = nowMin >= entry.start && nowMin < entry.end && entry.tone === 'routine';
+                    const isPast = entry.end <= nowMin;
+                    const statusLabel = entry.status === 'done' ? 'Feita' : entry.status === 'skipped' ? 'Ignorada' : entry.status === 'postponed' ? 'Adiada' : null;
+                    return (
+                      <li
+                        key={entry.key}
+                        className={cn(
+                          'grid grid-cols-[44px_16px_1fr] items-start gap-2 rounded-[10px] py-2 transition-colors',
+                          isNow && '-mx-2 bg-[var(--accent-soft)] px-2',
+                          isPast && !isNow && 'opacity-55',
+                        )}
+                      >
+                        <div className="pt-0.5 text-[11.5px] font-semibold tabular text-[var(--text-muted)]">
+                          {entry.start >= 24 * 60 ? 'Dia' : fmtMin(entry.start)}
+                        </div>
+                        <div className="flex flex-col items-center pt-1">
+                          <span
+                            className={cn('h-2 w-2 rounded-full', isNow && 'ring-4 ring-[var(--accent-soft)]')}
+                            style={{ background: entry.tone === 'routine' ? 'var(--accent)' : 'var(--info)' }}
+                            aria-hidden="true"
+                          />
+                          {idx < Math.min(timeline.length, 4) - 1 && <span className="mt-1 h-full min-h-[22px] w-px flex-1 bg-[var(--border)]" aria-hidden="true" />}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className={cn('truncate text-[13px] font-medium', isNow && 'text-[var(--accent)]')}>{entry.title}</p>
+                            {isNow && <span className="badge badge-ok">Agora</span>}
+                            {entry.tone === 'routine' && statusLabel && (
+                              <span className={cn('badge', entry.status === 'done' ? 'badge-ok' : entry.status === 'skipped' ? 'badge-neutral' : 'badge-warn')}>{statusLabel}</span>
+                            )}
+                          </div>
+                          <p className="truncate text-[11.5px] leading-4 text-[var(--text-muted)]">{entry.subtitle}</p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+                {timeline.length > 4 && (
+                  <Link to="/agenda" className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--accent)] hover:underline">
+                    +{timeline.length - 4} depois · ver agenda
+                  </Link>
+                )}
               </>
             )}
+          </section>
 
-          </div>
-        </section>
-
-        <section className="card flex flex-col p-5 md:p-6">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="section-title">Captura rápida</p>
-              <h2 className="mt-1.5 text-lg font-semibold tracking-[-0.01em]">Adicionar tarefa</h2>
-              <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">Só o título. Você ajusta prazo e prioridade depois, se quiser.</p>
+          <section className="card p-4 md:p-5">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Depois do foco</h2>
+              <Link to="/tarefas" className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline">
+                Tarefas <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
             </div>
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-[var(--accent-muted)] text-[var(--accent)]">
-              <Plus className="h-5 w-5" aria-hidden="true" />
-            </span>
-          </div>
-          <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); void submitQuick(); }}>
-            <input
-              className="input"
-              placeholder="Ex.: Estudar 15 min de matemática"
-              value={quickTitle}
-              onChange={(e) => setQuickTitle(e.target.value)}
-              aria-label="Título da nova tarefa"
-              maxLength={120}
-            />
-            <button type="submit" className="btn-primary shrink-0 px-4" disabled={savingQuick || !quickTitle.trim()}>
-              {savingQuick ? '...' : 'Adicionar'}
-            </button>
-          </form>
 
-          <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">
-            Prazo, prioridade e categoria podem ser ajustados depois em Tarefas.
-          </p>
-          <StatusMessage className="mt-2" message={save.message} tone={save.tone} />
-        </section>
-      </div>
-      )}
-
-      {widgetVisible('plan') && <div style={widgetStyle('plan')}><SmartPlanCard /></div>}
-
-
-      {/* ------------------------------ Timeline + Prioridades --------------- */}
-      {widgetVisible('timeline') && (
-      <div style={widgetStyle('timeline')} className="grid gap-5 xl:grid-cols-[1.15fr_1fr]">
-        <section className="card p-5 md:p-6">
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="section-title">Linha do tempo</p>
-              <h2 className="mt-1.5 text-lg font-semibold tracking-[-0.01em]">Agenda e rotina de hoje</h2>
-            </div>
-            <Link to="/agenda" className="inline-flex items-center gap-1 text-sm font-medium text-[var(--accent)] hover:underline">
-              Abrir agenda <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          {timeline.length === 0 ? (
-            <div className="empty-state mt-4">
-              <div className="empty-icon"><CalendarDays className="h-5 w-5" aria-hidden="true" /></div>
-              <p className="text-sm font-medium">Nenhum compromisso hoje</p>
-              <p className="mt-1 max-w-sm text-sm leading-6 text-[var(--text-muted)]">Aulas, provas, treinos, eventos e atividades da rotina aparecem aqui em ordem de horário.</p>
-              <div className="mt-3 flex flex-wrap justify-center gap-2">
-                <Link to="/agenda" className="btn-secondary">Adicionar evento</Link>
-                <Link to="/planejamento" className="btn-ghost">Montar rotina</Link>
-              </div>
-            </div>
-          ) : (
-            <ol className="mt-4 space-y-1">
-              {timeline.map((entry, idx) => {
-                const isNow = nowMin >= entry.start && nowMin < entry.end && entry.tone === 'routine';
-                const isPast = entry.end <= nowMin;
-                const statusLabel = entry.status === 'done' ? 'Feita' : entry.status === 'skipped' ? 'Ignorada' : entry.status === 'postponed' ? 'Adiada' : null;
-                return (
-                  <li key={entry.key} className={cn('grid grid-cols-[54px_18px_1fr] items-start gap-2 rounded-[12px] py-2.5 transition-colors', isNow && 'bg-[var(--accent-soft)] px-2 -mx-2', isPast && !isNow && 'opacity-60')}>
-                    <div className="pt-0.5 text-xs font-semibold tabular text-[var(--text-muted)]">
-                      {entry.start >= 24 * 60 ? 'Dia' : fmtMin(entry.start)}
-                      {entry.end < 24 * 60 && entry.end > entry.start && <span className="block text-[10px] font-normal text-[var(--text-soft)]">até {fmtMin(entry.end)}</span>}
-                    </div>
-                    <div className="flex flex-col items-center pt-1">
-                      <span
-                        className="h-2.5 w-2.5 rounded-full ring-4 ring-[var(--bg-elev)]"
-                        style={{ background: entry.tone === 'routine' ? 'var(--accent)' : 'var(--info)' }}
-                        aria-hidden="true"
-                      />
-                      {idx < timeline.length - 1 && <span className="mt-1 h-full min-h-[26px] w-px flex-1 bg-[var(--border)]" aria-hidden="true" />}
-                    </div>
-                    <div className="min-w-0 pb-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-medium">{entry.title}</p>
-                        {isNow && <span className="badge badge-ok">Agora</span>}
-                        {entry.tone === 'routine' && statusLabel && (
-                          <span className={cn('badge', entry.status === 'done' ? 'badge-ok' : entry.status === 'skipped' ? 'badge-neutral' : 'badge-warn')}>{statusLabel}</span>
-                        )}
-                      </div>
-                      <p className="mt-0.5 text-xs leading-5 text-[var(--text-muted)]">{entry.subtitle}</p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </section>
-
-        <section className="space-y-4">
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="section-title">Prioridades</p>
-              <h2 className="mt-1.5 text-lg font-semibold tracking-[-0.01em]">Depois do foco</h2>
-            </div>
-            <Link to="/tarefas" className="inline-flex items-center gap-1 text-sm font-medium text-[var(--accent)] hover:underline">
-              Ver tarefas <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          {otherPriorities.length === 0 ? (
-            <div className="card flex items-start gap-3 p-5 text-sm leading-6 text-[var(--text-muted)]">
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent-muted)] text-[var(--accent)]"><Check className="h-4 w-4" aria-hidden="true" /></span>
-              <p>{focus ? 'Só essa prioridade no momento. Menos é mais.' : 'Sem prioridades pendentes. Tudo o que aparecer aqui será algo que merece atenção.'}</p>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {otherPriorities.map((t) => <PriorityRow key={t.id} task={t} today={today} onToggle={async () => { await toggleTask(t.id); }} />)}
-            </div>
-          )}
-        </section>
-      </div>
-      )}
-
-      {widgetVisible('balance') && (
-        <section id="equilibrio" aria-label="Equilíbrio das áreas" style={widgetStyle('balance')} className="card p-5 md:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <p className="section-title">Equilíbrio das áreas</p>
-              <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-                Últimos 7 dias. Nenhuma área é obrigação — só um jeito de perceber o que ficou de lado sem perceber.
+            {otherPriorities.length === 0 ? (
+              <p className="mt-2.5 flex items-start gap-2 text-[12.5px] leading-5 text-[var(--text-muted)]">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                {focus ? 'Só essa prioridade no momento. Menos é mais.' : 'Sem prioridades pendentes.'}
               </p>
-            </div>
-            <Link to="/relatorios" className="btn-ghost !min-h-8 text-xs">
-              Relatórios <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-          <ul className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {balance.map((area) => (
-              <li key={area.id}>
-                <Link
-                  to={area.to}
-                  className="flex h-full flex-col gap-1 rounded-[14px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3 transition-colors hover:border-[var(--border-strong)]"
-                  title={area.hint}
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium">{area.label}</span>
-                    <span className={cn('badge', balanceBadgeClass[area.status])}>{areaStatusLabel(area.status)}</span>
-                  </span>
-                  <span className="text-xs text-[var(--text-muted)]">
-                    {area.lastDate === null
-                      ? 'Sem registros ainda'
-                      : area.daysSince === 0
-                        ? `Feito hoje · ${area.hits7} nos últimos 7 dias`
-                        : `Há ${area.daysSince} ${area.daysSince === 1 ? 'dia' : 'dias'} · ${area.hits7} nos últimos 7 dias`}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+            ) : (
+              <div className="mt-3 space-y-2">
+                {otherPriorities.slice(0, 2).map((t) => (
+                  <PriorityRow key={t.id} task={t} today={today} onToggle={async () => { await toggleTask(t.id); }} />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       )}
 
-      {/* ------------------------------ Visão rápida -------------------------- */}
-      {widgetVisible('quick') && (
-      <section aria-label="Visão rápida" style={widgetStyle('quick')} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <QuickTile
-          to="/projetos" icon={FolderKanban} label="Projetos ativos"
-          value={String(projects.filter((p) => p.status === 'active').length)}
-          hint={projects.length === 0 ? 'Crie seu primeiro projeto' : `${projects.filter((p) => p.status === 'done').length} concluído(s)`}
-        />
-        <QuickTile
-          to="/financas" icon={Wallet} label="Saldo do mês"
-          value={(finMonth.income - finMonth.expense).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}
-          hint={finMonth.income + finMonth.expense === 0 ? 'Sem movimentações neste mês' : `Entrou ${finMonth.income.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}`}
-          tone={finMonth.income - finMonth.expense < 0 ? 'danger' : 'default'}
-          smallValue
-        />
-        <QuickTile
-          to="/lazer" icon={Gamepad2} label="Lazer"
-          value={String(leisureWishlist)}
-          hint={leisureWishlist > 0 ? 'ideia(s) para quando estiver livre' : 'Adicione algo para o tempo livre'}
-        />
-      </section>
-      )}
+      {/* ------------------------------ Mais do seu dia ---------------------- */}
+      {!isFresh && <div className="flex flex-col gap-4">
+        {!showMore ? (
+          <button
+            type="button"
+            onClick={() => setShowMore(true)}
+            aria-expanded={false}
+            aria-controls="dashboard-more"
+            className="card flex items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:border-[var(--border-strong)]"
+          >
+            <span className="min-w-0">
+              <span className="block text-[13px] font-medium">Ver mais do seu dia</span>
+              <span className="mt-0.5 block text-[11.5px] text-[var(--text-muted)]">Plano sugerido, equilíbrio das áreas, prazos e visão rápida</span>
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-soft)]" aria-hidden="true" />
+          </button>
+        ) : (
+          <div id="dashboard-more" className="flex flex-col gap-4">
+            {widgetVisible('plan') && <div style={widgetStyle('plan')}><SmartPlanCard /></div>}
 
-      {/* ------------------------------ Prazos + Módulos --------------------- */}
-      {widgetVisible('deadlines') && (
-      <div style={widgetStyle('deadlines')} className="grid gap-5 xl:grid-cols-[1.15fr_1fr]">
-        <section className="card p-5 md:p-6">
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="section-title">Trabalhos</p>
-              <h2 className="mt-1.5 text-lg font-semibold tracking-[-0.01em]">Próximos prazos</h2>
-            </div>
-            <Link to="/trabalhos" className="inline-flex items-center gap-1 text-sm font-medium text-[var(--accent)] hover:underline">
-              Ver trabalhos <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          {pendingAssignments.length === 0 ? (
-            <div className="empty-state mt-4">
-              <div className="empty-icon"><BriefcaseBusiness className="h-5 w-5" aria-hidden="true" /></div>
-              <p className="text-sm font-medium">Nenhum trabalho pendente</p>
-              <p className="mt-1 max-w-sm text-sm leading-6 text-[var(--text-muted)]">Cadastre entregas e divida em etapas pequenas para acompanhar o progresso.</p>
-              <Link to="/trabalhos" className="btn-secondary mt-3">Abrir trabalhos</Link>
-            </div>
-          ) : (
-            <div className="mt-4 space-y-2.5">
-              {pendingAssignments.slice(0, 4).map((a) => {
-                const overdue = isAssignmentOverdue(a, today);
-                const doneSteps = a.steps.filter((s) => s.completed).length;
-                const pct = a.steps.length > 0 ? Math.round((doneSteps / a.steps.length) * 100) : 0;
-                return (
-                  <Link key={a.id} to="/trabalhos" className="block rounded-[14px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5 transition-all hover:border-[var(--border-strong)] hover:bg-[var(--bg-muted)]">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">{a.title}</p>
-                        <p className="mt-1 text-xs text-[var(--text-muted)]">
-                          {a.dueDate ? `Prazo ${formatDateBR(a.dueDate)}` : 'Sem prazo'}
-                          {a.steps.length > 0 ? ` · ${doneSteps}/${a.steps.length} etapas` : ''}
-                        </p>
-                      </div>
-                      {overdue ? <span className="badge badge-danger shrink-0">Atrasado</span> : a.dueDate === today ? <span className="badge badge-warn shrink-0">Hoje</span> : null}
-                    </div>
-                    {a.steps.length > 0 && <div className="progress mt-2.5 !h-1.5"><span style={{ width: `${pct}%` }} /></div>}
+            {widgetVisible('balance') && (
+              <section id="equilibrio" aria-label="Equilíbrio das áreas" style={widgetStyle('balance')} className="card p-4 md:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Equilíbrio das áreas</h2>
+                    <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">Últimos 7 dias. Só para perceber o que ficou de lado.</p>
+                  </div>
+                  <Link to="/relatorios" className="btn-ghost !min-h-8 text-xs">
+                    Relatórios <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                </div>
+                <ul className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {balance.map((area) => (
+                    <li key={area.id}>
+                      <Link
+                        to={area.to}
+                        className="flex h-full flex-col gap-1 rounded-[12px] border border-[var(--border)] bg-[var(--bg-subtle)] p-2.5 transition-colors hover:border-[var(--border-strong)]"
+                        title={area.hint}
+                      >
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="truncate text-[13px] font-medium">{area.label}</span>
+                          <span className={cn('badge', balanceBadgeClass[area.status])}>{areaStatusLabel(area.status)}</span>
+                        </span>
+                        <span className="text-[11.5px] text-[var(--text-muted)]">
+                          {area.lastDate === null
+                            ? 'Sem registros ainda'
+                            : area.daysSince === 0
+                              ? `Feito hoje · ${area.hits7} nos últimos 7 dias`
+                              : `Há ${area.daysSince} ${area.daysSince === 1 ? 'dia' : 'dias'} · ${area.hits7} nos últimos 7 dias`}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
-        <section className="card p-5 md:p-6">
-          <div>
-            <p className="section-title">Sua rotina</p>
-            <h2 className="mt-1.5 text-lg font-semibold tracking-[-0.01em]">Atalhos do modo {LIFE_MODE_LABEL[lifeMode].toLowerCase()}</h2>
+            {widgetVisible('quick') && (
+              <section aria-label="Visão rápida" style={widgetStyle('quick')} className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <QuickTile
+                  to="/projetos" icon={FolderKanban} label="Projetos ativos"
+                  value={String(projects.filter((p) => p.status === 'active').length)}
+                  hint={projects.length === 0 ? 'Crie seu primeiro projeto' : `${projects.filter((p) => p.status === 'done').length} concluído(s)`}
+                />
+                <QuickTile
+                  to="/financas" icon={Wallet} label="Saldo do mês"
+                  value={(finMonth.income - finMonth.expense).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}
+                  hint={finMonth.income + finMonth.expense === 0 ? 'Sem movimentações neste mês' : `Entrou ${finMonth.income.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}`}
+                  tone={finMonth.income - finMonth.expense < 0 ? 'danger' : 'default'}
+                  smallValue
+                />
+                <QuickTile
+                  to="/lazer" icon={Gamepad2} label="Lazer"
+                  value={String(leisureWishlist)}
+                  hint={leisureWishlist > 0 ? 'ideia(s) para quando estiver livre' : 'Adicione algo para o tempo livre'}
+                />
+              </section>
+            )}
+
+            {widgetVisible('deadlines') && (
+              <div style={widgetStyle('deadlines')} className="grid gap-4 xl:grid-cols-[1.15fr_1fr]">
+                <section className="card p-4 md:p-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Próximos prazos</h2>
+                    <Link to="/trabalhos" className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline">
+                      Trabalhos <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </div>
+
+                  {pendingAssignments.length === 0 ? (
+                    <p className="mt-2.5 text-[12.5px] leading-5 text-[var(--text-muted)]">
+                      Nenhum trabalho pendente. <Link to="/trabalhos" className="font-medium text-[var(--accent)] hover:underline">Cadastrar entrega</Link>
+                    </p>
+                  ) : (
+                    <div className="mt-3 space-y-2">
+                      {pendingAssignments.slice(0, 3).map((a) => {
+                        const overdue = isAssignmentOverdue(a, today);
+                        const doneSteps = a.steps.filter((s) => s.completed).length;
+                        const pct = a.steps.length > 0 ? Math.round((doneSteps / a.steps.length) * 100) : 0;
+                        return (
+                          <Link key={a.id} to="/trabalhos" className="block rounded-[12px] border border-[var(--border)] bg-[var(--bg-subtle)] p-2.5 transition-all hover:border-[var(--border-strong)] hover:bg-[var(--bg-muted)]">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="truncate text-[13px] font-medium">{a.title}</p>
+                                <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
+                                  {a.dueDate ? `Prazo ${formatDateBR(a.dueDate)}` : 'Sem prazo'}
+                                  {a.steps.length > 0 ? ` · ${doneSteps}/${a.steps.length} etapas` : ''}
+                                </p>
+                              </div>
+                              {overdue ? <span className="badge badge-danger shrink-0">Atrasado</span> : a.dueDate === today ? <span className="badge badge-warn shrink-0">Hoje</span> : null}
+                            </div>
+                            {a.steps.length > 0 && <div className="progress mt-2 !h-1"><span style={{ width: `${pct}%` }} /></div>}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+
+                <section className="card p-4 md:p-5">
+                  <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Atalhos do modo {LIFE_MODE_LABEL[lifeMode].toLowerCase()}</h2>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    {modeTiles.map((t) => <ModuleTile key={t.to} to={t.to} icon={t.icon} label={t.label} hint={t.hint} />)}
+                  </div>
+                  <Link to="/menu" className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--accent)] hover:underline">
+                    Todos os módulos <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </section>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowMore(false)}
+              aria-expanded
+              aria-controls="dashboard-more"
+              className="btn-ghost self-start text-xs"
+            >
+              Mostrar menos
+            </button>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
-            {modeTiles.map((t) => <ModuleTile key={t.to} to={t.to} icon={t.icon} label={t.label} hint={t.hint} />)}
-          </div>
-          <Link to="/menu" className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline">
-            Personalizar menu e ver todos os módulos <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        </section>
-      </div>
-      )}
+        )}
+      </div>}
     </div>
   );
 }
+
 
 function fmtMin(total: number): string {
   const clamped = Math.max(0, Math.min(24 * 60, total));
