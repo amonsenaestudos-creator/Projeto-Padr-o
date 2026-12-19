@@ -36,12 +36,8 @@ jobs:
       - name: Testes
         run: npm test
 
-      - name: Build (base path do GitHub Pages)
+      - name: Build (base path do GitHub Pages + 404.html + .nojekyll)
         run: npm run build
-
-      - name: Fallback de rotas SPA (404.html)
-        # O Pages não reescreve rotas: sem isso, recarregar /tarefas daria 404.
-        run: cp dist/index.html dist/404.html
 
       - name: Configurar Pages
         uses: actions/configure-pages@v5

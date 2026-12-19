@@ -28,6 +28,13 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
+    // Aceita hosts de preview (Arena/e2b) e túneis — não altera o build.
+    allowedHosts: true,
+  },
+  preview: {
+    port: 4173,
+    host: true,
+    allowedHosts: true,
   },
   build: {
     outDir: 'dist',

@@ -4,6 +4,9 @@ Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em
 
 ## Funcionalidades
 
+- **Contexto do dia (painel)**: identifica o tipo de dia — **letivo**, **quarta-feira (chegada às 16h)**, **domingo (igreja)**, **sábado** e **férias** — e mostra um resumo curto com as prioridades daquele dia, sem encher a tela. A lista de prioridades muda conforme o contexto; dias curtos pedem menos tarefas.
+- **Equilíbrio das áreas (painel)**: cruza tarefas concluídas, hábitos, trabalhos, rotinas e projetos dos últimos 7 dias e mostra cinco áreas — **Estudos**, **Projetos e programação**, **Treino e movimento**, **Autocuidado** e **Casa e organização** — com o status *Em dia*, *Pedindo atenção* ou *Negligenciada*. Aparece também um aviso discreto no topo do painel. É um lembrete gentil, não uma cobrança.
+- **Rotina base pronta**: em **Dados → Importar → Usar rotina base** é possível carregar o modelo `public/rotinas/rotina-pessoal-base.json` (rotinas de aula/quarta/domingo/férias, bloqueios fixos, treinos A/B/C, hábitos, alarmes, projetos e notas), com prévia e confirmação antes de aplicar.
 - **Meu dia (painel)**: saudação dinâmica, indicadores do dia, seção **"Preciso da sua atenção"** com fatos reais (atrasos, conflitos de horário, prazos próximos, hábitos negligenciados, dia sobrecarregado), foco atual ("Foco agora") com concluir/adiar, captura rápida de tarefa, marcação rápida de hábitos, plano do dia inteligente, linha do tempo (rotina + agenda) e demais prioridades.
 - **Planejamento e rotinas**: rotinas por dia da semana com atividades de início/fim (foco, estudo, refeição, exercício, pausa, personalizada), pausa/retomada da rotina, registros por atividade (**Feita**, **Ignorar**, **Adiar** com novo horário), visão **Meu dia**, **Próximos 7 dias** (carga de cada dia) e **Rotinas**. A carga do dia, conflitos, períodos livres e sugestões são calculados por regras locais.
 - **Plano do dia inteligente (local)**: analisa tarefas, trabalhos, hábitos, eventos e rotinas reais e sugere blocos de foco nos horários livres entre "agora" e a hora de dormir, respeitando a duração estimada das tarefas. A sugestão é sempre revisada por você antes de salvar. Nunca altera prazos nem apaga tarefas.
@@ -33,7 +36,7 @@ Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em
 - **Glow Up** (`/glowup`): perfil de rosto/cabelo, sugestões de cortes, favoritos, próximo corte, orçamento e rotina mínima de autocuidado.
 - **Assistente local**: mini chatbot flutuante (baseado em regras, sem IA externa) que responde sobre tarefas, atrasos, agenda, notas, trabalhos, hábitos, projetos, **finanças, trilhas/habilidades, lazer e diário** usando apenas os dados salvos no aparelho.
 - **Assistente e busca global**: `Ctrl+K` (ou `/`) abre a busca em tarefas, disciplinas, notas, projetos, hábitos, eventos, trabalhos, finanças, desenvolvimento, lazer e diário.
-- **Painel personalizável**: modo “Personalizar painel” no Meu dia permite ocultar, mostrar e reordenar as seções abaixo dos indicadores (salvo em `dash_layout`). O modo de vida (férias/letivo/personalizado) continua trocando os atalhos.
+- **Painel personalizável**: modo “Personalizar painel” no Meu dia permite ocultar, mostrar e reordenar as seções abaixo dos indicadores (incluindo **Equilíbrio das áreas**; salvo em `dash_layout`). O modo de vida (férias/letivo/personalizado) continua trocando os atalhos.
 - **Menu personalizável**: menu lateral agrupado em seções recolhíveis; `/menu` tem busca de módulos e botão de olho para ocultar/mostrar do menu lateral (nada é apagado).
 
 ## Interface
@@ -41,6 +44,7 @@ Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em
 - Layout desktop com barra lateral fixa e layout **mobile-first** com navegação inferior (Início, Tarefas, Rotina, Agenda, Menu), áreas seguras e alvos de toque confortáveis (≥ 44 px).
 - Temas **escuro, claro e automático (segue o sistema)** com tokens de cor semânticos, **cor de destaque personalizável** (6 opções salvas em `accent_color`), tipografia Inter, componentes consistentes (botões, campos, cartões, chips, modais, estados vazios) e respeito a `prefers-reduced-motion`.
 - Rotas: `/` (Meu dia), `/tarefas`, `/planejamento`, `/agenda`, `/bloqueios`, `/caixa`, `/projetos`, `/estudos`, `/trabalhos`, `/habitos`, `/treinos`, `/anotacoes`, `/glowup`, `/financas`, `/desenvolvimento`, `/lazer`, `/diario`, `/alarmes`, `/revisao`, `/relatorios`, `/historico`, `/dados`, `/configuracoes`, `/menu`.
+- **Formato de intercâmbio** aceita `projects` (com etapas e notas) e `fixedBlocks` além das categorias originais, e tarefas com `preferredTime`, `availableDays` e `flexibility` — tudo validado com prévia, sem criar registros duplicados.
 - **Backup completo** (`/dados`) inclui as novas tabelas (projetos, etapas, notas de projeto, caixa de entrada, bloqueios fixos, histórico e materiais). A troca via JSON/ChatGPT mantém `version: 1` para as categorias originais; use o backup para copiar/restaurar tudo entre aparelhos.
 
 ## Stack
@@ -81,12 +85,28 @@ Detalhes da configuração:
 
 - O `base` do Vite é derivado do nome do repositório durante o build no Actions (`/Projeto-Padr-o/`), então os assets funcionam no subdiretório do Pages. Localmente o `base` continua `/`.
 - O `BrowserRouter` usa `import.meta.env.BASE_URL` como `basename`, para as rotas (`/tarefas`, `/agenda`, …) funcionarem dentro desse subdiretório.
-- O build copia `dist/index.html` para `dist/404.html`: é o fallback que faz recarregar ou abrir um link direto de rota (ex.: `/Projeto-Padr-o/tarefas`) funcionar no Pages, que não reescreve rotas.
+- O build roda `scripts/postbuild.mjs`, que gera `dist/404.html` (fallback que faz recarregar ou abrir um link direto de rota, como `/Projeto-Padr-o/tarefas`, funcionar no Pages), cria `dist/.nojekyll` e confere se todos os assets do `index.html` existem — se o `base` estiver errado, o build falha em vez de publicar um site quebrado.
+- Se o app não montar (asset 404, cache antigo, JS bloqueado), o `index.html` mostra uma mensagem com botão para reabrir, em vez de ficar em branco.
 - Para gerar um build com outro caminho base: `VITE_BASE_PATH=/meu-base/ npm run build`.
 
 No navegador os dados ficam em **`localStorage`** (sql.js), ou seja, são por navegador/perfil — nada é enviado para servidores. Limpar os dados do site apaga o banco local, então use **Dados → Backup completo** antes.
 
 Pré-requisito (já configurado neste repositório): em **Settings → Pages**, a origem precisa ser **GitHub Actions**.
+
+## Rotina base (modelo importável)
+
+O arquivo [`public/rotinas/rotina-pessoal-base.json`](public/rotinas/rotina-pessoal-base.json) é um exemplo completo e realista no formato `central-rotina` v1, pensado para a rotina IFBA / Dias d'Ávila:
+
+- **Rotinas**: dia letivo (seg, ter, qui, sex), quarta-feira com chegada às 16h, domingo com igreja e revisão semanal, férias de segunda a sábado e domingo de férias (50 atividades com horários de referência).
+- **Bloqueios fixos**: aulas (07:00–12:40), saída de casa, volta (14h e 16h na quarta), igreja e sono (21:30–05:00). Os títulos são os mesmos do botão *Aplicar rotina do IFBA* em `/bloqueios`, então nada é duplicado.
+- **Treinos**: A (corpo inteiro, segunda), B (empurrar/puxar, quarta, ajustável) e C (pernas/posterior, sexta), com séries, faixas de repetição e descanso — **sem carga inventada**.
+- **Hábitos**: higiene, cabelo, quarto, mochila, sono, alongamento e água, com apenas um lembrete ligado.
+- **Tarefas**: rotinas de estudo semanais, revisão semanal de domingo e pendências sem prazo inventado.
+- **Projetos**: Central de Rotina, Pegasus XYZ, Programação e informática e Ideias futuras — com etapas.
+- **Anotações**: guia de uso, o que cadastrar em Estudos, treino em casa, Pegasus XYZ, plano de recuperação para dias ruins e lista de lazer.
+- **Disciplinas, notas e trabalhos ficam vazios de propósito**: nada de professor, nota ou prazo inventado. Esses dados são cadastrados por você em Estudos.
+
+Para usar: **Dados → Importar → Usar rotina base** (ou baixe o arquivo e importe pelo botão de arquivo). O teste `src/services/rotinaTemplate.test.ts` valida o arquivo a cada build, garantindo que ele continua importável.
 
 ## Android (Capacitor)
 

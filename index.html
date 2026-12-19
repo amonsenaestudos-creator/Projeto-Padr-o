@@ -8,9 +8,44 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="description" content="Central de Rotina — organizador pessoal inteligente, local e offline-first." />
     <title>Central de Rotina</title>
+    <style>
+      /* Só aparece se o app não carregar (JS bloqueado, asset 404, cache antigo). */
+      .boot-fallback {
+        margin: 16vh auto 0;
+        max-width: 30rem;
+        padding: 0 1.25rem;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        color: #e8ecea;
+        text-align: center;
+        line-height: 1.6;
+      }
+      .boot-fallback h1 { font-size: 1.05rem; margin: 0 0 .5rem; }
+      .boot-fallback p { font-size: .875rem; color: #a7b0ac; margin: 0 0 .75rem; }
+      .boot-fallback a { color: #74d3ae; }
+    </style>
   </head>
-  <body>
+  <body style="background: #090b0e">
     <div id="root"></div>
+    <noscript>
+      <div class="boot-fallback">
+        <h1>Central de Rotina precisa de JavaScript</h1>
+        <p>Ative o JavaScript neste navegador para abrir o aplicativo. Seus dados continuam salvos neste aparelho.</p>
+      </div>
+    </noscript>
+    <script>
+      // Se o bundle não montar (ex.: asset com caminho errado no GitHub Pages),
+      // avisa em vez de deixar a tela em branco.
+      window.setTimeout(function () {
+        var root = document.getElementById('root');
+        if (!root || root.childElementCount > 0) return;
+        root.innerHTML =
+          '<div class="boot-fallback">' +
+          '<h1>Não foi possível iniciar o app</h1>' +
+          '<p>Recarregue a página. Se continuar, confira se o endereço está completo, terminando com <strong>barra (/)</strong>.</p>' +
+          '<p><a href="./">Abrir a Central de Rotina</a></p>' +
+          '</div>';
+      }, 10000);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
