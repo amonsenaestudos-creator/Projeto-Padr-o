@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight,
-  ClipboardCheck, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Moon, Pencil, Scissors, Search, Settings, Sun, Wallet,
+  ClipboardCheck, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Moon, Pencil, Plus, Scissors, Search, Settings, Sun, Wallet,
 } from 'lucide-react';
 import { BottomNav } from '@/components/BottomNav';
 import { SearchCommand } from '@/components/SearchCommand';
 import { AssistantChat } from '@/components/AssistantChat';
+import { QuickAddSheet } from '@/components/QuickAddSheet';
 import { cn } from '@/utils/date';
 import { parseHiddenNav, toggleHiddenNav } from '@/utils/menuPrefs';
 import { parseIdentity } from '@/services/identity';
@@ -62,6 +63,7 @@ export function AppLayout() {
   const collapsedSections = parseHiddenNav(useSettingsStore((s) => s.values.nav_sections_collapsed));
   const [customizing, setCustomizing] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
 
   const toggleSection = (section: string) => {
     const next = collapsedSections.includes(section) ? collapsedSections.filter((s) => s !== section) : [...collapsedSections, section];
@@ -79,6 +81,11 @@ export function AppLayout() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearchOpen(true);
+        return;
+      }
+      if (e.key.toLowerCase() === 'n' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        setQuickOpen(true);
         return;
       }
       if (!typing && e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -255,6 +262,15 @@ export function AppLayout() {
 
               <div className="flex items-center gap-2">
                 <button
+                  onClick={() => setQuickOpen(true)}
+                  className="btn-primary !min-h-9 !px-3 text-xs"
+                  aria-label="Captura rápida"
+                  title="Captura rápida (N)"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">Nova</span>
+                </button>
+                <button
                   onClick={() => setSearchOpen(true)}
                   className="flex h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-elev)] px-2.5 text-[var(--text-muted)] transition-colors hover:text-[var(--text)] sm:px-3"
                   aria-label="Buscar em todo o aplicativo"
@@ -287,9 +303,10 @@ export function AppLayout() {
           </main>
         </div>
       </div>
-      <BottomNav />
+      <BottomNav onQuickAdd={() => setQuickOpen(true)} />
       <AssistantChat />
       <SearchCommand open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <QuickAddSheet open={quickOpen} onClose={() => setQuickOpen(false)} />
     </div>
   );
 }

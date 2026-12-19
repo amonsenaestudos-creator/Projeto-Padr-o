@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Loader2, Sparkles, X } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settingsStore';
 import {
-  AVATARS, DENSITIES, GREETING_TONES, applyDensity, greetingFor, parseIdentity,
-  type Density, type GreetingTone,
+  AVATARS, DENSITIES, GREETING_TONES, UI_STYLES, applyDensity, applyUiStyle, greetingFor, parseIdentity,
+  type Density, type GreetingTone, type UiStyle,
 } from '@/services/identity';
 import { cn } from '@/utils/date';
 
@@ -66,6 +66,7 @@ export function IdentityCard({ variant = 'settings' }: Props) {
   const changeTone = async (tone: GreetingTone) => { await save('greeting_tone', tone); };
   const changeAvatar = async (avatar: string) => { await save('user_avatar', avatar); };
   const changeDensity = async (density: Density) => { applyDensity(density); await save('ui_density', density); };
+  const changeStyle = async (style: UiStyle) => { applyUiStyle(style); await save('ui_style', style); };
 
   const preview = useMemo(() => {
     const base = greetingFor(identity.tone);
@@ -163,6 +164,24 @@ export function IdentityCard({ variant = 'settings' }: Props) {
             ))}
           </div>
           <p className="mt-1.5 text-[11px] text-[var(--text-soft)]">Exemplo agora: “{preview}”.</p>
+        </div>
+
+        <div>
+          <span className="label">Estilo visual</span>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Estilo visual">
+            {UI_STYLES.map((option) => (
+              <button
+                key={option.value} type="button"
+                onClick={() => void changeStyle(option.value)}
+                aria-pressed={identity.style === option.value}
+                title={option.description}
+                className={cn('chip !min-h-8 !px-3 !text-xs', identity.style === option.value && 'chip-active')}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[11px] text-[var(--text-soft)]">“Aurora” usa gradientes e cartões de vidro; “Sereno” deixa tudo liso.</p>
         </div>
 
         <div>

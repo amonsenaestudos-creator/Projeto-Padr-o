@@ -13,13 +13,14 @@
     "Finanças apenas manuais, sem integração bancária; saldo é calculado das transações.",
     "Notas escolares seguem o padrão SUAP/IFBA: 3 unidades, normalmente 3 avaliações de 10 por unidade; nota não avaliada fica nula (nunca zero inventado).",
     "Tarefas de projeto continuam sendo as mesmas tarefas da lista geral (tasks.project_id), sem duplicar registros.",
-    "Tarefas recorrentes e atividades de rotina de hoje podem ser marcadas como feitas automaticamente quando o horário passa além do limite configurado; tarefas comuns nunca são alteradas sozinhas."
+    "Tarefas recorrentes e atividades de rotina de hoje podem ser marcadas como feitas automaticamente quando o horário passa além do limite configurado; tarefas comuns nunca são alteradas sozinhas.",
+    "Captura em até dois toques, sempre na zona do polegar no celular."
   ],
   "routes": [
     {
       "path": "/",
       "name": "Meu dia",
-      "description": "Painel dinâmico com avatar e saudação personalizada, KPIs, alertas, foco/captura, plano sugerido, agenda/rotina, prazos e atalhos; seções personalizáveis (ocultar/reordenar)."
+      "description": "Painel com herói em gradiente (avatar, saudação, anel de progresso e pílulas do dia), KPIs, alertas, foco/captura, plano sugerido, agenda/rotina, prazos e atalhos; seções personalizáveis."
     },
     {
       "path": "/tarefas",
@@ -129,7 +130,7 @@
     {
       "path": "/configuracoes",
       "name": "Configurações",
-      "description": "Tema, cor de destaque, identidade (nome, avatar, tom da saudação, frase e densidade), início do dia, hora de dormir, médias mínimas, notificações, conexões opcionais (clima, feriados, câmbio) e backup."
+      "description": "Tema, cor de destaque, identidade (nome, avatar, tom da saudação, frase e densidade), início do dia, hora de dormir, médias mínimas, notificações, conexões opcionais (clima, feriados, câmbio) e backup. Inclui estilo visual Aurora/Sereno."
     },
     {
       "path": "/menu",
@@ -737,7 +738,8 @@
     "greeting_tone": "auto | direto | leve — tom da saudação",
     "ui_density": "comfortable | compact — densidade da interface",
     "profile_onboarded": "true | false — se a pessoa já personalizou (ou adiou)",
-    "integration_currency": "true | false — câmbio informativo em Finanças (AwesomeAPI)"
+    "integration_currency": "true | false — câmbio informativo em Finanças (AwesomeAPI)",
+    "ui_style": "aurora | calm — estilo visual (gradientes/vidro ou superfícies lisas)"
   },
   "exchangeFormat": {
     "description": "Formato para exportar/importar dados de organização via JSON e ChatGPT (Importar do ChatGPT).",

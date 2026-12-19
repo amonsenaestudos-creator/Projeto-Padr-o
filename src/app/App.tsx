@@ -29,7 +29,7 @@ import { JournalPage } from '@/pages/JournalPage';
 import { db, STORAGE_WARNING_EVENT } from '@/database/database';
 import { useAppStore } from '@/stores/appStore';
 import { applyAccent } from '@/utils/accent';
-import { applyDensity, parseIdentity } from '@/services/identity';
+import { applyDensity, applyUiStyle, parseIdentity } from '@/services/identity';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useTaskStore } from '@/stores/taskStore';
 import { useFixedBlockStore } from '@/stores/fixedBlockStore';
@@ -48,6 +48,7 @@ export function App() {
   const loadTasks = useTaskStore((s) => s.load);
   const accentColor = useSettingsStore((s) => s.values.accent_color);
   const density = useSettingsStore((s) => s.values.ui_density);
+  const uiStyle = useSettingsStore((s) => s.values.ui_style);
   const [slowInit, setSlowInit] = useState(false);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
 
@@ -65,8 +66,10 @@ export function App() {
   }, [accentColor]);
 
   useEffect(() => {
-    applyDensity(parseIdentity({ ui_density: density }).density);
-  }, [density]);
+    const identity = parseIdentity({ ui_density: density, ui_style: uiStyle });
+    applyDensity(identity.density);
+    applyUiStyle(identity.style);
+  }, [density, uiStyle]);
 
   useEffect(() => {
     useAppStore.getState().setTheme(theme);

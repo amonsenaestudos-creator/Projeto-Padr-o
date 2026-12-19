@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyDensity, firstName, greetingFor, greetingLine, initialsFrom, parseIdentity } from './identity';
+import { applyDensity, applyUiStyle, firstName, greetingFor, greetingLine, initialsFrom, parseIdentity } from './identity';
 
 const morning = new Date(2026, 11, 19, 8, 0, 0);
 const afternoon = new Date(2026, 11, 19, 15, 0, 0);
@@ -28,9 +28,19 @@ describe('identidade · leitura das preferências', () => {
   });
 
   it('cai no padrão quando o valor é desconhecido', () => {
-    const identity = parseIdentity({ greeting_tone: 'irônico', ui_density: 'gigante' });
+    const identity = parseIdentity({ greeting_tone: 'irônico', ui_density: 'gigante', ui_style: 'neon' });
     expect(identity.tone).toBe('auto');
     expect(identity.density).toBe('comfortable');
+    expect(identity.style).toBe('aurora');
+  });
+
+  it('respeita o estilo visual sereno', () => {
+    const identity = parseIdentity({ ui_style: 'calm' });
+    expect(identity.style).toBe('calm');
+    applyUiStyle(identity.style);
+    expect(document.documentElement.dataset.style).toBe('calm');
+    applyUiStyle('aurora');
+    expect(document.documentElement.dataset.style).toBe('aurora');
   });
 });
 

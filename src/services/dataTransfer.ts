@@ -801,7 +801,7 @@ export function parseExchange(input: string | unknown): ParseResult {
       'auto_done_enabled', 'auto_done_after_minutes',
       'integration_weather', 'integration_holidays', 'integration_city', 'integration_lat', 'integration_lon',
       'integration_currency',
-      'user_avatar', 'user_tagline', 'greeting_tone', 'ui_density', 'profile_onboarded',
+      'user_avatar', 'user_tagline', 'greeting_tone', 'ui_density', 'ui_style', 'profile_onboarded',
     ]);
     const seen = new Set<string>();
     data.settings.forEach((s) => {
