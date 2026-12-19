@@ -1,4 +1,4 @@
-﻿# Central de Rotina
+# Central de Rotina
 
 Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em clareza e uso amigável para pessoas com TDAH. Roda no navegador (PC, para teste/desenvolvimento) e como app Android via Capacitor.
 
@@ -70,6 +70,23 @@ Verificação de tipos e testes:
 npm run lint
 npm run test
 ```
+
+## GitHub Pages (versão web)
+
+O app é publicado automaticamente pelo workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) a cada push na branch `main` (também pode ser disparado manualmente em **Actions → Deploy no GitHub Pages → Run workflow**).
+
+Endereço: **https://amonsenaestudos-creator.github.io/Projeto-Padr-o/**
+
+Detalhes da configuração:
+
+- O `base` do Vite é derivado do nome do repositório durante o build no Actions (`/Projeto-Padr-o/`), então os assets funcionam no subdiretório do Pages. Localmente o `base` continua `/`.
+- O `BrowserRouter` usa `import.meta.env.BASE_URL` como `basename`, para as rotas (`/tarefas`, `/agenda`, …) funcionarem dentro desse subdiretório.
+- O build copia `dist/index.html` para `dist/404.html`: é o fallback que faz recarregar ou abrir um link direto de rota (ex.: `/Projeto-Padr-o/tarefas`) funcionar no Pages, que não reescreve rotas.
+- Para gerar um build com outro caminho base: `VITE_BASE_PATH=/meu-base/ npm run build`.
+
+No navegador os dados ficam em **`localStorage`** (sql.js), ou seja, são por navegador/perfil — nada é enviado para servidores. Limpar os dados do site apaga o banco local, então use **Dados → Backup completo** antes.
+
+Pré-requisito (já configurado neste repositório): em **Settings → Pages**, a origem precisa ser **GitHub Actions**.
 
 ## Android (Capacitor)
 
