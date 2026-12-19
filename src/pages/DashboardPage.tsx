@@ -17,6 +17,8 @@ import { getDashboardTasks } from '@/services/priorities';
 import { isAssignmentDone, isAssignmentOverdue } from '@/services/assignments';
 import { buildAttentionItems, evaluateDayLoad, expandRoutineDay, type AttentionItem, type AttentionKind } from '@/services/routineEngine';
 import { isScheduledOn } from '@/services/habits';
+import { describeDayContext } from '@/services/dayContext';
+import { areaStatusLabel, areasNeedingAttention, computeAreaBalance, type AreaStatus } from '@/services/balance';
 import { cn, formatDateBR, getGreeting, todayISO, weekdayName } from '@/utils/date';
 import { LIFE_MODE_HINT, LIFE_MODE_LABEL, parseLifeMode, type LifeMode } from '@/utils/menuPrefs';
 import { categoryLabel } from '@/utils/labels';
@@ -26,11 +28,12 @@ const eventTypeLabel: Record<string, string> = {
   class: 'Aula', exam: 'Prova', assignment: 'Trabalho', appointment: 'Compromisso', workout: 'Treino', personal: 'Pessoal', other: 'Evento',
 };
 
-type DashWidgetId = 'quick' | 'attention' | 'focus' | 'plan' | 'timeline' | 'deadlines';
+type DashWidgetId = 'quick' | 'attention' | 'focus' | 'balance' | 'plan' | 'timeline' | 'deadlines';
 const DASH_WIDGETS: Array<{ id: DashWidgetId; label: string; hint: string }> = [
   { id: 'quick', label: 'Visão rápida', hint: 'Hábitos, projetos, saldo do mês e lazer' },
   { id: 'attention', label: 'Preciso da sua atenção', hint: 'Atrasos, prazos, conflitos e pendências' },
   { id: 'focus', label: 'Foco agora + captura rápida', hint: 'Prioridade do momento e adicionar tarefa' },
+  { id: 'balance', label: 'Equilíbrio das áreas', hint: 'Estudo, projetos, treino, autocuidado e casa — o que ficou de lado' },
   { id: 'plan', label: 'Plano sugerido do dia', hint: 'Blocos livres com bloqueios fixos respeitados' },
   { id: 'timeline', label: 'Agenda e rotina de hoje', hint: 'Linha do tempo e próximas prioridades' },
   { id: 'deadlines', label: 'Próximos prazos e atalhos', hint: 'Trabalhos, atalhos do modo e menu' },
@@ -49,6 +52,13 @@ function parseDashLayout(raw: string | undefined): { order: DashWidgetId[]; hidd
     return { order: [...DASH_WIDGET_IDS], hidden: [] };
   }
 }
+
+const balanceBadgeClass: Record<AreaStatus, string> = {
+  ok: 'badge-ok',
+  atencao: 'badge-warn',
+  negligenciada: 'badge-danger',
+  'sem-dados': 'badge-neutral',
+};
 
 const attentionIcon: Record<AttentionKind, typeof CircleAlert> = {
   conflict: TriangleAlert, overload: Flame, overdue: CircleAlert, deadline: Clock, assignment: BriefcaseBusiness,
@@ -110,6 +120,8 @@ export function DashboardPage() {
         ];
 
   const [now, setNow] = useState(new Date());
+  // Evita mostrar o convite de primeiros passos antes das stores carregarem.
+  const [booted, setBooted] = useState(false);
   const [customizing, setCustomizing] = useState(false);
   const dashLayout = useMemo(() => parseDashLayout(values.dash_layout), [values.dash_layout]);
   const saveLayout = (next: { order: DashWidgetId[]; hidden: DashWidgetId[] }) => {
@@ -160,6 +172,11 @@ export function DashboardPage() {
     return () => window.clearInterval(t);
   }, []);
 
+  useEffect(() => {
+    const t = window.setTimeout(() => setBooted(true), 900);
+    return () => window.clearTimeout(t);
+  }, []);
+
   const today = todayISO();
 
   useEffect(() => {
@@ -171,6 +188,7 @@ export function DashboardPage() {
   }, [today, loadEvents, loadAssignments, loadHabits, loadRoutines]);
 
   const dashboard = useMemo(() => getDashboardTasks(tasks, today), [tasks, today]);
+  const dayContext = useMemo(() => describeDayContext({ date: today, lifeMode }), [today, lifeMode]);
   const todaysLogs = routineDate === today ? routineLogs : [];
   const dayLoad = useMemo(
     () => evaluateDayLoad({ date: today, routines, routineLogs: todaysLogs, events: allEvents, dayStart: values.day_start || '06:00', sleepTime: values.sleep_time || '22:30' }),
@@ -183,6 +201,12 @@ export function DashboardPage() {
     }),
     [today, now, tasks, assignments, allEvents, habits, routines, todaysLogs, values.day_start, values.sleep_time],
   );
+
+  const balance = useMemo(
+    () => computeAreaBalance({ today, tasks, habits, assignments, projects, routines, routineLogs: todaysLogs }),
+    [today, tasks, habits, assignments, projects, routines, todaysLogs],
+  );
+  const attentionAreas = useMemo(() => areasNeedingAttention(balance), [balance]);
 
   const todayEvents = useMemo(
     () => allEvents.filter((e) => e.startDate === today).sort((a, b) => (a.startTime ?? '99').localeCompare(b.startTime ?? '99')),
@@ -302,6 +326,47 @@ export function DashboardPage() {
           </Link>
         </div>
       </header>
+
+      {/* ---------------------- Contexto do dia (aula/quarta/domingo/férias) */}
+      <section
+        aria-label="Contexto do dia"
+        className="rounded-[18px] border border-[color-mix(in_srgb,var(--accent)_22%,var(--border))] bg-[linear-gradient(120deg,color-mix(in_srgb,var(--accent)_8%,var(--bg-elev)),var(--bg-elev)_70%)] p-4 md:p-5"
+      >
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="badge badge-info">{dayContext.label}</span>
+          <p className="min-w-0 flex-1 text-sm leading-6 text-[var(--text-muted)]">{dayContext.summary}</p>
+        </div>
+        <ul className="mt-3 flex flex-wrap gap-1.5">
+          {dayContext.priorities.slice(0, 4).map((item) => (
+            <li key={item} className="chip !min-h-8 !cursor-default !px-3 !text-xs">{item}</li>
+          ))}
+        </ul>
+        {attentionAreas.length > 0 && (
+          <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">
+            <span className="text-warn">Pedindo atenção:</span>{' '}
+            {attentionAreas.slice(0, 3).map((a) => a.label).join(' · ')} — detalhes em{' '}
+            <a href="#equilibrio" className="underline decoration-dotted underline-offset-2">Equilíbrio das áreas</a>.
+          </p>
+        )}
+      </section>
+
+      {booted && tasks.length === 0 && habits.length === 0 && routines.length === 0 && projects.length === 0 && (
+        <section aria-label="Primeiros passos" className="card border-[color-mix(in_srgb,var(--accent)_24%,var(--border))] p-5 md:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="section-title">Primeiros passos</p>
+              <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">Tudo começa carregando sua rotina</h2>
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
+                Em <strong>Dados → Importar → Usar rotina base</strong> existe um modelo pronto com a rotina de aula, quarta-feira,
+                domingo e férias, treinos A/B/C, hábitos, alarmes e projetos. Você vê a prévia antes de aplicar e pode editar tudo depois.
+              </p>
+            </div>
+            <Link to="/dados" className="btn-primary shrink-0">
+              <Sparkles className="h-4 w-4" aria-hidden="true" /> Carregar rotina base
+            </Link>
+          </div>
+        </section>
+      )}
 
       {customizing && (
         <section id="dashboard-customize" className="card order-1 space-y-3 p-5" aria-label="Personalizar widgets do painel">
@@ -528,6 +593,45 @@ export function DashboardPage() {
           </div>
         </section>
       </div>
+      )}
+
+      {widgetVisible('balance') && (
+        <section id="equilibrio" aria-label="Equilíbrio das áreas" style={widgetStyle('balance')} className="card p-5 md:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="section-title">Equilíbrio das áreas</p>
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
+                Últimos 7 dias. Nenhuma área é obrigação — só um jeito de perceber o que ficou de lado sem perceber.
+              </p>
+            </div>
+            <Link to="/relatorios" className="btn-ghost !min-h-8 text-xs">
+              Relatórios <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {balance.map((area) => (
+              <li key={area.id}>
+                <Link
+                  to={area.to}
+                  className="flex h-full flex-col gap-1 rounded-[14px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3 transition-colors hover:border-[var(--border-strong)]"
+                  title={area.hint}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium">{area.label}</span>
+                    <span className={cn('badge', balanceBadgeClass[area.status])}>{areaStatusLabel(area.status)}</span>
+                  </span>
+                  <span className="text-xs text-[var(--text-muted)]">
+                    {area.lastDate === null
+                      ? 'Sem registros ainda'
+                      : area.daysSince === 0
+                        ? `Feito hoje · ${area.hits7} nos últimos 7 dias`
+                        : `Há ${area.daysSince} ${area.daysSince === 1 ? 'dia' : 'dias'} · ${area.hits7} nos últimos 7 dias`}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {widgetVisible('plan') && <div style={widgetStyle('plan')}><SmartPlanCard /></div>}

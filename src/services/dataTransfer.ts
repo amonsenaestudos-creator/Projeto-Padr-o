@@ -14,16 +14,17 @@ export const EXCHANGE_SOURCE = 'central-de-rotina';
 
 export type CategoryKey =
   | 'tasks' | 'assignments' | 'events' | 'habits' | 'routines' | 'subjects'
-  | 'notes' | 'workouts' | 'alarms' | 'planBlocks' | 'settings';
+  | 'notes' | 'workouts' | 'alarms' | 'planBlocks' | 'projects' | 'fixedBlocks' | 'settings';
 
 export const CATEGORY_KEYS: CategoryKey[] = [
-  'tasks', 'assignments', 'events', 'habits', 'routines', 'subjects', 'notes', 'workouts', 'alarms', 'planBlocks', 'settings',
+  'tasks', 'assignments', 'events', 'habits', 'routines', 'subjects', 'notes', 'workouts', 'alarms', 'planBlocks',
+  'projects', 'fixedBlocks', 'settings',
 ];
 
 export const CATEGORY_LABEL: Record<CategoryKey, string> = {
   tasks: 'Tarefas', assignments: 'Trabalhos', events: 'Eventos', habits: 'Hábitos', routines: 'Rotinas',
   subjects: 'Disciplinas e notas', notes: 'Anotações', workouts: 'Treinos', alarms: 'Alarmes',
-  planBlocks: 'Blocos do plano', settings: 'Preferências',
+  planBlocks: 'Blocos do plano', projects: 'Projetos', fixedBlocks: 'Bloqueios fixos', settings: 'Preferências',
 };
 
 export type ExchangeScope = 'all' | 'tasks' | 'routines' | 'habits' | 'events' | 'academic' | 'period';
@@ -200,6 +201,7 @@ export interface NTask {
   ref: string | null; key: string; title: string; description: string; category: TaskCategory; priority: Priority;
   status: TaskStatus; dueDate: string | null; dueTime: string | null; repeatRule: RepeatRule; repeatDays: number[] | null;
   reminderMinutes: number | null; estimatedMinutes: number | null; subtasks: NSubtask[];
+  preferredTime: string | null; availableDays: number[] | null; flexibility: 'fixed' | 'flexible';
 }
 export interface NAssignment {
   ref: string | null; key: string; title: string; subjectName: string; description: string; teacherName: string;
@@ -235,10 +237,21 @@ export interface NWorkout {
 }
 export interface NAlarm { ref: string | null; key: string; label: string; time: string; weekdays: number[] | null; enabled: boolean; vibrate: boolean; snoozeMinutes: number }
 export interface NPlanBlock { ref: string | null; key: string; date: string; startTime: string; endTime: string; title: string; kind: string; detail: string; done: boolean }
+export interface NProject {
+  ref: string | null; key: string; name: string; description: string; objective: string;
+  status: 'active' | 'paused' | 'done'; dueDate: string | null; color: string;
+  steps: Array<{ title: string; completed: boolean }>;
+  notes: Array<{ content: string }>;
+}
+export interface NFixedBlock {
+  ref: string | null; key: string; title: string; kind: 'class' | 'commute' | 'commitment' | 'rest' | 'unavailable' | 'custom';
+  weekdays: number[]; startTime: string; endTime: string; location: string; subjectName: string; active: boolean;
+}
 
 export interface NormalizedDataset {
   tasks: NTask[]; assignments: NAssignment[]; events: NEvent[]; habits: NHabit[]; routines: NRoutine[];
   subjects: NSubject[]; notes: NNote[]; workouts: NWorkout[]; alarms: NAlarm[]; planBlocks: NPlanBlock[];
+  projects: NProject[]; fixedBlocks: NFixedBlock[];
   settings: Array<{ key: string; value: string }>;
   provided: CategoryKey[];
 }
@@ -259,7 +272,10 @@ export interface ParseResult {
 }
 
 export function emptyDataset(): NormalizedDataset {
-  return { tasks: [], assignments: [], events: [], habits: [], routines: [], subjects: [], notes: [], workouts: [], alarms: [], planBlocks: [], settings: [], provided: [] };
+  return {
+    tasks: [], assignments: [], events: [], habits: [], routines: [], subjects: [], notes: [], workouts: [], alarms: [],
+    planBlocks: [], projects: [], fixedBlocks: [], settings: [], provided: [],
+  };
 }
 
 /* ---------------------------- chaves naturais ----------------------- */
@@ -277,6 +293,8 @@ export const noteKey = (title: string, content: string) => `${lower(title)}|${lo
 export const workoutKey = (name: string) => lower(name);
 export const alarmKey = (label: string, time: string, weekdays: number[] | null) => `${lower(label)}|${time}|${WEEKDAY_ORDER(weekdays)}`;
 export const planBlockKey = (date: string, startTime: string, title: string) => `${date}|${startTime}|${lower(title)}`;
+export const projectKey = (name: string) => lower(name);
+export const fixedBlockKey = (title: string, weekdays: number[], startTime: string) => `${lower(title)}|${WEEKDAY_ORDER(weekdays)}|${startTime}`;
 export const workoutLogKey = (workoutName: string, date: string) => `${lower(workoutName)}|${date}`;
 
 /* ---------------------------- parsing / validação ------------------- */
@@ -356,7 +374,7 @@ export function parseExchange(input: string | unknown): ParseResult {
     issues.push({ level: 'warning', category: 'file', message: 'Objeto "data" ausente — procurando listas diretamente na raiz.' });
   }
 
-  const knownListKeys: CategoryKey[] = ['tasks', 'assignments', 'events', 'habits', 'routines', 'subjects', 'notes', 'workouts', 'alarms', 'planBlocks', 'settings'];
+  const knownListKeys: CategoryKey[] = [...CATEGORY_KEYS];
   const presentKeys = knownListKeys.filter((k) => data[k] !== undefined && data[k] !== null);
   if (presentKeys.length === 0) {
     return {
@@ -409,6 +427,12 @@ export function parseExchange(input: string | unknown): ParseResult {
       repeatDays, reminderMinutes: intInRange(o.reminderMinutes ?? o.reminder_minutes, 0, 10080, null),
       estimatedMinutes: intInRange(o.estimatedMinutes ?? o.estimated_minutes ?? o.duracaoMinutos ?? o.durationMinutes, 1, 1440, null),
       subtasks,
+      preferredTime: normalizeTime(o.preferredTime ?? o.preferred_time ?? o.horarioPreferido),
+      availableDays: (() => {
+        const days = normalizeWeekdays(o.availableDays ?? o.available_days ?? o.diasDisponiveis);
+        return days && days.length > 0 ? days : null;
+      })(),
+      flexibility: str(o.flexibility ?? o.flexibilidade).toLowerCase() === 'fixed' ? 'fixed' : 'flexible',
     });
   });
 
@@ -709,9 +733,69 @@ export function parseExchange(input: string | unknown): ParseResult {
     });
   });
 
+  /* ------------------------------ projetos ---------------------------- */
+  const projectSeen = new Set<string>();
+  asArray(data.projects).forEach((item, index) => {
+    const where = { category: 'projects' as const, index };
+    if (!item || typeof item !== 'object') { issues.push({ level: 'error', ...where, message: 'Projeto não é um objeto.' }); return; }
+    const o = item as Record<string, unknown>;
+    const name = str(o.name ?? o.title ?? o.nome);
+    if (!name) { issues.push({ level: 'error', ...where, message: 'Projeto sem "name" — ignorado.' }); return; }
+    const key = projectKey(name);
+    if (projectSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Projeto duplicado no arquivo: "${name}" — ignorado.` }); return; }
+    projectSeen.add(key);
+    const statusRaw = str(o.status, 20).toLowerCase();
+    const status = statusRaw === 'paused' || statusRaw === 'pausado' ? 'paused'
+      : statusRaw === 'done' || statusRaw === 'concluido' || statusRaw === 'concluído' ? 'done' : 'active';
+    const steps = asArray(o.steps ?? o.etapas).map((step) => {
+      if (typeof step === 'string') return { title: step.trim(), completed: false };
+      const so = (step ?? {}) as Record<string, unknown>;
+      return { title: str(so.title ?? so.titulo), completed: bool(so.completed ?? so.concluida, false) };
+    }).filter((step) => step.title);
+    const notes = asArray(o.notes ?? o.anotacoes).map((note) => {
+      if (typeof note === 'string') return { content: note.trim() };
+      const no = (note ?? {}) as Record<string, unknown>;
+      return { content: str(no.content ?? no.conteudo ?? no.text, 4000) };
+    }).filter((note) => note.content);
+    dataset.projects.push({
+      ref: typeof o.ref === 'string' ? o.ref : null, key, name,
+      description: str(o.description ?? o.descricao, 2000),
+      objective: str(o.objective ?? o.objetivo, 1000),
+      status, dueDate: normalizeDate(o.dueDate ?? o.due_date ?? o.prazo),
+      color: str(o.color ?? o.cor, 30) || 'sage', steps, notes,
+    });
+  });
+
+  /* ------------------------------ bloqueios fixos --------------------- */
+  const blockSeen = new Set<string>();
+  asArray(data.fixedBlocks ?? data.blocks ?? data.fixed_blocks).forEach((item, index) => {
+    const where = { category: 'fixedBlocks' as const, index };
+    if (!item || typeof item !== 'object') { issues.push({ level: 'error', ...where, message: 'Bloqueio fixo não é um objeto.' }); return; }
+    const o = item as Record<string, unknown>;
+    const title = str(o.title ?? o.titulo);
+    if (!title) { issues.push({ level: 'error', ...where, message: 'Bloqueio fixo sem "title" — ignorado.' }); return; }
+    const startTime = normalizeTime(o.startTime ?? o.start_time ?? o.inicio);
+    const endTime = normalizeTime(o.endTime ?? o.end_time ?? o.fim);
+    if (!startTime || !endTime) { issues.push({ level: 'error', ...where, message: `Bloqueio "${title}" precisa de startTime e endTime válidos — ignorado.` }); return; }
+    if (endTime <= startTime) { issues.push({ level: 'error', ...where, message: `Bloqueio "${title}" termina antes de começar — ignorado.` }); return; }
+    const weekdays = normalizeWeekdays(o.weekdays ?? o.daysOfWeek ?? o.diasDaSemana) ?? [];
+    if (weekdays.length === 0) { issues.push({ level: 'error', ...where, message: `Bloqueio "${title}" precisa de weekdays (0=domingo…6=sábado) — ignorado.` }); return; }
+    const key = fixedBlockKey(title, weekdays, startTime);
+    if (blockSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Bloqueio duplicado no arquivo: "${title}" (${startTime}) — ignorado.` }); return; }
+    blockSeen.add(key);
+    const kindRaw = str(o.kind ?? o.tipo, 30).toLowerCase();
+    const kind = (['class', 'commute', 'commitment', 'rest', 'unavailable', 'custom'] as const).includes(kindRaw as any)
+      ? (kindRaw as NFixedBlock['kind']) : 'commitment';
+    dataset.fixedBlocks.push({
+      ref: typeof o.ref === 'string' ? o.ref : null, key, title, kind, weekdays, startTime, endTime,
+      location: str(o.location ?? o.local, 200), subjectName: str(o.subjectName ?? o.disciplina, 120),
+      active: bool(o.active ?? o.ativo, true),
+    });
+  });
+
   /* ------------------------------ preferências ------------------------ */
   if (Array.isArray(data.settings)) {
-    const allowed = new Set(['user_name', 'day_start', 'sleep_time', 'academic_min_grade', 'attendance_min_percent', 'notifications_enabled', 'sound_enabled', 'vibration_enabled']);
+    const allowed = new Set(['user_name', 'day_start', 'sleep_time', 'academic_min_grade', 'attendance_min_percent', 'notifications_enabled', 'sound_enabled', 'vibration_enabled', 'life_mode']);
     const seen = new Set<string>();
     data.settings.forEach((s) => {
       if (!s || typeof s !== 'object') return;
@@ -739,7 +823,7 @@ export interface SnapshotEntry { key: string; id: string }
 export type ExistingSnapshot = Record<CategoryKey, SnapshotEntry[]>;
 
 export async function collectSnapshot(): Promise<ExistingSnapshot> {
-  const [tasks, assignments, events, habits, routines, subjects, notes, workouts, alarms, plan, wlogs] = await Promise.all([
+  const [tasks, assignments, events, habits, routines, subjects, notes, workouts, alarms, plan, wlogs, projects, blocks] = await Promise.all([
     db.query<any>('SELECT id, title, due_date FROM tasks'),
     db.query<any>('SELECT id, title, due_date FROM assignments'),
     db.query<any>('SELECT id, title, start_date, start_time FROM events'),
@@ -751,8 +835,13 @@ export async function collectSnapshot(): Promise<ExistingSnapshot> {
     db.query<any>('SELECT id, label, time, weekdays FROM alarms'),
     db.query<any>('SELECT id, date, start_time, title FROM plan_blocks'),
     db.query<any>('SELECT wl.id, wl.date, w.name AS workout_name FROM workout_logs wl LEFT JOIN workouts w ON w.id = wl.workout_id'),
+    db.query<any>('SELECT id, name FROM projects'),
+    db.query<any>('SELECT id, title, weekdays, start_time FROM fixed_blocks'),
   ]);
-  const snap: ExistingSnapshot = { tasks: [], assignments: [], events: [], habits: [], routines: [], subjects: [], notes: [], workouts: [], alarms: [], planBlocks: [], settings: [] };
+  const snap: ExistingSnapshot = {
+    tasks: [], assignments: [], events: [], habits: [], routines: [], subjects: [], notes: [], workouts: [], alarms: [],
+    planBlocks: [], projects: [], fixedBlocks: [], settings: [],
+  };
   for (const r of tasks) snap.tasks.push({ key: taskKey(String(r.title), r.due_date ?? null), id: String(r.id) });
   for (const r of assignments) snap.assignments.push({ key: assignmentKey(String(r.title), r.due_date ?? null), id: String(r.id) });
   for (const r of events) snap.events.push({ key: eventKey(String(r.title), String(r.start_date), r.start_time ?? null), id: String(r.id) });
@@ -763,6 +852,8 @@ export async function collectSnapshot(): Promise<ExistingSnapshot> {
   for (const r of workouts) snap.workouts.push({ key: workoutKey(String(r.name)), id: String(r.id) });
   for (const r of alarms) snap.alarms.push({ key: alarmKey(String(r.label), String(r.time).slice(0, 5), normalizeWeekdays(r.weekdays)), id: String(r.id) });
   for (const r of plan) snap.planBlocks.push({ key: planBlockKey(String(r.date), String(r.start_time).slice(0, 5), String(r.title)), id: String(r.id) });
+  for (const r of projects) snap.projects.push({ key: projectKey(String(r.name)), id: String(r.id) });
+  for (const r of blocks) snap.fixedBlocks.push({ key: fixedBlockKey(String(r.title), normalizeWeekdays(r.weekdays) ?? [], String(r.start_time).slice(0, 5)), id: String(r.id) });
   for (const r of wlogs) {
     if (!r.workout_name) continue;
     snap.workouts.push({ key: workoutLogKey(String(r.workout_name), String(r.date)), id: String(r.id) });
@@ -798,7 +889,8 @@ export function itemLabel(category: CategoryKey, dataset: NormalizedDataset, ind
   switch (category) {
     case 'tasks': case 'assignments': case 'routines': case 'notes': case 'planBlocks': case 'subjects': return item.title ?? item.name;
     case 'events': return `${item.title} (${item.startDate}${item.startTime ? ` ${item.startTime}` : ''})`;
-    case 'habits': case 'workouts': return item.name;
+    case 'habits': case 'workouts': case 'projects': return item.name;
+    case 'fixedBlocks': return `${item.title} (${item.startTime}–${item.endTime})`;
     case 'alarms': return `${item.label} — ${item.time}`;
     case 'settings': return item.key;
     default: return '';
@@ -885,6 +977,18 @@ function stepInsertOps(assignmentId: string, steps: NSubtask[], ts: string): DbO
     params: [createId(), assignmentId, s.title, s.completed ? 1 : 0, i, ts, ts],
   }));
 }
+function projectStepInsertOps(projectId: string, steps: NProject['steps'], ts: string): DbOperation[] {
+  return steps.map((s, i) => ({
+    sql: 'INSERT INTO project_steps (id, project_id, title, completed, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    params: [createId(), projectId, s.title, s.completed ? 1 : 0, i, ts, ts],
+  }));
+}
+function projectNoteInsertOps(projectId: string, notes: NProject['notes'], ts: string): DbOperation[] {
+  return notes.map((n) => ({
+    sql: 'INSERT INTO project_notes (id, project_id, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+    params: [createId(), projectId, n.content, ts, ts],
+  }));
+}
 function activityInsertOps(routineId: string, activities: NRoutine['activities'], ts: string): DbOperation[] {
   return activities.map((a, i) => ({
     sql: 'INSERT INTO routine_activities (id, routine_id, title, start_time, end_time, kind, notes, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -969,7 +1073,7 @@ export async function applyImport(dataset: NormalizedDataset, plan: ImportPlan):
   }
 
   // Ordem de aplicação: configurações, disciplinas, e depois os demais registros.
-  const order: CategoryKey[] = ['settings', 'subjects', 'tasks', 'habits', 'routines', 'events', 'assignments', 'workouts', 'notes', 'alarms', 'planBlocks'];
+  const order: CategoryKey[] = ['settings', 'subjects', 'projects', 'fixedBlocks', 'tasks', 'habits', 'routines', 'events', 'assignments', 'workouts', 'notes', 'alarms', 'planBlocks'];
 
   for (const category of order) {
     if (!plan.selected.includes(category)) continue;
@@ -991,6 +1095,8 @@ export async function applyImport(dataset: NormalizedDataset, plan: ImportPlan):
         case 'workouts': ops.push({ sql: 'DELETE FROM workout_logs' }); ops.push({ sql: 'DELETE FROM workouts' }); break;
         case 'alarms': ops.push({ sql: 'DELETE FROM alarms' }); break;
         case 'planBlocks': ops.push({ sql: 'DELETE FROM plan_blocks' }); break;
+        case 'projects': ops.push({ sql: 'DELETE FROM project_steps' }); ops.push({ sql: 'DELETE FROM project_notes' }); ops.push({ sql: 'DELETE FROM projects' }); break;
+        case 'fixedBlocks': ops.push({ sql: 'DELETE FROM fixed_blocks' }); break;
         default: break;
       }
       idByKey.set(category, new Map());
@@ -1045,18 +1151,22 @@ export async function applyImport(dataset: NormalizedDataset, plan: ImportPlan):
           if (isUpdate && existingId) {
             ops.push({
               sql: `UPDATE tasks SET title = ?, description = ?, due_date = ?, due_time = ?, priority = ?, category = ?, status = ?, repeat_rule = ?, repeat_days = ?,
-                    reminder_minutes = ?, estimated_minutes = ?, completed_at = CASE WHEN ? = 'completed' THEN COALESCE(completed_at, ?) ELSE NULL END, updated_at = ? WHERE id = ?`,
+                    reminder_minutes = ?, estimated_minutes = ?, preferred_time = ?, available_days = ?, flexibility = ?,
+                    completed_at = CASE WHEN ? = 'completed' THEN COALESCE(completed_at, ?) ELSE NULL END, updated_at = ? WHERE id = ?`,
               params: [t.title, t.description, t.dueDate, t.dueTime, t.priority, t.category, t.status, t.repeatRule, t.repeatDays ? JSON.stringify(t.repeatDays) : null,
-                t.reminderMinutes, t.estimatedMinutes, t.status, ts, ts, id],
+                t.reminderMinutes, t.estimatedMinutes, t.preferredTime, t.availableDays ? JSON.stringify(t.availableDays) : null, t.flexibility,
+                t.status, ts, ts, id],
             });
             ops.push({ sql: 'DELETE FROM subtasks WHERE task_id = ?', params: [id] }, ...subtaskInsertOps(id, t.subtasks, ts));
             result.updated++;
           } else {
             ops.push({
-              sql: `INSERT INTO tasks (id, title, description, due_date, due_time, priority, category, status, repeat_rule, repeat_days, reminder_minutes, estimated_minutes, completed_at, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              sql: `INSERT INTO tasks (id, title, description, due_date, due_time, priority, category, status, repeat_rule, repeat_days,
+                    reminder_minutes, estimated_minutes, preferred_time, available_days, flexibility, completed_at, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
               params: [id, t.title, t.description, t.dueDate, t.dueTime, t.priority, t.category, t.status, t.repeatRule,
                 t.repeatDays ? JSON.stringify(t.repeatDays) : null, t.reminderMinutes, t.estimatedMinutes,
+                t.preferredTime, t.availableDays ? JSON.stringify(t.availableDays) : null, t.flexibility,
                 t.status === 'completed' ? ts : null, ts, ts],
             });
             ops.push(...subtaskInsertOps(id, t.subtasks, ts));
@@ -1253,6 +1363,50 @@ export async function applyImport(dataset: NormalizedDataset, plan: ImportPlan):
           idByKey.get('planBlocks')!.set(b.key, id);
           break;
         }
+        case 'projects': {
+          const pr = dataset.projects[change.index]!;
+          const id = isUpdate && existingId ? existingId : createId();
+          if (isUpdate && existingId) {
+            ops.push({
+              sql: 'UPDATE projects SET name = ?, description = ?, objective = ?, status = ?, due_date = ?, color = ?, updated_at = ? WHERE id = ?',
+              params: [pr.name, pr.description, pr.objective, pr.status, pr.dueDate, pr.color, ts, id],
+            });
+            ops.push({ sql: 'DELETE FROM project_steps WHERE project_id = ?', params: [id] });
+            ops.push({ sql: 'DELETE FROM project_notes WHERE project_id = ?', params: [id] });
+            result.updated++;
+          } else {
+            ops.push({
+              sql: 'INSERT INTO projects (id, name, description, objective, status, due_date, color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+              params: [id, pr.name, pr.description, pr.objective, pr.status, pr.dueDate, pr.color, ts, ts],
+            });
+            result.added++;
+          }
+          ops.push(...projectStepInsertOps(id, pr.steps, ts), ...projectNoteInsertOps(id, pr.notes, ts));
+          idByKey.get('projects')!.set(pr.key, id);
+          break;
+        }
+        case 'fixedBlocks': {
+          const fb = dataset.fixedBlocks[change.index]!;
+          const id = isUpdate && existingId ? existingId : createId();
+          const subjectId = resolveSubject(fb.subjectName, false);
+          const weekdays = JSON.stringify(fb.weekdays);
+          if (isUpdate && existingId) {
+            ops.push({
+              sql: 'UPDATE fixed_blocks SET title = ?, kind = ?, weekdays = ?, start_time = ?, end_time = ?, location = ?, subject_id = ?, active = ?, updated_at = ? WHERE id = ?',
+              params: [fb.title, fb.kind, weekdays, fb.startTime, fb.endTime, fb.location, subjectId, fb.active ? 1 : 0, ts, id],
+            });
+            result.updated++;
+          } else {
+            ops.push({
+              sql: `INSERT INTO fixed_blocks (id, title, kind, weekdays, start_time, end_time, location, subject_id, active, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              params: [id, fb.title, fb.kind, weekdays, fb.startTime, fb.endTime, fb.location, subjectId, fb.active ? 1 : 0, ts, ts],
+            });
+            result.added++;
+          }
+          idByKey.get('fixedBlocks')!.set(fb.key, id);
+          break;
+        }
         default: break;
       }
     }
@@ -1317,6 +1471,9 @@ export async function buildExportData(opts: ExportOptions): Promise<Record<strin
         dueDate: r.due_date ?? null, dueTime: r.due_time ?? null, estimatedMinutes: r.estimated_minutes ?? null,
         repeatRule: r.repeat_rule ?? 'none', repeatDays: parseJsonArray(r.repeat_days).length ? parseJsonArray(r.repeat_days) : null,
         reminderMinutes: r.reminder_minutes ?? null, completedAt: r.completed_at ?? null,
+        preferredTime: r.preferred_time ?? null,
+        availableDays: parseJsonArray(r.available_days).length ? parseJsonArray(r.available_days) : null,
+        flexibility: r.flexibility ?? 'flexible',
         subtasks: (byTask.get(String(r.id)) ?? []).map((s) => ({ title: s.title, completed: Number(s.completed) === 1 })),
       }));
   }
@@ -1387,6 +1544,28 @@ export async function buildExportData(opts: ExportOptions): Promise<Record<strin
       activities: acts.filter((a) => String(a.routine_id) === String(r.id)).map((a) => ({
         title: a.title, startTime: String(a.start_time).slice(0, 5), endTime: String(a.end_time).slice(0, 5), kind: a.kind ?? 'custom', notes: a.notes ?? '',
       })),
+    }));
+  }
+
+  if (wants('projects')) {
+    const projects = await db.query<any>('SELECT * FROM projects ORDER BY created_at ASC');
+    const steps = await db.query<any>('SELECT * FROM project_steps ORDER BY sort_order ASC, created_at ASC');
+    const pnotes = await db.query<any>('SELECT * FROM project_notes ORDER BY created_at ASC');
+    data.projects = projects.map((pr) => ({
+      ref: String(pr.id), name: pr.name, description: pr.description ?? '', objective: pr.objective ?? '',
+      status: pr.status ?? 'active', dueDate: pr.due_date ?? null, color: pr.color ?? 'sage',
+      steps: steps.filter((s) => String(s.project_id) === String(pr.id)).map((s) => ({ title: s.title, completed: Number(s.completed) === 1 })),
+      notes: pnotes.filter((n) => String(n.project_id) === String(pr.id)).map((n) => ({ content: n.content ?? '' })),
+    }));
+  }
+
+  if (wants('fixedBlocks')) {
+    const rows = await db.query<any>('SELECT * FROM fixed_blocks ORDER BY start_time ASC, title ASC');
+    data.fixedBlocks = rows.map((b) => ({
+      ref: String(b.id), title: b.title, kind: b.kind ?? 'commitment', weekdays: parseJsonArray(b.weekdays),
+      startTime: String(b.start_time).slice(0, 5), endTime: String(b.end_time).slice(0, 5),
+      location: b.location ?? '', subjectName: b.subject_id ? subjectNames.get(String(b.subject_id)) ?? '' : '',
+      active: Number(b.active) === 1,
     }));
   }
 
@@ -1495,6 +1674,10 @@ export function datasetToCsv(data: Record<string, unknown[]>): string {
   }
   for (const a of (data.alarms as any[] ?? [])) push(['Alarme', a.label, '', a.time, '', '', a.enabled ? 'ativo' : 'desativado', 'alarme', (a.weekdays ?? []).join(',') || 'uma vez']);
   for (const b of (data.planBlocks as any[] ?? [])) push(['Plano', b.title, b.date, b.startTime, b.endTime, '', b.done ? 'concluído' : 'pendente', b.kind, b.detail ?? '']);
+  for (const pr of (data.projects as any[] ?? [])) {
+    push(['Projeto', pr.name, '', '', '', '', pr.status ?? '', 'projeto', [pr.objective, ...(pr.steps ?? []).map((s: any) => `${s.completed ? '[x]' : '[ ]'} ${s.title}`)].filter(Boolean).join(' | ')]);
+  }
+  for (const fb of (data.fixedBlocks as any[] ?? [])) push(['Bloqueio fixo', fb.title, '', fb.startTime, fb.endTime, '', fb.active === false ? 'inativo' : 'ativo', fb.kind, [(fb.weekdays ?? []).join(','), fb.location].filter(Boolean).join(' | ')]);
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
 
@@ -1515,7 +1698,10 @@ FORMATO:
     "assignments": [{ "title": "texto obrigatório", "subjectName": "nome da disciplina ou vazio", "dueDate": "AAAA-MM-DD ou null", "priority": "low|medium|high|urgent", "status": "not_started|in_progress|waiting|review|completed|delivered", "steps": [{ "title": "texto", "completed": false }] }],
     "subjects": [{ "name": "texto obrigatório", "teacherName": "", "minGrade": 6, "grades": [{ "name": "texto (ex.: Prova 1)", "score": 8.5 ou null, "maxScore": 10, "weight": 1, "unit": "1ª Unidade|2ª Unidade|3ª Unidade|" }] }],
     "notes": [{ "title": "texto obrigatório", "content": "", "tags": [] }],
-    "workouts": [{ "name": "texto obrigatório", "weekday": 1, "exercises": [{ "name": "texto", "setsCount": 3, "reps": "10", "weight": "20kg" }] }]
+    "workouts": [{ "name": "texto obrigatório", "weekday": 1, "exercises": [{ "name": "texto", "setsCount": 3, "reps": "10", "weight": "20kg" }] }],
+    "projects": [{ "name": "texto obrigatório", "objective": "", "status": "active|paused|done", "steps": [{ "title": "texto", "completed": false }] }],
+    "fixedBlocks": [{ "title": "texto obrigatório (ex.: Aulas no IFBA)", "kind": "class|commute|commitment|rest|unavailable|custom", "weekdays": [1,2,3,4,5], "startTime": "HH:mm", "endTime": "HH:mm", "location": "" }],
+    "alarms": [{ "label": "texto obrigatório", "time": "HH:mm", "weekdays": [1,2,3,4,5], "enabled": true, "vibrate": true, "snoozeMinutes": 5 }]
   }
 }
 
@@ -1528,7 +1714,11 @@ REGRAS IMPORTANTES:
 - Evite duplicar: uma tarefa é identificada por title + dueDate; um evento por title + startDate + startTime; uma disciplina por name; um hábito por name; um trabalho por title + dueDate.
 - Notas escolares no IFBA seguem o padrão SUAP: 3 unidades, normalmente 3 avaliações de 10,0 por unidade. Use "unit": "1ª Unidade", "2ª Unidade" ou "3ª Unidade" e "maxScore": 10. Se a nota ainda não existir, use "score": null (nunca 0 inventado).
 - Provas e entregas com data podem ser listadas também em "events" (type "exam" ou "assignment"); trabalhos detalhados ficam em "assignments".
-- Tarefas: dueDate sem dueTime quando o horário não importar; estimatedMinutes é um número inteiro em minutos (ex.: 30).
+- Tarefas: dueDate sem dueTime quando o horário não importar; estimatedMinutes é um número inteiro em minutos (ex.: 30). Opcionais de planejamento: "preferredTime" (HH:mm), "availableDays" ([0-6]) e "flexibility" ("fixed" = só no horário preferido, "flexible" = o planejador escolhe).
+- Compromissos semanais (aulas, transporte, igreja, treino) vão em "fixedBlocks" ou em "routines"; não crie eventos de uma única data para eles.
+- Projetos vão em "projects", com etapas em "steps". Não invente prazos de projeto. Opcionais de planejamento: \"preferredTime\" (HH:mm), \"availableDays\" ([0-6]) e \"flexibility\" (\"fixed\" só no horário preferido, \"flexible\" para o planejador escolher).
+- Compromissos semanais (aulas, transporte, igreja, treino) vão em \"fixedBlocks\" ou em \"routines\"; não crie eventos de uma única data para eles.
+- Projetos vão em \"projects\" com etapas em \"steps\". Não invente prazos.
 - Não use markdown, comentários, chaves extras ou texto fora do JSON.`;
 
 export function buildChatGPTPrompt(dataset: Record<string, unknown[]>, request: string, scopeLabel: string): string {

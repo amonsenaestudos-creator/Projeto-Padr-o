@@ -1,7 +1,7 @@
 {
   "app": "Central de Rotina",
   "manifestVersion": 1,
-  "updatedAt": "2026-12-18",
+  "updatedAt": "2026-12-19",
   "description": "Central pessoal de organização para estudo, projetos, saúde, finanças e tempo livre. Funciona offline-first (SQLite local no Android / sql.js no navegador), sem conta, sem nuvem e sem IA externa embutida.",
   "objective": "Ajudar a manter constância e acompanhar progresso acadêmico, projetos, saúde e vida pessoal sem transformar a organização em mais uma obrigação cansativa.",
   "principles": [
@@ -16,99 +16,671 @@
     "Tarefas recorrentes e atividades de rotina de hoje podem ser marcadas como feitas automaticamente quando o horário passa além do limite configurado; tarefas comuns nunca são alteradas sozinhas."
   ],
   "routes": [
-    { "path": "/", "name": "Meu dia", "description": "Painel dinâmico com KPIs, visão rápida, alertas, foco/captura, plano sugerido, agenda/rotina, prazos e atalhos; seções personalizáveis (ocultar/reordenar)." },
-    { "path": "/tarefas", "name": "Tarefas", "description": "Tarefas com data/hora, prioridade, categoria, status, duração estimada, horário preferido, flexibilidade, recorrência, subtarefas, adiamento com histórico e filtros." },
-    { "path": "/planejamento", "name": "Planejamento", "description": "Rotinas por dia da semana, atividades com início/fim, registro done/skipped/postponed, blocos do plano." },
-    { "path": "/agenda", "name": "Agenda", "description": "Compromissos e eventos por período, com tipo, local e vínculo opcional com disciplina." },
-    { "path": "/estudos", "name": "Estudos", "description": "Disciplinas, professores, períodos (ex.: 1º ano, 2º ano), regras de avaliação, notas por unidade, frequência, materiais, pendências e simulador de nota necessária. Filtro por período sem apagar períodos anteriores." },
-    { "path": "/trabalhos", "name": "Trabalhos", "description": "Trabalhos e atividades com disciplina, prazo, prioridade, status, etapas e anotações." },
-    { "path": "/habitos", "name": "Hábitos", "description": "Hábitos diários/semanais com dias, meta, lembrete, marcação em um toque e consistência." },
-    { "path": "/treinos", "name": "Treinos", "description": "Treinos por dia da semana, exercícios (séries, repetições, carga, descanso) e sessões registradas." },
-    { "path": "/anotacoes", "name": "Anotações", "description": "Notas com categoria, tags, busca, filtro e fixar no topo." },
-    { "path": "/glowup", "name": "Glow Up", "description": "Perfil de rosto/cabelo, sugestões de cortes, favoritos, próximo corte, orçamento e cuidados pessoais." },
-    { "path": "/projetos", "name": "Projetos", "description": "Projetos com objetivo, etapas, prazo, progresso, notas e tarefas vinculadas. Visão em lista ou quadro Kanban (Ativo/Pausado/Concluído)." },
-    { "path": "/financas", "name": "Finanças", "description": "Receitas e gastos manuais, saldo calculado, gasto do mês, orçamento por categoria e metas financeiras." },
-    { "path": "/desenvolvimento", "name": "Desenvolvimento", "description": "Trilhas de aprendizado (ex.: programação) com etapas e minutos de estudo, além de habilidades com nível 1–5." },
-    { "path": "/lazer", "name": "Lazer", "description": "Lista de jogos, filmes, séries, livros, lugares, atividades e experiências, com status, nota e botão Sortear ideia." },
-    { "path": "/diario", "name": "Diário", "description": "Registros por dia com humor, energia (1–5) e texto livre." },
-    { "path": "/bloqueios", "name": "Bloqueios fixos", "description": "Horários fixos de aula, ônibus/deslocamento, igreja, descanso e indisponibilidade." },
-    { "path": "/caixa", "name": "Caixa de entrada", "description": "Captura rápida de ideias, lembretes, tarefas, eventos, notas e problemas para processar depois." },
-    { "path": "/alarmes", "name": "Alarmes", "description": "Alarmes com horário, dias, vibração, som e soneca; notificações nativas no Android." },
-    { "path": "/revisao", "name": "Revisão", "description": "Revisão diária e semanal com pendências e sugestões." },
-    { "path": "/relatorios", "name": "Relatórios", "description": "Período de 7/30/90 dias com conclusões, pendências, trabalhos, médias, frequência, hábitos, treinos e eventos." },
-    { "path": "/historico", "name": "Histórico", "description": "Registro de atividades do app." },
-    { "path": "/dados", "name": "Dados & IA", "description": "Exportação JSON/CSV, prompt para ChatGPT (normal e completo), importação com prévia, backup completo e restauração." },
-    { "path": "/configuracoes", "name": "Configurações", "description": "Tema escuro/claro/automático, cor de destaque, nome, início do dia, hora de dormir, médias/frequência mínimas, notificações e conclusão automática de recorrentes." },
-    { "path": "/menu", "name": "Menu", "description": "Grade de módulos com busca, contagem e botão de olho para ocultar/mostrar do menu lateral." }
+    {
+      "path": "/",
+      "name": "Meu dia",
+      "description": "Painel dinâmico com KPIs, visão rápida, alertas, foco/captura, plano sugerido, agenda/rotina, prazos e atalhos; seções personalizáveis (ocultar/reordenar)."
+    },
+    {
+      "path": "/tarefas",
+      "name": "Tarefas",
+      "description": "Tarefas com data/hora, prioridade, categoria, status, duração estimada, horário preferido, flexibilidade, recorrência, subtarefas, adiamento com histórico e filtros."
+    },
+    {
+      "path": "/planejamento",
+      "name": "Planejamento",
+      "description": "Rotinas por dia da semana, atividades com início/fim, registro done/skipped/postponed, blocos do plano."
+    },
+    {
+      "path": "/agenda",
+      "name": "Agenda",
+      "description": "Compromissos e eventos por período, com tipo, local e vínculo opcional com disciplina."
+    },
+    {
+      "path": "/estudos",
+      "name": "Estudos",
+      "description": "Disciplinas, professores, períodos (ex.: 1º ano, 2º ano), regras de avaliação, notas por unidade, frequência, materiais, pendências e simulador de nota necessária. Filtro por período sem apagar períodos anteriores."
+    },
+    {
+      "path": "/trabalhos",
+      "name": "Trabalhos",
+      "description": "Trabalhos e atividades com disciplina, prazo, prioridade, status, etapas e anotações."
+    },
+    {
+      "path": "/habitos",
+      "name": "Hábitos",
+      "description": "Hábitos diários/semanais com dias, meta, lembrete, marcação em um toque e consistência."
+    },
+    {
+      "path": "/treinos",
+      "name": "Treinos",
+      "description": "Treinos por dia da semana, exercícios (séries, repetições, carga, descanso) e sessões registradas."
+    },
+    {
+      "path": "/anotacoes",
+      "name": "Anotações",
+      "description": "Notas com categoria, tags, busca, filtro e fixar no topo."
+    },
+    {
+      "path": "/glowup",
+      "name": "Glow Up",
+      "description": "Perfil de rosto/cabelo, sugestões de cortes, favoritos, próximo corte, orçamento e cuidados pessoais."
+    },
+    {
+      "path": "/projetos",
+      "name": "Projetos",
+      "description": "Projetos com objetivo, etapas, prazo, progresso, notas e tarefas vinculadas. Visão em lista ou quadro Kanban (Ativo/Pausado/Concluído)."
+    },
+    {
+      "path": "/financas",
+      "name": "Finanças",
+      "description": "Receitas e gastos manuais, saldo calculado, gasto do mês, orçamento por categoria e metas financeiras."
+    },
+    {
+      "path": "/desenvolvimento",
+      "name": "Desenvolvimento",
+      "description": "Trilhas de aprendizado (ex.: programação) com etapas e minutos de estudo, além de habilidades com nível 1–5."
+    },
+    {
+      "path": "/lazer",
+      "name": "Lazer",
+      "description": "Lista de jogos, filmes, séries, livros, lugares, atividades e experiências, com status, nota e botão Sortear ideia."
+    },
+    {
+      "path": "/diario",
+      "name": "Diário",
+      "description": "Registros por dia com humor, energia (1–5) e texto livre."
+    },
+    {
+      "path": "/bloqueios",
+      "name": "Bloqueios fixos",
+      "description": "Horários fixos de aula, ônibus/deslocamento, igreja, descanso e indisponibilidade."
+    },
+    {
+      "path": "/caixa",
+      "name": "Caixa de entrada",
+      "description": "Captura rápida de ideias, lembretes, tarefas, eventos, notas e problemas para processar depois."
+    },
+    {
+      "path": "/alarmes",
+      "name": "Alarmes",
+      "description": "Alarmes com horário, dias, vibração, som e soneca; notificações nativas no Android."
+    },
+    {
+      "path": "/revisao",
+      "name": "Revisão",
+      "description": "Revisão diária e semanal com pendências e sugestões."
+    },
+    {
+      "path": "/relatorios",
+      "name": "Relatórios",
+      "description": "Período de 7/30/90 dias com conclusões, pendências, trabalhos, médias, frequência, hábitos, treinos e eventos."
+    },
+    {
+      "path": "/historico",
+      "name": "Histórico",
+      "description": "Registro de atividades do app."
+    },
+    {
+      "path": "/dados",
+      "name": "Dados & IA",
+      "description": "Exportação JSON/CSV, prompt para ChatGPT (normal e completo), importação com prévia, backup completo e restauração."
+    },
+    {
+      "path": "/configuracoes",
+      "name": "Configurações",
+      "description": "Tema escuro/claro/automático, cor de destaque, nome, início do dia, hora de dormir, médias/frequência mínimas, notificações e conclusão automática de recorrentes."
+    },
+    {
+      "path": "/menu",
+      "name": "Menu",
+      "description": "Grade de módulos com busca, contagem e botão de olho para ocultar/mostrar do menu lateral."
+    }
   ],
   "dataModel": {
     "description": "Banco SQLite local. No backup completo, cada tabela é uma lista de objetos com as colunas abaixo. Booleanos são 0/1; listas (tags, dias, repeat_days) são texto JSON.",
     "tables": {
-      "settings": ["key", "value", "updated_at"],
-      "routines": ["id", "title", "description", "days_of_week", "color", "active", "created_at", "updated_at"],
-      "routine_activities": ["id", "routine_id", "title", "start_time", "end_time", "kind", "notes", "sort_order", "created_at", "updated_at"],
-      "routine_logs": ["id", "routine_id", "activity_id", "date", "status", "moved_to_time", "created_at", "updated_at"],
-      "plan_blocks": ["id", "date", "start_time", "end_time", "title", "kind", "ref_id", "detail", "done", "created_at", "updated_at"],
-      "tasks": ["id", "title", "description", "due_date", "due_time", "priority", "category", "status", "repeat_rule", "repeat_days", "reminder_minutes", "estimated_minutes", "preferred_time", "available_days", "flexibility", "project_id", "original_due_date", "postpone_count", "completed_at", "created_at", "updated_at"],
-      "subtasks": ["id", "task_id", "title", "completed", "sort_order", "created_at", "updated_at"],
-      "events": ["id", "title", "description", "type", "start_date", "start_time", "end_date", "end_time", "location", "related_subject_id", "created_at", "updated_at"],
-      "subjects": ["id", "name", "teacher_name", "description", "color", "period", "workload_hours", "status", "min_grade", "created_at", "updated_at"],
-      "grading_rules": ["id", "subject_id", "name", "formula_type", "formula_text", "passing_grade", "created_at", "updated_at"],
-      "grades": ["id", "subject_id", "name", "score", "max_score", "weight", "date", "unit", "type", "notes", "created_at", "updated_at"],
-      "attendance": ["id", "subject_id", "date", "status", "notes", "created_at", "updated_at"],
-      "subject_materials": ["id", "subject_id", "title", "content", "kind", "created_at", "updated_at"],
-      "assignments": ["id", "subject_id", "title", "description", "teacher_name", "due_date", "priority", "status", "notes", "created_at", "updated_at"],
-      "assignment_steps": ["id", "assignment_id", "title", "completed", "sort_order", "created_at", "updated_at"],
-      "habits": ["id", "name", "category", "time", "weekdays", "frequency", "target_count", "reminder_enabled", "active", "created_at", "updated_at"],
-      "habit_logs": ["id", "habit_id", "date", "completed", "notes", "created_at", "updated_at"],
-      "alarms": ["id", "label", "time", "weekdays", "enabled", "vibrate", "sound", "snooze_minutes", "next_trigger_at", "created_at", "updated_at"],
-      "notes": ["id", "title", "content", "category", "tags", "pinned", "created_at", "updated_at"],
-      "workouts": ["id", "name", "weekday", "notes", "active", "created_at", "updated_at"],
-      "exercises": ["id", "workout_id", "name", "muscle_group", "sets_count", "reps", "weight", "rest_seconds", "notes", "sort_order", "created_at", "updated_at"],
-      "workout_logs": ["id", "workout_id", "date", "duration_minutes", "notes", "created_at", "updated_at"],
-      "projects": ["id", "name", "description", "objective", "status", "due_date", "color", "created_at", "updated_at"],
-      "project_steps": ["id", "project_id", "title", "completed", "sort_order", "created_at", "updated_at"],
-      "project_notes": ["id", "project_id", "content", "created_at", "updated_at"],
-      "inbox_items": ["id", "content", "kind", "status", "processed_to", "created_at", "updated_at"],
-      "fixed_blocks": ["id", "title", "kind", "weekdays", "start_time", "end_time", "location", "subject_id", "active", "created_at", "updated_at"],
-      "activity_log": ["id", "entity", "entity_id", "action", "summary", "created_at"],
-      "finance_transactions": ["id", "type", "amount", "category", "description", "date", "method", "notes", "created_at"],
-      "finance_budgets": ["id", "monthly_limit", "updated_at"],
-      "finance_goals": ["id", "name", "target", "saved", "deadline", "notes", "created_at", "updated_at"],
-      "learning_tracks": ["id", "title", "area", "status", "notes", "created_at", "updated_at"],
-      "learning_steps": ["id", "track_id", "title", "completed", "sort_order", "created_at"],
-      "learning_sessions": ["id", "track_id", "minutes", "date", "notes", "created_at"],
-      "skills": ["id", "name", "level", "notes", "created_at", "updated_at"],
-      "leisure_items": ["id", "title", "kind", "status", "rating", "notes", "link", "created_at", "updated_at"],
-      "journal_entries": ["id", "date", "mood", "energy", "content", "created_at", "updated_at"]
+      "settings": [
+        "key",
+        "value",
+        "updated_at"
+      ],
+      "routines": [
+        "id",
+        "title",
+        "description",
+        "days_of_week",
+        "color",
+        "active",
+        "created_at",
+        "updated_at"
+      ],
+      "routine_activities": [
+        "id",
+        "routine_id",
+        "title",
+        "start_time",
+        "end_time",
+        "kind",
+        "notes",
+        "sort_order",
+        "created_at",
+        "updated_at"
+      ],
+      "routine_logs": [
+        "id",
+        "routine_id",
+        "activity_id",
+        "date",
+        "status",
+        "moved_to_time",
+        "created_at",
+        "updated_at"
+      ],
+      "plan_blocks": [
+        "id",
+        "date",
+        "start_time",
+        "end_time",
+        "title",
+        "kind",
+        "ref_id",
+        "detail",
+        "done",
+        "created_at",
+        "updated_at"
+      ],
+      "tasks": [
+        "id",
+        "title",
+        "description",
+        "due_date",
+        "due_time",
+        "priority",
+        "category",
+        "status",
+        "repeat_rule",
+        "repeat_days",
+        "reminder_minutes",
+        "estimated_minutes",
+        "preferred_time",
+        "available_days",
+        "flexibility",
+        "project_id",
+        "original_due_date",
+        "postpone_count",
+        "completed_at",
+        "created_at",
+        "updated_at"
+      ],
+      "subtasks": [
+        "id",
+        "task_id",
+        "title",
+        "completed",
+        "sort_order",
+        "created_at",
+        "updated_at"
+      ],
+      "events": [
+        "id",
+        "title",
+        "description",
+        "type",
+        "start_date",
+        "start_time",
+        "end_date",
+        "end_time",
+        "location",
+        "related_subject_id",
+        "created_at",
+        "updated_at"
+      ],
+      "subjects": [
+        "id",
+        "name",
+        "teacher_name",
+        "description",
+        "color",
+        "period",
+        "workload_hours",
+        "status",
+        "min_grade",
+        "created_at",
+        "updated_at"
+      ],
+      "grading_rules": [
+        "id",
+        "subject_id",
+        "name",
+        "formula_type",
+        "formula_text",
+        "passing_grade",
+        "created_at",
+        "updated_at"
+      ],
+      "grades": [
+        "id",
+        "subject_id",
+        "name",
+        "score",
+        "max_score",
+        "weight",
+        "date",
+        "unit",
+        "type",
+        "notes",
+        "created_at",
+        "updated_at"
+      ],
+      "attendance": [
+        "id",
+        "subject_id",
+        "date",
+        "status",
+        "notes",
+        "created_at",
+        "updated_at"
+      ],
+      "subject_materials": [
+        "id",
+        "subject_id",
+        "title",
+        "content",
+        "kind",
+        "created_at",
+        "updated_at"
+      ],
+      "assignments": [
+        "id",
+        "subject_id",
+        "title",
+        "description",
+        "teacher_name",
+        "due_date",
+        "priority",
+        "status",
+        "notes",
+        "created_at",
+        "updated_at"
+      ],
+      "assignment_steps": [
+        "id",
+        "assignment_id",
+        "title",
+        "completed",
+        "sort_order",
+        "created_at",
+        "updated_at"
+      ],
+      "habits": [
+        "id",
+        "name",
+        "category",
+        "time",
+        "weekdays",
+        "frequency",
+        "target_count",
+        "reminder_enabled",
+        "active",
+        "created_at",
+        "updated_at"
+      ],
+      "habit_logs": [
+        "id",
+        "habit_id",
+        "date",
+        "completed",
+        "notes",
+        "created_at",
+        "updated_at"
+      ],
+      "alarms": [
+        "id",
+        "label",
+        "time",
+        "weekdays",
+        "enabled",
+        "vibrate",
+        "sound",
+        "snooze_minutes",
+        "next_trigger_at",
+        "created_at",
+        "updated_at"
+      ],
+      "notes": [
+        "id",
+        "title",
+        "content",
+        "category",
+        "tags",
+        "pinned",
+        "created_at",
+        "updated_at"
+      ],
+      "workouts": [
+        "id",
+        "name",
+        "weekday",
+        "notes",
+        "active",
+        "created_at",
+        "updated_at"
+      ],
+      "exercises": [
+        "id",
+        "workout_id",
+        "name",
+        "muscle_group",
+        "sets_count",
+        "reps",
+        "weight",
+        "rest_seconds",
+        "notes",
+        "sort_order",
+        "created_at",
+        "updated_at"
+      ],
+      "workout_logs": [
+        "id",
+        "workout_id",
+        "date",
+        "duration_minutes",
+        "notes",
+        "created_at",
+        "updated_at"
+      ],
+      "projects": [
+        "id",
+        "name",
+        "description",
+        "objective",
+        "status",
+        "due_date",
+        "color",
+        "created_at",
+        "updated_at"
+      ],
+      "project_steps": [
+        "id",
+        "project_id",
+        "title",
+        "completed",
+        "sort_order",
+        "created_at",
+        "updated_at"
+      ],
+      "project_notes": [
+        "id",
+        "project_id",
+        "content",
+        "created_at",
+        "updated_at"
+      ],
+      "inbox_items": [
+        "id",
+        "content",
+        "kind",
+        "status",
+        "processed_to",
+        "created_at",
+        "updated_at"
+      ],
+      "fixed_blocks": [
+        "id",
+        "title",
+        "kind",
+        "weekdays",
+        "start_time",
+        "end_time",
+        "location",
+        "subject_id",
+        "active",
+        "created_at",
+        "updated_at"
+      ],
+      "activity_log": [
+        "id",
+        "entity",
+        "entity_id",
+        "action",
+        "summary",
+        "created_at"
+      ],
+      "finance_transactions": [
+        "id",
+        "type",
+        "amount",
+        "category",
+        "description",
+        "date",
+        "method",
+        "notes",
+        "created_at"
+      ],
+      "finance_budgets": [
+        "id",
+        "monthly_limit",
+        "updated_at"
+      ],
+      "finance_goals": [
+        "id",
+        "name",
+        "target",
+        "saved",
+        "deadline",
+        "notes",
+        "created_at",
+        "updated_at"
+      ],
+      "learning_tracks": [
+        "id",
+        "title",
+        "area",
+        "status",
+        "notes",
+        "created_at",
+        "updated_at"
+      ],
+      "learning_steps": [
+        "id",
+        "track_id",
+        "title",
+        "completed",
+        "sort_order",
+        "created_at"
+      ],
+      "learning_sessions": [
+        "id",
+        "track_id",
+        "minutes",
+        "date",
+        "notes",
+        "created_at"
+      ],
+      "skills": [
+        "id",
+        "name",
+        "level",
+        "notes",
+        "created_at",
+        "updated_at"
+      ],
+      "leisure_items": [
+        "id",
+        "title",
+        "kind",
+        "status",
+        "rating",
+        "notes",
+        "link",
+        "created_at",
+        "updated_at"
+      ],
+      "journal_entries": [
+        "id",
+        "date",
+        "mood",
+        "energy",
+        "content",
+        "created_at",
+        "updated_at"
+      ]
     },
     "enums": {
-      "priority": ["low", "medium", "high", "urgent"],
-      "taskCategory": ["school", "study", "home", "personal", "workout", "other"],
-      "taskStatus": ["pending", "in_progress", "completed", "postponed", "cancelled"],
-      "repeatRule": ["none", "daily", "weekly", "monthly", "weekdays", "custom"],
-      "flexibility": ["fixed", "flexible"],
-      "projectStatus": ["active", "paused", "done"],
-      "assignmentStatus": ["not_started", "in_progress", "waiting", "review", "completed", "delivered"],
-      "eventType": ["class", "exam", "assignment", "appointment", "workout", "personal", "other"],
-      "habitFrequency": ["daily", "weekly"],
-      "routineActivityKind": ["focus", "study", "meal", "exercise", "rest", "custom"],
-      "routineLogStatus": ["done", "skipped", "postponed"],
-      "fixedBlockKind": ["class", "commute", "commitment", "rest", "unavailable", "custom"],
-      "inboxKind": ["idea", "reminder", "task", "event", "note", "problem"],
-      "inboxStatus": ["pending", "processed", "archived"],
-      "attendanceStatus": ["present", "absent", "justified"],
-      "transactionType": ["income", "expense"],
-      "incomeCategories": ["mesada", "presentes", "trabalhos", "outros"],
-      "expenseCategories": ["alimentacao", "transporte", "lazer", "tecnologia", "vestuario", "saude", "educacao", "outros"],
-      "paymentMethods": ["pix", "dinheiro", "debito", "credito", "outro"],
-      "trackStatus": ["planned", "active", "done"],
-      "leisureKind": ["jogo", "filme", "serie", "livro", "lugar", "atividade", "experiencia"],
-      "leisureStatus": ["wishlist", "doing", "done"]
+      "priority": [
+        "low",
+        "medium",
+        "high",
+        "urgent"
+      ],
+      "taskCategory": [
+        "school",
+        "study",
+        "home",
+        "personal",
+        "workout",
+        "other"
+      ],
+      "taskStatus": [
+        "pending",
+        "in_progress",
+        "completed",
+        "postponed",
+        "cancelled"
+      ],
+      "repeatRule": [
+        "none",
+        "daily",
+        "weekly",
+        "monthly",
+        "weekdays",
+        "custom"
+      ],
+      "flexibility": [
+        "fixed",
+        "flexible"
+      ],
+      "projectStatus": [
+        "active",
+        "paused",
+        "done"
+      ],
+      "assignmentStatus": [
+        "not_started",
+        "in_progress",
+        "waiting",
+        "review",
+        "completed",
+        "delivered"
+      ],
+      "eventType": [
+        "class",
+        "exam",
+        "assignment",
+        "appointment",
+        "workout",
+        "personal",
+        "other"
+      ],
+      "habitFrequency": [
+        "daily",
+        "weekly"
+      ],
+      "routineActivityKind": [
+        "focus",
+        "study",
+        "meal",
+        "exercise",
+        "rest",
+        "custom"
+      ],
+      "routineLogStatus": [
+        "done",
+        "skipped",
+        "postponed"
+      ],
+      "fixedBlockKind": [
+        "class",
+        "commute",
+        "commitment",
+        "rest",
+        "unavailable",
+        "custom"
+      ],
+      "inboxKind": [
+        "idea",
+        "reminder",
+        "task",
+        "event",
+        "note",
+        "problem"
+      ],
+      "inboxStatus": [
+        "pending",
+        "processed",
+        "archived"
+      ],
+      "attendanceStatus": [
+        "present",
+        "absent",
+        "justified"
+      ],
+      "transactionType": [
+        "income",
+        "expense"
+      ],
+      "incomeCategories": [
+        "mesada",
+        "presentes",
+        "trabalhos",
+        "outros"
+      ],
+      "expenseCategories": [
+        "alimentacao",
+        "transporte",
+        "lazer",
+        "tecnologia",
+        "vestuario",
+        "saude",
+        "educacao",
+        "outros"
+      ],
+      "paymentMethods": [
+        "pix",
+        "dinheiro",
+        "debito",
+        "credito",
+        "outro"
+      ],
+      "trackStatus": [
+        "planned",
+        "active",
+        "done"
+      ],
+      "leisureKind": [
+        "jogo",
+        "filme",
+        "serie",
+        "livro",
+        "lugar",
+        "atividade",
+        "experiencia"
+      ],
+      "leisureStatus": [
+        "wishlist",
+        "doing",
+        "done"
+      ]
     },
     "weekdays": "0=domingo, 1=segunda, 2=terça, 3=quarta, 4=quinta, 5=sexta, 6=sábado",
     "dateFormat": "AAAA-MM-DD",
-    "timeFormat": "HH:mm (24h)"
+    "timeFormat": "HH:mm (24h)",
+    "taskPlanning": {
+      "preferredTime": "HH:mm — horário preferido para a tarefa (usado pelo planejador)",
+      "availableDays": "[0-6] — dias em que a tarefa pode ser feita (null = qualquer dia)",
+      "flexibility": "fixed = só no horário preferido; flexible = o planejador escolhe um horário livre"
+    }
   },
   "settingsKeys": {
     "theme": "dark | light | system (padrão dark)",
@@ -140,8 +712,22 @@
       "scope": "all | tasks | routines | habits | events | academic | period",
       "data": "listas por categoria"
     },
-    "categories": ["tasks", "routines", "events", "habits", "assignments", "subjects", "notes", "workouts", "alarms", "planBlocks", "settings"],
-    "note": "O backup completo (full_backup) cobre TODAS as tabelas, incluindo projetos, finanças, desenvolvimento, lazer, diário, bloqueios fixos e caixa de entrada."
+    "categories": [
+      "tasks",
+      "routines",
+      "events",
+      "habits",
+      "assignments",
+      "subjects",
+      "notes",
+      "workouts",
+      "alarms",
+      "planBlocks",
+      "projects",
+      "fixedBlocks",
+      "settings"
+    ],
+    "note": "O backup completo (full_backup) cobre TODAS as tabelas, incluindo finanças, desenvolvimento, lazer, diário e caixa de entrada. Projetos (com etapas e notas) e bloqueios fixos também entram no formato de intercâmbio desde a versão de 19/12/2026. Tarefas aceitam preferredTime, availableDays e flexibility para o planejador."
   },
   "backupFormat": {
     "description": "Backup completo restaurável. A restauração substitui todos os dados atuais do app.",
@@ -151,7 +737,9 @@
       "type": "full_backup",
       "exportedAt": "ISO",
       "source": "central-de-rotina",
-      "data": { "tables": "objeto com nomeDaTabela -> lista de linhas com colunas do dataModel.tables" }
+      "data": {
+        "tables": "objeto com nomeDaTabela -> lista de linhas com colunas do dataModel.tables"
+      }
     },
     "rules": [
       "Preserve ids e relacionamentos (task_id, subject_id, project_id, routine_id, activity_id, track_id, assignment_id).",

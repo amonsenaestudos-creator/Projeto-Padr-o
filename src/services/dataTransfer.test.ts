@@ -7,7 +7,8 @@ import { parseBackup, exportBackup } from './backup';
 
 const envelope = (data: Record<string, unknown[]>) => ({ format: 'central-rotina', version: 1, type: 'organization_data', exportedAt: '2026-06-10T12:00:00.000Z', source: 'central-de-rotina', data });
 const snapshot = (over: Partial<ExistingSnapshot> = {}): ExistingSnapshot => ({
-  tasks: [], assignments: [], events: [], habits: [], routines: [], subjects: [], notes: [], workouts: [], alarms: [], planBlocks: [], settings: [], ...over,
+  tasks: [], assignments: [], events: [], habits: [], routines: [], subjects: [], notes: [], workouts: [], alarms: [],
+  planBlocks: [], projects: [], fixedBlocks: [], settings: [], ...over,
 });
 
 describe('dataTransfer — parsing e validação', () => {

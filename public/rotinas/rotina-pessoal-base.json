@@ -1,0 +1,1218 @@
+{
+  "format": "central-rotina",
+  "version": 1,
+  "type": "organization_data",
+  "exportedAt": "2026-12-19T00:00:00.000Z",
+  "source": "central-de-rotina",
+  "scope": "all",
+  "data": {
+    "tasks": [
+      {
+        "title": "Revisar as anotações do dia",
+        "description": "Passar a limpo o que foi visto nas aulas e marcar dúvidas para perguntar.",
+        "category": "school",
+        "priority": "medium",
+        "repeatRule": "weekdays",
+        "repeatDays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "preferredTime": "15:00",
+        "availableDays": [
+          1,
+          2,
+          4,
+          5
+        ],
+        "flexibility": "flexible",
+        "estimatedMinutes": 20
+      },
+      {
+        "title": "Adiantar trabalho ou atividade do IFBA",
+        "description": "Começar pelo que tem prazo mais próximo — 40 minutos já evitam correria.",
+        "category": "school",
+        "priority": "high",
+        "repeatRule": "weekdays",
+        "repeatDays": [
+          1,
+          2,
+          4,
+          5
+        ],
+        "preferredTime": "15:05",
+        "availableDays": [
+          1,
+          2,
+          4,
+          5
+        ],
+        "flexibility": "flexible",
+        "estimatedMinutes": 40
+      },
+      {
+        "title": "Praticar programação (30–45 min)",
+        "description": "Um assunto por vez, com prática junto da teoria.",
+        "category": "study",
+        "priority": "high",
+        "repeatRule": "weekly",
+        "repeatDays": [
+          1,
+          3,
+          5,
+          6
+        ],
+        "preferredTime": "16:00",
+        "availableDays": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "flexibility": "flexible",
+        "estimatedMinutes": 40
+      },
+      {
+        "title": "Revisão semanal: planejar os próximos 7 dias",
+        "description": "Ver pendências, olhar as áreas que ficaram de lado e escolher 3 prioridades.",
+        "category": "personal",
+        "priority": "high",
+        "repeatRule": "weekly",
+        "repeatDays": [
+          0
+        ],
+        "preferredTime": "18:00",
+        "availableDays": [
+          0
+        ],
+        "flexibility": "fixed",
+        "estimatedMinutes": 25
+      },
+      {
+        "title": "Escrever 20 minutos sobre Pegasus XYZ",
+        "description": "Uma cena, um personagem ou uma ideia de mundo por sessão.",
+        "category": "other",
+        "priority": "medium",
+        "repeatRule": "weekly",
+        "repeatDays": [
+          6
+        ],
+        "preferredTime": "10:00",
+        "availableDays": [
+          6,
+          0
+        ],
+        "flexibility": "flexible",
+        "estimatedMinutes": 20
+      },
+      {
+        "title": "Conferir gastos da semana",
+        "description": "Registrar o que entrou e saiu; se sobrar, separar uma parte para o objetivo do mês.",
+        "category": "personal",
+        "priority": "low",
+        "repeatRule": "weekly",
+        "repeatDays": [
+          0
+        ],
+        "preferredTime": "19:00",
+        "availableDays": [
+          0
+        ],
+        "flexibility": "flexible",
+        "estimatedMinutes": 10
+      },
+      {
+        "title": "Cadastrar as disciplinas e professores do 1º ano",
+        "description": "Abrir Estudos → Nova disciplina e preencher nome, professor e a regra de notas do IFBA. Nada foi inventado aqui: os dados reais são seus.",
+        "category": "school",
+        "priority": "high",
+        "estimatedMinutes": 30
+      },
+      {
+        "title": "Definir quantas avaliações e pesos cada disciplina tem",
+        "description": "O IFBA normalmente trabalha com 3 unidades. Confirme com o professor e registre a regra em cada disciplina.",
+        "category": "school",
+        "priority": "medium",
+        "estimatedMinutes": 20
+      },
+      {
+        "title": "Escolher a primeira trilha de programação",
+        "description": "Lógica + uma linguagem (Python ou JavaScript) é um bom começo. Registre o assunto no módulo de Desenvolvimento.",
+        "category": "study",
+        "priority": "medium",
+        "estimatedMinutes": 30
+      },
+      {
+        "title": "Revisar a rotina depois de uma semana de uso",
+        "description": "O que funcionou? O que está sobrando? Ajuste horários e apague o que não faz sentido.",
+        "category": "personal",
+        "priority": "medium",
+        "estimatedMinutes": 20
+      }
+    ],
+    "routines": [
+      {
+        "title": "Dia letivo — tarde e noite (seg, ter, qui, sex)",
+        "description": "Estrutura da tarde e da noite nos dias de aula. Aulas, transporte e sono ficam nos bloqueios fixos, que o planejador já respeita.",
+        "daysOfWeek": [
+          1,
+          2,
+          4,
+          5
+        ],
+        "active": true,
+        "activities": [
+          {
+            "title": "Higiene, banho quando necessário e preparação",
+            "startTime": "05:00",
+            "endTime": "05:35",
+            "kind": "custom",
+            "notes": "Acordar às 05:00 já incluído neste bloco."
+          },
+          {
+            "title": "Organizar a mochila e sair de casa",
+            "startTime": "05:35",
+            "endTime": "05:50",
+            "kind": "custom",
+            "notes": "Confira mochila, garrafa e uniforme."
+          },
+          {
+            "title": "Almoço e descanso",
+            "startTime": "14:00",
+            "endTime": "15:00",
+            "kind": "meal",
+            "notes": "Chegada em casa por volta das 14:00."
+          },
+          {
+            "title": "Atividades escolares e pendências do IFBA",
+            "startTime": "15:00",
+            "endTime": "15:45",
+            "kind": "study",
+            "notes": "Primeiro o que tem prazo; se não houver, revisar as anotações do dia."
+          },
+          {
+            "title": "Programação, estudo ou projetos",
+            "startTime": "16:00",
+            "endTime": "17:00",
+            "kind": "focus",
+            "notes": "Bloco flexível: use para o que estiver mais vivo (código, Pegasus XYZ ou revisão)."
+          },
+          {
+            "title": "Treino em casa ou descanso",
+            "startTime": "17:00",
+            "endTime": "18:00",
+            "kind": "exercise",
+            "notes": "Treino A/B/C nos dias programados; nos outros dias, descanso ou caminhada leve."
+          },
+          {
+            "title": "Banho e cuidados pessoais",
+            "startTime": "18:00",
+            "endTime": "18:30",
+            "kind": "custom",
+            "notes": ""
+          },
+          {
+            "title": "Jantar e tempo livre",
+            "startTime": "18:30",
+            "endTime": "20:00",
+            "kind": "meal",
+            "notes": "Lazer sem culpa faz parte da rotina."
+          },
+          {
+            "title": "Preparar mochila e organizar o próximo dia",
+            "startTime": "20:00",
+            "endTime": "20:30",
+            "kind": "custom",
+            "notes": "Roupa separada, mochila pronta, 5 minutos de revisão do dia."
+          },
+          {
+            "title": "Higiene noturna e desacelerar",
+            "startTime": "20:30",
+            "endTime": "21:30",
+            "kind": "rest",
+            "notes": "Sem telas. Dormir às 21:30."
+          }
+        ]
+      },
+      {
+        "title": "Quarta-feira — chegada às 16h",
+        "description": "Dia mais longo por causa do transporte. A rotina é mais curta de propósito: nada de tentar encaixar o dia inteiro.",
+        "daysOfWeek": [
+          3
+        ],
+        "active": true,
+        "activities": [
+          {
+            "title": "Higiene, banho quando necessário e preparação",
+            "startTime": "05:00",
+            "endTime": "05:35",
+            "kind": "custom",
+            "notes": ""
+          },
+          {
+            "title": "Organizar a mochila e sair de casa",
+            "startTime": "05:35",
+            "endTime": "05:50",
+            "kind": "custom",
+            "notes": ""
+          },
+          {
+            "title": "Almoço e descanso ao chegar",
+            "startTime": "16:00",
+            "endTime": "16:40",
+            "kind": "meal",
+            "notes": "Chegada prevista por volta das 16:00."
+          },
+          {
+            "title": "Descanso de verdade",
+            "startTime": "16:40",
+            "endTime": "17:30",
+            "kind": "rest",
+            "notes": "Sem tarefa obrigatória aqui. Se o dia estiver pesado, este bloco ganha do treino."
+          },
+          {
+            "title": "Treino leve (opcional / transferível)",
+            "startTime": "17:30",
+            "endTime": "18:15",
+            "kind": "exercise",
+            "notes": "Pode mover para sexta ou trocar por alongamento."
+          },
+          {
+            "title": "Banho e cuidados pessoais",
+            "startTime": "18:15",
+            "endTime": "18:45",
+            "kind": "custom",
+            "notes": ""
+          },
+          {
+            "title": "Jantar e tempo livre",
+            "startTime": "18:45",
+            "endTime": "20:00",
+            "kind": "meal",
+            "notes": ""
+          },
+          {
+            "title": "Mochila e organização do próximo dia",
+            "startTime": "20:00",
+            "endTime": "20:30",
+            "kind": "custom",
+            "notes": ""
+          },
+          {
+            "title": "Higiene noturna e desacelerar",
+            "startTime": "20:30",
+            "endTime": "21:30",
+            "kind": "rest",
+            "notes": "Dormir às 21:30."
+          }
+        ]
+      },
+      {
+        "title": "Domingo — igreja e revisão da semana",
+        "description": "Domingo tem menos tarefa e mais descanso. A igreja é compromisso fixo, não tarefa.",
+        "daysOfWeek": [
+          0
+        ],
+        "active": true,
+        "activities": [
+          {
+            "title": "Higiene e preparação para a igreja",
+            "startTime": "07:00",
+            "endTime": "09:00",
+            "kind": "custom",
+            "notes": "Acordar às 07:00."
+          },
+          {
+            "title": "Almoço e descanso",
+            "startTime": "12:00",
+            "endTime": "14:00",
+            "kind": "meal",
+            "notes": ""
+          },
+          {
+            "title": "Lazer, família e tempo livre",
+            "startTime": "14:00",
+            "endTime": "18:00",
+            "kind": "rest",
+            "notes": "Sem lista obrigatória. Vale descansar de verdade."
+          },
+          {
+            "title": "Revisão da semana e planejamento",
+            "startTime": "18:00",
+            "endTime": "18:20",
+            "kind": "focus",
+            "notes": "O que ficou pendente, o que deu certo e o que muda nos próximos 7 dias."
+          },
+          {
+            "title": "Jantar",
+            "startTime": "19:00",
+            "endTime": "20:00",
+            "kind": "meal",
+            "notes": ""
+          },
+          {
+            "title": "Organização pessoal e rotina noturna",
+            "startTime": "20:00",
+            "endTime": "21:30",
+            "kind": "custom",
+            "notes": "Dormir às 21:30."
+          }
+        ]
+      },
+      {
+        "title": "Férias — segunda a sábado",
+        "description": "Rotina de férias: horários de referência, não obrigações. Os blocos são flexíveis — troque conforme o dia.",
+        "daysOfWeek": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "active": true,
+        "activities": [
+          {
+            "title": "Higiene e preparação",
+            "startTime": "07:00",
+            "endTime": "07:30",
+            "kind": "custom",
+            "notes": "Acordar às 07:00."
+          },
+          {
+            "title": "Café da manhã",
+            "startTime": "07:30",
+            "endTime": "08:00",
+            "kind": "meal",
+            "notes": ""
+          },
+          {
+            "title": "Planejamento do dia",
+            "startTime": "08:00",
+            "endTime": "08:15",
+            "kind": "focus",
+            "notes": "Escolha no máximo 3 coisas importantes."
+          },
+          {
+            "title": "Estudo de programação",
+            "startTime": "08:15",
+            "endTime": "09:15",
+            "kind": "study",
+            "notes": "Um assunto por vez. Melhor pouco e constante."
+          },
+          {
+            "title": "Pausa",
+            "startTime": "09:15",
+            "endTime": "09:30",
+            "kind": "rest",
+            "notes": ""
+          },
+          {
+            "title": "Desenvolvimento de projetos",
+            "startTime": "09:30",
+            "endTime": "10:30",
+            "kind": "focus",
+            "notes": "Central de Rotina, Pegasus XYZ ou outro projeto ativo."
+          },
+          {
+            "title": "Lanche e descanso",
+            "startTime": "10:30",
+            "endTime": "11:00",
+            "kind": "meal",
+            "notes": ""
+          },
+          {
+            "title": "Organização pessoal, casa ou finanças",
+            "startTime": "11:00",
+            "endTime": "11:30",
+            "kind": "custom",
+            "notes": "Tarefas pequenas de manutenção da vida."
+          },
+          {
+            "title": "Almoço",
+            "startTime": "12:00",
+            "endTime": "13:00",
+            "kind": "meal",
+            "notes": ""
+          },
+          {
+            "title": "Descanso",
+            "startTime": "13:00",
+            "endTime": "14:00",
+            "kind": "rest",
+            "notes": ""
+          },
+          {
+            "title": "Estudo, programação ou projeto",
+            "startTime": "14:00",
+            "endTime": "15:00",
+            "kind": "study",
+            "notes": "Bloco livre: escolha entre estudar ou produzir."
+          },
+          {
+            "title": "Pausa",
+            "startTime": "15:00",
+            "endTime": "15:30",
+            "kind": "rest",
+            "notes": ""
+          },
+          {
+            "title": "Treino em casa (nos dias programados)",
+            "startTime": "15:30",
+            "endTime": "16:15",
+            "kind": "exercise",
+            "notes": "Treino A/B/C. Se o corpo pedir, troque por alongamento."
+          },
+          {
+            "title": "Banho, higiene e lanche",
+            "startTime": "16:15",
+            "endTime": "17:00",
+            "kind": "custom",
+            "notes": ""
+          },
+          {
+            "title": "Lazer",
+            "startTime": "17:00",
+            "endTime": "19:00",
+            "kind": "rest",
+            "notes": "Jogos, vídeos, família, tempo livre."
+          },
+          {
+            "title": "Jantar",
+            "startTime": "19:00",
+            "endTime": "20:00",
+            "kind": "meal",
+            "notes": ""
+          },
+          {
+            "title": "Tempo livre",
+            "startTime": "20:00",
+            "endTime": "20:45",
+            "kind": "rest",
+            "notes": ""
+          },
+          {
+            "title": "Organização do dia seguinte",
+            "startTime": "20:45",
+            "endTime": "21:00",
+            "kind": "custom",
+            "notes": ""
+          },
+          {
+            "title": "Higiene noturna e descanso",
+            "startTime": "21:00",
+            "endTime": "21:30",
+            "kind": "rest",
+            "notes": "Dormir às 21:30."
+          }
+        ]
+      },
+      {
+        "title": "Férias — domingo",
+        "description": "Domingo de férias: igreja pela manhã, tarde livre e revisão da semana.",
+        "daysOfWeek": [
+          0
+        ],
+        "active": true,
+        "activities": [
+          {
+            "title": "Higiene e café da manhã",
+            "startTime": "07:30",
+            "endTime": "09:00",
+            "kind": "meal",
+            "notes": ""
+          },
+          {
+            "title": "Almoço e descanso",
+            "startTime": "12:00",
+            "endTime": "14:00",
+            "kind": "meal",
+            "notes": "Igreja das 09:00 às 12:00 fica no bloqueio fixo."
+          },
+          {
+            "title": "Lazer e família",
+            "startTime": "14:00",
+            "endTime": "18:00",
+            "kind": "rest",
+            "notes": ""
+          },
+          {
+            "title": "Revisão da semana",
+            "startTime": "18:00",
+            "endTime": "18:30",
+            "kind": "focus",
+            "notes": "Ajuste prioridades e veja o que ficou de lado."
+          },
+          {
+            "title": "Jantar",
+            "startTime": "19:00",
+            "endTime": "20:00",
+            "kind": "meal",
+            "notes": ""
+          },
+          {
+            "title": "Organização pessoal e desaceleração",
+            "startTime": "20:00",
+            "endTime": "21:30",
+            "kind": "custom",
+            "notes": "Dormir às 21:30."
+          }
+        ]
+      }
+    ],
+    "events": [],
+    "habits": [
+      {
+        "name": "Escovar os dentes pela manhã",
+        "category": "personal",
+        "time": "05:15",
+        "weekdays": null,
+        "frequency": "daily",
+        "targetCount": 1,
+        "reminderEnabled": false
+      },
+      {
+        "name": "Escovar os dentes antes de dormir",
+        "category": "personal",
+        "time": "20:45",
+        "weekdays": null,
+        "frequency": "daily",
+        "targetCount": 1,
+        "reminderEnabled": false
+      },
+      {
+        "name": "Banho e higiene pessoal",
+        "category": "personal",
+        "time": "18:00",
+        "weekdays": null,
+        "frequency": "daily",
+        "targetCount": 1,
+        "reminderEnabled": false
+      },
+      {
+        "name": "Cuidar do cabelo",
+        "category": "personal",
+        "time": "18:20",
+        "weekdays": [
+          1,
+          3,
+          5
+        ],
+        "frequency": "daily",
+        "targetCount": 1,
+        "reminderEnabled": false
+      },
+      {
+        "name": "Deixar o quarto e os objetos pessoais organizados",
+        "category": "home",
+        "time": "20:15",
+        "weekdays": null,
+        "frequency": "daily",
+        "targetCount": 1,
+        "reminderEnabled": false
+      },
+      {
+        "name": "Mochila e roupa do dia seguinte prontas",
+        "category": "home",
+        "time": "20:00",
+        "weekdays": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "frequency": "daily",
+        "targetCount": 1,
+        "reminderEnabled": false
+      },
+      {
+        "name": "Sem telas 30 minutos antes de dormir",
+        "category": "personal",
+        "time": "21:00",
+        "weekdays": null,
+        "frequency": "daily",
+        "targetCount": 1,
+        "reminderEnabled": false
+      },
+      {
+        "name": "Dormir até 21:30",
+        "category": "personal",
+        "time": "21:15",
+        "weekdays": null,
+        "frequency": "daily",
+        "targetCount": 1,
+        "reminderEnabled": true
+      },
+      {
+        "name": "Alongar por 5 minutos",
+        "category": "workout",
+        "time": "21:05",
+        "weekdays": null,
+        "frequency": "daily",
+        "targetCount": 1,
+        "reminderEnabled": false
+      },
+      {
+        "name": "Beber água ao longo do dia",
+        "category": "personal",
+        "time": null,
+        "weekdays": null,
+        "frequency": "daily",
+        "targetCount": 1,
+        "reminderEnabled": false
+      }
+    ],
+    "assignments": [],
+    "subjects": [],
+    "notes": [
+      {
+        "title": "Como usar esta rotina (leia primeiro)",
+        "category": "personal",
+        "pinned": true,
+        "tags": [
+          "rotina",
+          "guia"
+        ],
+        "content": "1) Aulas, transporte e igreja ficam em Bloqueios fixos: o planejador nunca marca nada em cima deles.\n2) As Rotinas mostram a tarde e a noite. Elas são referência, não obrigação.\n3) Os blocos marcados como descanso/pausa existem de propósito: não são tarefas.\n4) Na quarta-feira o dia é mais curto. Se nada der certo, almoçar, descansar e dormir no horário já é sucesso.\n5) Domingo tem menos tarefa e mais descanso.\n6) Nas férias, use a rotina de férias e troque o modo para 'Férias' no painel.\n7) Se um dia falhar, não recomece do zero: retome no próximo bloco. Uma falha não apaga a semana."
+      },
+      {
+        "title": "Disciplinas do 1º ano (TI A) — o que cadastrar",
+        "category": "school",
+        "tags": [
+          "ifba",
+          "disciplinas"
+        ],
+        "content": "Nenhuma disciplina, professor ou nota foi inventado neste arquivo — de propósito.\n\nPasso a passo:\n1. Estudos → Nova disciplina: nome oficial, professor e período.\n2. Em cada disciplina, defina a regra de notas (3 unidades, pesos e média mínima do IFBA).\n3. Lance as notas conforme saírem (nunca antes).\n4. Registre frequência quando faltar, para não perder o limite de 75%.\n\nDica: comece pelas disciplinas com maior carga e pelas que você sente mais dificuldade — são as que mais precisam de atenção antecipada."
+      },
+      {
+        "title": "Treino em casa — como evoluir sem inventar carga",
+        "category": "personal",
+        "tags": [
+          "treino",
+          "saude"
+        ],
+        "content": "Equipamento: halteres ajustáveis, barra longa, anilhas, barra de puxada e espaço no chão.\n\nRegras simples:\n- Séries e repetições são faixas. Fique no topo da faixa antes de aumentar carga.\n- Carga fica em branco de propósito: preencha com o que usou naquele dia.\n- Descanso de 60–120s entre séries; mais nos exercícios de barra.\n- Se a técnica cair, reduza a carga em vez de insistir.\n- Você já caminha 2,5–3 km por dia com subidas: dias sem treino não são dias 'sedentários'.\n- Quarta é dia de chegada tardia: treino é opcional e pode ir para sexta.\n\nProgressão: quando conseguir o topo da faixa em todas as séries por dois treinos seguidos, suba a carga em um passo pequeno."
+      },
+      {
+        "title": "Pegasus XYZ — ponto de partida",
+        "category": "personal",
+        "tags": [
+          "pegasus",
+          "projeto"
+        ],
+        "content": "Projeto autoral de história e construção de universo.\n\nIdeias para começar (uma por sessão, sem pressa):\n- Qual é o conflito central? O que muda no mundo quando ele é resolvido?\n- Quem é o protagonista e o que ele quer que não consegue?\n- Regras do mundo: o que é possível e o que é proibido.\n- Linha do tempo: 5 eventos que explicam o presente.\n- Um texto curto (1 página) apresentando o mundo.\n\nUse a tarefa semanal de 20 minutos e as anotações do projeto para guardar tudo."
+      },
+      {
+        "title": "Central de Rotina — próximos passos",
+        "category": "personal",
+        "tags": [
+          "app",
+          "projeto"
+        ],
+        "content": "Melhorias pensadas para o seu uso:\n- Cadastrar disciplinas e notas reais do 1º ano.\n- Usar o planejador por uma semana e ajustar os horários de referência.\n- Registrar os treinos A/B/C com carga real.\n- Revisão semanal todo domingo às 18h.\n\nO app é offline: os dados ficam neste navegador (ou no aparelho Android). Faça backup em Dados → Backup completo antes de limpar o navegador."
+      },
+      {
+        "title": "Quando o dia desanda — plano de recuperação",
+        "category": "personal",
+        "tags": [
+          "rotina",
+          "recuperacao"
+        ],
+        "content": "Dia perdido acontece e não apaga o que já foi feito.\n\nOrdem de recuperação:\n1. Comer e descansar (não é preguiça, é base).\n2. Dormir no horário — 21:30 vale mais que qualquer tarefa atrasada.\n3. No dia seguinte, escolha só UMA pendência e faça ela primeiro.\n4. Não tente compensar dois dias em um. Reduza o plano, não aumente.\n\nSe algo atrasou e não tem mais como entregar, avise o professor: quase sempre é melhor que sumir."
+      },
+      {
+        "title": "Lazer: lista para quando estiver livre",
+        "category": "personal",
+        "tags": [
+          "lazer"
+        ],
+        "content": "Para não ficar rolando o celular sem querer:\n- Jogos: um jogo em andamento, com hora para parar.\n- Vídeos e conteúdos: séries, canais, documentários.\n- Família: tempo sem tela.\n- Igreja: culto, grupo, leitura.\n- Descanso: dormir cedo, caminhar, ficar à toa sem culpa.\n\nRegra: lazer não é recompensa por produtividade. Ele tem espaço reservado na rotina."
+      }
+    ],
+    "workouts": [
+      {
+        "name": "Treino A — Corpo inteiro (segunda)",
+        "weekday": 1,
+        "active": true,
+        "notes": "Treino em casa com halteres, barra e anilhas. Deixe a carga em branco e registre o que usou. 2 a 3 min de aquecimento antes.",
+        "exercises": [
+          {
+            "name": "Agachamento com halteres",
+            "muscleGroup": "Pernas",
+            "setsCount": 3,
+            "reps": "10-12",
+            "weight": "",
+            "restSeconds": 90,
+            "notes": "Desça controlando; amplitude confortável."
+          },
+          {
+            "name": "Remada curvada com barra",
+            "muscleGroup": "Costas",
+            "setsCount": 3,
+            "reps": "8-12",
+            "weight": "",
+            "restSeconds": 90,
+            "notes": "Coluna neutra, puxada até o abdômen."
+          },
+          {
+            "name": "Flexão de braço (apoio ajustável)",
+            "muscleGroup": "Peito",
+            "setsCount": 3,
+            "reps": "8-15",
+            "weight": "",
+            "restSeconds": 60,
+            "notes": "Apoie nos joelhos se precisar."
+          },
+          {
+            "name": "Puxada na barra (ou barra fixa assistida)",
+            "muscleGroup": "Costas",
+            "setsCount": 3,
+            "reps": "4-8",
+            "weight": "",
+            "restSeconds": 90,
+            "notes": "Se não sair repetição completa, faça 3x20s de escápula."
+          },
+          {
+            "name": "Elevação lateral com halteres",
+            "muscleGroup": "Ombros",
+            "setsCount": 3,
+            "reps": "12-15",
+            "weight": "",
+            "restSeconds": 60,
+            "notes": "Carga leve, movimento limpo."
+          },
+          {
+            "name": "Prancha",
+            "muscleGroup": "Core",
+            "setsCount": 3,
+            "reps": "30-45s",
+            "weight": "",
+            "restSeconds": 45,
+            "notes": "Sem prender a respiração."
+          }
+        ]
+      },
+      {
+        "name": "Treino B — Empurrar e puxar (quarta)",
+        "weekday": 3,
+        "active": true,
+        "notes": "Na quarta você chega às 16h: se o dia estiver pesado, mova para sexta ou faça só os dois primeiros exercícios.",
+        "exercises": [
+          {
+            "name": "Supino no chão com halteres (floor press)",
+            "muscleGroup": "Peito",
+            "setsCount": 3,
+            "reps": "8-12",
+            "weight": "",
+            "restSeconds": 90,
+            "notes": "Sem banco: apoie o corpo no chão."
+          },
+          {
+            "name": "Remada unilateral com halter",
+            "muscleGroup": "Costas",
+            "setsCount": 3,
+            "reps": "10-12",
+            "weight": "",
+            "restSeconds": 75,
+            "notes": "Apoie a mão livre em uma cadeira."
+          },
+          {
+            "name": "Desenvolvimento com halteres",
+            "muscleGroup": "Ombros",
+            "setsCount": 3,
+            "reps": "10-12",
+            "weight": "",
+            "restSeconds": 75,
+            "notes": ""
+          },
+          {
+            "name": "Rosca direta com barra",
+            "muscleGroup": "Bíceps",
+            "setsCount": 2,
+            "reps": "10-12",
+            "weight": "",
+            "restSeconds": 60,
+            "notes": ""
+          },
+          {
+            "name": "Tríceps testa com halteres (ou banco)",
+            "muscleGroup": "Tríceps",
+            "setsCount": 2,
+            "reps": "10-12",
+            "weight": "",
+            "restSeconds": 60,
+            "notes": ""
+          },
+          {
+            "name": "Abdominal remador",
+            "muscleGroup": "Core",
+            "setsCount": 3,
+            "reps": "12-15",
+            "weight": "",
+            "restSeconds": 45,
+            "notes": ""
+          }
+        ]
+      },
+      {
+        "name": "Treino C — Pernas e posterior (sexta)",
+        "weekday": 5,
+        "active": true,
+        "notes": "Pernas costumam pedir mais descanso. Não invente carga: registre a que usou.",
+        "exercises": [
+          {
+            "name": "Agachamento sumô com halteres",
+            "muscleGroup": "Pernas",
+            "setsCount": 3,
+            "reps": "10-12",
+            "weight": "",
+            "restSeconds": 90,
+            "notes": ""
+          },
+          {
+            "name": "Levantamento terra com barra",
+            "muscleGroup": "Posterior",
+            "setsCount": 3,
+            "reps": "6-10",
+            "weight": "",
+            "restSeconds": 120,
+            "notes": "Aprenda a técnica com carga moderada primeiro."
+          },
+          {
+            "name": "Avanço com halteres",
+            "muscleGroup": "Pernas",
+            "setsCount": 3,
+            "reps": "8-10 por perna",
+            "weight": "",
+            "restSeconds": 75,
+            "notes": "Apoie se precisar de equilíbrio."
+          },
+          {
+            "name": "Elevação de panturrilha",
+            "muscleGroup": "Panturrilha",
+            "setsCount": 3,
+            "reps": "15-20",
+            "weight": "",
+            "restSeconds": 45,
+            "notes": ""
+          },
+          {
+            "name": "Puxada na barra (pegada aberta)",
+            "muscleGroup": "Costas",
+            "setsCount": 3,
+            "reps": "4-8",
+            "weight": "",
+            "restSeconds": 90,
+            "notes": ""
+          },
+          {
+            "name": "Prancha lateral",
+            "muscleGroup": "Core",
+            "setsCount": 2,
+            "reps": "20-30s por lado",
+            "weight": "",
+            "restSeconds": 40,
+            "notes": ""
+          }
+        ]
+      }
+    ],
+    "alarms": [
+      {
+        "label": "Acordar (dia de aula)",
+        "time": "05:00",
+        "weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "enabled": true,
+        "vibrate": true,
+        "snoozeMinutes": 5
+      },
+      {
+        "label": "Sair de casa",
+        "time": "05:40",
+        "weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "enabled": true,
+        "vibrate": true,
+        "snoozeMinutes": 0
+      },
+      {
+        "label": "Acordar (fim de semana e férias)",
+        "time": "07:00",
+        "weekdays": [
+          0,
+          6
+        ],
+        "enabled": true,
+        "vibrate": true,
+        "snoozeMinutes": 10
+      },
+      {
+        "label": "Mochila e próximo dia",
+        "time": "20:00",
+        "weekdays": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "enabled": true,
+        "vibrate": false,
+        "snoozeMinutes": 5
+      },
+      {
+        "label": "Desacelerar e dormir",
+        "time": "21:15",
+        "weekdays": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "enabled": true,
+        "vibrate": false,
+        "snoozeMinutes": 0
+      }
+    ],
+    "planBlocks": [],
+    "projects": [
+      {
+        "name": "Central de Rotina",
+        "description": "Aplicativo de organização pessoal e acadêmica, offline-first, sem conta e sem nuvem.",
+        "objective": "Manter estudo, rotina, treino e vida pessoal em um só lugar — sem transformar organização em mais uma obrigação.",
+        "status": "active",
+        "steps": [
+          {
+            "title": "Usar o painel por 7 dias e anotar o que incomoda",
+            "completed": false
+          },
+          {
+            "title": "Cadastrar disciplinas, professores e regras de nota do 1º ano",
+            "completed": false
+          },
+          {
+            "title": "Registrar os treinos A/B/C com carga real",
+            "completed": false
+          },
+          {
+            "title": "Fazer uma revisão semanal no domingo",
+            "completed": false
+          }
+        ],
+        "notes": [
+          {
+            "content": "Versão web disponível no GitHub Pages; dados ficam no navegador. Backup em Dados → Backup completo."
+          }
+        ]
+      },
+      {
+        "name": "Pegasus XYZ",
+        "description": "Projeto autoral de história e construção de universo.",
+        "objective": "Dar forma ao universo e à narrativa de Pegasus XYZ em textos curtos e constantes.",
+        "status": "active",
+        "steps": [
+          {
+            "title": "Definir o conceito central e o conflito principal",
+            "completed": false
+          },
+          {
+            "title": "Organizar notas de mundo, personagens e cronologia",
+            "completed": false
+          },
+          {
+            "title": "Escrever um primeiro texto curto apresentando o mundo",
+            "completed": false
+          },
+          {
+            "title": "Revisar o texto com calma depois de uma semana",
+            "completed": false
+          }
+        ],
+        "notes": []
+      },
+      {
+        "name": "Programação e informática",
+        "description": "Estudos e projetos práticos na área de Informática.",
+        "objective": "Criar base sólida em lógica e programação, publicando projetos pequenos para praticar.",
+        "status": "active",
+        "steps": [
+          {
+            "title": "Escolher linguagem e trilha inicial",
+            "completed": false
+          },
+          {
+            "title": "Montar um bloco de prática de 30–45 min nos dias livres",
+            "completed": false
+          },
+          {
+            "title": "Publicar um projeto pequeno (ex.: página, script ou jogo simples)",
+            "completed": false
+          }
+        ],
+        "notes": []
+      },
+      {
+        "name": "Ideias futuras",
+        "description": "Espaço para projetos que ainda vão surgir — sem cobrança.",
+        "objective": "Não perder ideias boas que aparecem fora de hora.",
+        "status": "paused",
+        "steps": [
+          {
+            "title": "Anotar ideias na Caixa de entrada e revisar no domingo",
+            "completed": false
+          }
+        ],
+        "notes": []
+      }
+    ],
+    "fixedBlocks": [
+      {
+        "title": "Aulas no IFBA",
+        "kind": "class",
+        "weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "startTime": "07:00",
+        "endTime": "12:40",
+        "location": "IFBA Campus Camaçari",
+        "active": true
+      },
+      {
+        "title": "Saída de casa para o IFBA",
+        "kind": "commute",
+        "weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "startTime": "05:50",
+        "endTime": "07:00",
+        "location": "Dias d'Ávila → Camaçari",
+        "active": true
+      },
+      {
+        "title": "Volta do IFBA",
+        "kind": "commute",
+        "weekdays": [
+          1,
+          2,
+          4,
+          5
+        ],
+        "startTime": "12:40",
+        "endTime": "14:00",
+        "location": "Camaçari → Dias d'Ávila",
+        "active": true
+      },
+      {
+        "title": "Volta do IFBA (quarta)",
+        "kind": "commute",
+        "weekdays": [
+          3
+        ],
+        "startTime": "12:40",
+        "endTime": "16:00",
+        "location": "Camaçari → Dias d'Ávila",
+        "active": true
+      },
+      {
+        "title": "Igreja",
+        "kind": "commitment",
+        "weekdays": [
+          0
+        ],
+        "startTime": "09:00",
+        "endTime": "12:00",
+        "location": "",
+        "active": true
+      },
+      {
+        "title": "Dormir",
+        "kind": "rest",
+        "weekdays": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "startTime": "21:30",
+        "endTime": "23:59",
+        "location": "",
+        "active": true
+      },
+      {
+        "title": "Dormir (madrugada)",
+        "kind": "rest",
+        "weekdays": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "startTime": "00:00",
+        "endTime": "05:00",
+        "location": "",
+        "active": true
+      }
+    ],
+    "settings": [
+      {
+        "key": "life_mode",
+        "value": "letivo"
+      },
+      {
+        "key": "day_start",
+        "value": "05:00"
+      },
+      {
+        "key": "sleep_time",
+        "value": "21:30"
+      },
+      {
+        "key": "academic_min_grade",
+        "value": "6"
+      },
+      {
+        "key": "attendance_min_percent",
+        "value": "75"
+      },
+      {
+        "key": "notifications_enabled",
+        "value": "true"
+      }
+    ]
+  }
+}
