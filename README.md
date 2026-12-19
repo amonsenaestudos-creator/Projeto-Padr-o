@@ -4,6 +4,8 @@ Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em
 
 ## Funcionalidades
 
+- **Interface “Aurora” (glassmorphism)**: cartões de vidro com desfoque, raio maior, herói com gradiente no painel (avatar, saudação, anel de progresso do dia e pílulas de estatística), ícones com fundo tingido e movimento discreto. Em Configurações → Sua identidade dá para trocar para **Sereno** (superfícies lisas, sem gradientes) — as duas versões respeitam contraste e `prefers-reduced-motion`.
+- **Captura rápida em qualquer tela**: botão **+ Nova** no topo (desktop) e **FAB central** na barra inferior (celular) abrem uma folha inferior com campo de tarefa para hoje e atalhos para evento, hábito, trabalho, nota e caixa de entrada. Atalho de teclado **N**; ESC/clique fora fecham.
 - **Sua identidade (personalização)**: nome, avatar em emoji, tom da saudação (clássico, direto ou leve), uma frase pessoal e densidade da interface (confortável ou compacta). O cabeçalho do painel e a barra lateral passam a mostrar seu avatar e a falar com você pelo nome. É opcional e aparece uma única vez no painel — com opção de “agora não” — e pode ser editada depois em Configurações → Sua identidade.
 - **Contexto do dia (painel)**: identifica o tipo de dia — **letivo**, **quarta-feira (chegada às 16h)**, **domingo (igreja)**, **sábado** e **férias** — e mostra um resumo curto com as prioridades daquele dia, sem encher a tela. A lista de prioridades muda conforme o contexto; dias curtos pedem menos tarefas.
 - **Equilíbrio das áreas (painel)**: cruza tarefas concluídas, hábitos, trabalhos, rotinas e projetos dos últimos 7 dias e mostra cinco áreas — **Estudos**, **Projetos e programação**, **Treino e movimento**, **Autocuidado** e **Casa e organização** — com o status *Em dia*, *Pedindo atenção* ou *Negligenciada*. Aparece também um aviso discreto no topo do painel. É um lembrete gentil, não uma cobrança.
@@ -44,7 +46,8 @@ Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em
 
 ## Interface
 
-- Layout desktop com barra lateral fixa e layout **mobile-first** com navegação inferior (Início, Tarefas, Rotina, Agenda, Menu), áreas seguras e alvos de toque confortáveis (≥ 44 px).
+- Layout desktop com barra lateral fixa e layout **mobile-first** com navegação inferior (Início, Tarefas, **+ captura rápida**, Agenda, Menu), áreas seguras e alvos de toque confortáveis (≥ 44 px).
+- Design system **Aurora v3**: superfícies de vidro (`backdrop-filter`), herói com gradiente, anel de progresso, pílulas de estatística, folha inferior (bottom sheet) na zona do polegar e dois estilos (Aurora/Sereno) aplicados por `data-style`.
 - Temas **escuro, claro e automático (segue o sistema)** com tokens de cor semânticos, **cor de destaque personalizável** (6 opções salvas em `accent_color`), tipografia Inter, componentes consistentes (botões, campos, cartões, chips, modais, estados vazios) e respeito a `prefers-reduced-motion`.
 - Rotas: `/` (Meu dia), `/tarefas`, `/planejamento`, `/agenda`, `/bloqueios`, `/caixa`, `/projetos`, `/estudos`, `/trabalhos`, `/habitos`, `/treinos`, `/anotacoes`, `/glowup`, `/financas`, `/desenvolvimento`, `/lazer`, `/diario`, `/alarmes`, `/revisao`, `/relatorios`, `/historico`, `/dados`, `/configuracoes`, `/menu`.
 - **Formato de intercâmbio** aceita `projects` (com etapas e notas) e `fixedBlocks` além das categorias originais, e tarefas com `preferredTime`, `availableDays` e `flexibility` — tudo validado com prévia, sem criar registros duplicados.
@@ -55,7 +58,7 @@ Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em
 React + TypeScript + Vite + Tailwind CSS + React Router + Zustand + React Hook Form + Zod. Ícones `lucide-react` e fonte `@fontsource-variable/inter`. Banco local com adapter duplo:
 
 - **Android nativo**: `@capacitor-community/sqlite`.
-- **Web/PC**: SQLite via `sql.js` (WASM local), com snapshot persistido em `localStorage` (`central_rotina_sqlite_v1`).
+- **Web/PC**: SQLite via `sql.js` (WASM local), com snapshot binário no **IndexedDB** (migração automática do antigo `localStorage`).
 
 ## Como executar (PC)
 

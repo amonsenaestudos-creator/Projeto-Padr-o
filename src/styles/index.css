@@ -39,6 +39,15 @@
   --ev-workout: #7c5cc4;
   --ev-personal: #7b8694;
   --chart-grid: rgba(16, 22, 26, 0.08);
+  /* --- v3 "Aurora": superfícies de vidro, herói com gradiente e anel --- */
+  --radius-card: 22px;
+  --glass-bg: color-mix(in srgb, var(--bg-elev) 84%, transparent);
+  --glass-border: color-mix(in srgb, var(--text) 7%, transparent);
+  --glass-shadow: 0 22px 52px -30px rgba(16, 22, 26, 0.45);
+  --hero-grad:
+    radial-gradient(680px 260px at 96% -30%, color-mix(in srgb, var(--info) 22%, transparent), transparent 70%),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, var(--bg-elev)) 0%, color-mix(in srgb, var(--accent) 8%, var(--bg-elev)) 44%, var(--bg-elev) 100%);
+  --ring-track: color-mix(in srgb, var(--text) 10%, transparent);
   color-scheme: light;
 }
 
@@ -74,6 +83,13 @@
   --ev-workout: #b79cf5;
   --ev-personal: #8d98a6;
   --chart-grid: rgba(255, 255, 255, 0.07);
+  --glass-bg: color-mix(in srgb, #101317 74%, transparent);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 24px 60px -32px rgba(0, 0, 0, 0.85);
+  --hero-grad:
+    radial-gradient(720px 280px at 92% -30%, color-mix(in srgb, var(--info) 20%, transparent), transparent 72%),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, #101317) 0%, color-mix(in srgb, var(--accent) 6%, #101317) 46%, #101317 100%);
+  --ring-track: rgba(255, 255, 255, 0.12);
   color-scheme: dark;
 }
 
@@ -122,10 +138,15 @@ p { text-wrap: pretty; }
   }
 
   .card {
-    @apply rounded-[20px] border;
-    background: var(--bg-elev);
-    border-color: var(--border);
-    box-shadow: var(--shadow);
+    @apply border;
+    border-radius: var(--radius-card);
+    background: var(--glass-bg);
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(16px) saturate(120%);
+  }
+  @supports not (backdrop-filter: blur(1px)) {
+    .card { background: var(--bg-elev); }
   }
 
   .card-flat {
@@ -522,3 +543,153 @@ p { text-wrap: pretty; }
   :root[data-density='compact'] main { padding-top: 20px; }
   :root[data-density='compact'] .card.p-5 { padding: 18px; }
 }
+
+/* =========================================================================
+   v3 "Aurora" — herói com gradiente, pílulas de estatística, anel de
+   progresso, ação rápida flutuante e folha inferior (thumb zone).
+   Inspirado nas referências de glassmorphism: superfícies suaves, um bloco
+   colorido por tela e o resto discreto.
+   ========================================================================= */
+:root[data-style='calm'] {
+  --hero-grad: linear-gradient(150deg, var(--bg-elev), var(--bg-elev));
+  --glass-bg: var(--bg-elev);
+}
+
+.hero-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: calc(var(--radius-card) + 4px);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--glass-border));
+  background: var(--hero-grad);
+  box-shadow: var(--glass-shadow);
+}
+.hero-card > * { position: relative; z-index: 1; }
+.hero-card::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: auto -60px -120px auto;
+  width: 240px;
+  height: 240px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  filter: blur(60px);
+  opacity: 0.6;
+  pointer-events: none;
+}
+:root[data-style='calm'] .hero-card::after { display: none; }
+
+.hero-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  font-size: 26px;
+  background: color-mix(in srgb, var(--bg-elev) 70%, transparent);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(10px);
+}
+
+.stat-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 16px;
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--bg-elev) 66%, transparent);
+  padding: 8px 12px;
+  backdrop-filter: blur(10px);
+}
+.stat-pill-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  flex: none;
+}
+
+.progress-ring { display: block; }
+.progress-ring circle { transition: stroke-dashoffset 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+
+.fab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  color: var(--accent-contrast);
+  background: linear-gradient(140deg, var(--accent), color-mix(in srgb, var(--accent) 62%, var(--info)));
+  box-shadow: 0 14px 30px -10px color-mix(in srgb, var(--accent) 70%, transparent), 0 0 0 6px color-mix(in srgb, var(--bg) 70%, transparent);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.fab:hover { transform: translateY(-2px) scale(1.03); }
+.fab:active { transform: translateY(1px) scale(0.97); }
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(8, 10, 12, 0.55);
+  backdrop-filter: blur(6px);
+  animation: fade-in 0.18s ease both;
+}
+.sheet-panel {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 71;
+  margin-inline: auto;
+  width: 100%;
+  max-width: 520px;
+  border-radius: 26px 26px 0 0;
+  border: 1px solid var(--glass-border);
+  background: var(--bg-elev);
+  box-shadow: 0 -24px 60px -20px rgba(0, 0, 0, 0.5);
+  padding: 10px 18px calc(18px + env(safe-area-inset-bottom));
+  animation: sheet-up 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (min-width: 768px) {
+  .sheet-panel { bottom: 24px; border-radius: 24px; padding-bottom: 18px; }
+}
+.sheet-grabber {
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  margin: 4px auto 12px;
+  background: var(--border-strong);
+}
+.quick-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  border-radius: 16px;
+  border: 1px solid var(--glass-border);
+  background: var(--bg-subtle);
+  padding: 12px;
+  text-align: left;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.quick-action:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--glass-border)); transform: translateY(-1px); }
+.quick-action-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  flex: none;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }

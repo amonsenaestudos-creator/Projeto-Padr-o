@@ -317,33 +317,80 @@ export function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-6 md:gap-7">
-      {/* ------------------------------ Saudação ------------------------------ */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex items-center gap-3">
-            <Link
-              to="/configuracoes"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] border border-[var(--border)] bg-[var(--bg-elev)] text-[22px] shadow-[var(--shadow-xs)] transition-transform hover:scale-[1.04]"
-              title={identity.name ? `${identity.name} — editar identidade` : 'Escolher seu avatar'}
-              aria-label="Editar sua identidade e avatar"
-            >
-              <span aria-hidden="true">{identity.avatar}</span>
-            </Link>
-            <div className="min-w-0">
-              <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--accent)]">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-                {greeting}
-              </p>
-              <h1 className="page-title mt-1 !text-[clamp(1.6rem,4vw,2rem)]">Meu dia</h1>
+      {/* ------------------------------ Herói do dia -------------------------- */}
+      <header className="hero-card p-5 md:p-7">
+        <div className="relative">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex min-w-0 items-start gap-3.5">
+              <Link
+                to="/configuracoes"
+                className="hero-avatar shrink-0 transition-transform hover:scale-[1.04]"
+                title={identity.name ? `${identity.name} — editar identidade` : 'Escolher seu avatar'}
+                aria-label="Editar sua identidade e avatar"
+              >
+                <span aria-hidden="true">{identity.avatar}</span>
+              </Link>
+              <div className="min-w-0">
+                <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--accent)]">
+                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+                  {greeting}
+                </p>
+                <h1 className="page-title mt-1 !text-[clamp(1.5rem,4vw,2rem)]">Meu dia</h1>
+                <p className="mt-1.5 text-sm text-[var(--text-muted)]">
+                  {dateLabel} <span className="text-[var(--text-soft)]">·</span> {timeLabel}
+                </p>
+                {identity.tagline && (
+                  <p className="mt-1 text-xs italic text-[var(--text-soft)]">“{identity.tagline}”</p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <ProgressRing pct={completionPct} label={`${completionPct}% das tarefas de hoje`} />
+              <div className="hidden min-w-0 sm:block">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">Seu dia</p>
+                <p className="mt-0.5 text-sm font-medium tabular">
+                  {dashboard.completedTodayCount} de {dashboard.totalTodayCount} tarefa{dashboard.totalTodayCount === 1 ? '' : 's'}
+                </p>
+                <p className="text-xs text-[var(--text-muted)]">{loadLabel} · {dayLoad.loadPct}% da carga</p>
+              </div>
             </div>
           </div>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">
-            {dateLabel} <span className="text-[var(--text-soft)]">·</span> {timeLabel}
-          </p>
-          {identity.tagline && (
-            <p className="mt-1 text-xs italic text-[var(--text-soft)]">“{identity.tagline}”</p>
-          )}
-          <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Modo atual">
+
+          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Resumo rápido do dia">
+            <span className="stat-pill">
+              <span className="stat-pill-icon"><ListChecks className="h-4 w-4" aria-hidden="true" /></span>
+              <span className="min-w-0">
+                <span className="block text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--text-soft)]">Tarefas</span>
+                <span className="block text-[13px] font-semibold tabular">{dashboard.completedTodayCount}/{dashboard.totalTodayCount}</span>
+              </span>
+            </span>
+            <span className="stat-pill">
+              <span className="stat-pill-icon"><HeartPulse className="h-4 w-4" aria-hidden="true" /></span>
+              <span className="min-w-0">
+                <span className="block text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--text-soft)]">Hábitos</span>
+                <span className="block text-[13px] font-semibold tabular">{todayHabits.length > 0 ? `${doneHabits}/${todayHabits.length}` : '—'}</span>
+              </span>
+            </span>
+            <span className="stat-pill">
+              <span className="stat-pill-icon"><Clock className="h-4 w-4" aria-hidden="true" /></span>
+              <span className="min-w-0">
+                <span className="block text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--text-soft)]">Próximo</span>
+                <span className="block text-[13px] font-semibold tabular">{nextEntry ? fmtMin(nextEntry.start) : 'Livre'}</span>
+              </span>
+            </span>
+            {dashboard.overdue.length > 0 && (
+              <Link to="/tarefas" className="stat-pill" title="Revisar tarefas atrasadas">
+                <span className="stat-pill-icon !bg-[color-mix(in_srgb,var(--danger)_16%,transparent)] !text-[var(--danger)]"><CircleAlert className="h-4 w-4" aria-hidden="true" /></span>
+                <span className="min-w-0">
+                  <span className="block text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--text-soft)]">Atrasadas</span>
+                  <span className="block text-[13px] font-semibold tabular text-[var(--danger)]">{dashboard.overdue.length}</span>
+                </span>
+              </Link>
+            )}
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-1.5" role="group" aria-label="Modo atual">
             {(Object.keys(LIFE_MODE_LABEL) as LifeMode[]).map((m) => (
               <button
                 key={m}
@@ -355,19 +402,20 @@ export function DashboardPage() {
                 {LIFE_MODE_LABEL[m]}
               </button>
             ))}
+            <span className="ml-1 hidden text-[11px] text-[var(--text-soft)] lg:inline">{LIFE_MODE_HINT[lifeMode]}</span>
           </div>
-          <p className="mt-2 max-w-xl text-xs leading-5 text-[var(--text-muted)]">{LIFE_MODE_HINT[lifeMode]}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn-secondary" aria-expanded={customizing} aria-controls="dashboard-customize" onClick={() => setCustomizing((v) => !v)}>
-            <Pencil className="h-4 w-4" aria-hidden="true" /> {customizing ? 'Concluir' : 'Personalizar painel'}
-          </button>
-          <Link to="/planejamento" className="btn-secondary">
-            <CalendarDays className="h-4 w-4" aria-hidden="true" /> Planejamento
-          </Link>
-          <Link to="/tarefas" className="btn-primary">
-            <ListChecks className="h-4 w-4" aria-hidden="true" /> Ver tarefas
-          </Link>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link to="/tarefas" className="btn-primary">
+              <ListChecks className="h-4 w-4" aria-hidden="true" /> Ver tarefas
+            </Link>
+            <Link to="/planejamento" className="btn-secondary">
+              <CalendarDays className="h-4 w-4" aria-hidden="true" /> Planejamento
+            </Link>
+            <button type="button" className="btn-ghost" aria-expanded={customizing} aria-controls="dashboard-customize" onClick={() => setCustomizing((v) => !v)}>
+              <Pencil className="h-4 w-4" aria-hidden="true" /> {customizing ? 'Concluir' : 'Personalizar'}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -852,12 +900,16 @@ function KpiCard({ to, icon: Icon, label, value, hint, progress, tone = 'default
   progress?: number; tone?: 'default' | 'ok' | 'warn' | 'danger'; smallValue?: boolean;
 }) {
   const toneClass = tone === 'danger' ? 'text-[var(--danger)]' : tone === 'warn' ? 'text-[var(--warn)]' : tone === 'ok' ? 'text-[var(--ok)]' : 'text-[var(--text)]';
-  const iconTone = tone === 'danger' ? 'bg-[color-mix(in_srgb,var(--danger)_12%,transparent)] text-[var(--danger)]' : tone === 'warn' ? 'bg-[color-mix(in_srgb,var(--warn)_12%,transparent)] text-[var(--warn)]' : 'bg-[var(--bg-muted)] text-[var(--text-muted)]';
+  const iconTone = tone === 'danger'
+    ? 'bg-[color-mix(in_srgb,var(--danger)_14%,transparent)] text-[var(--danger)]'
+    : tone === 'warn'
+      ? 'bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] text-[var(--warn)]'
+      : 'bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-[var(--accent)]';
   return (
     <Link to={to} className="card-interactive group flex flex-col p-4 md:p-5">
       <div className="flex items-center justify-between gap-2">
         <p className="kpi-label">{label}</p>
-        <span className={cn('flex h-8 w-8 items-center justify-center rounded-[10px]', iconTone)}>
+        <span className={cn('flex h-9 w-9 items-center justify-center rounded-[12px] transition-transform duration-200 group-hover:scale-[1.06]', iconTone)}>
           <Icon className="h-4 w-4" aria-hidden="true" />
         </span>
       </div>
@@ -867,6 +919,34 @@ function KpiCard({ to, icon: Icon, label, value, hint, progress, tone = 'default
         <div className="progress mt-3 !h-1.5"><span style={{ width: `${progress}%` }} /></div>
       )}
     </Link>
+  );
+}
+
+function ProgressRing({ pct, size = 72, label }: { pct: number; size?: number; label: string }) {
+  const stroke = 7;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const clamped = Math.max(0, Math.min(100, pct));
+  return (
+    <div
+      className="relative shrink-0"
+      role="img"
+      aria-label={label}
+      title={label}
+    >
+      <svg className="progress-ring -rotate-90" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="var(--ring-track)" strokeWidth={stroke} />
+        <circle
+          cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="var(--accent)" strokeWidth={stroke}
+          strokeLinecap="round" strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - clamped / 100)}
+        />
+      </svg>
+      <span className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-[15px] font-semibold tabular leading-none">{clamped}%</span>
+        <span className="mt-0.5 text-[9px] uppercase tracking-[0.08em] text-[var(--text-soft)]">hoje</span>
+      </span>
+    </div>
   );
 }
 

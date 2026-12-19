@@ -10,6 +10,8 @@ import { getGreeting } from '@/utils/date';
 
 export type GreetingTone = 'auto' | 'direto' | 'leve';
 export type Density = 'comfortable' | 'compact';
+/** Estilo visual: "aurora" (gradientes e vidro) ou "calm" (superfícies lisas). */
+export type UiStyle = 'aurora' | 'calm';
 
 export interface Identity {
   name: string;
@@ -17,6 +19,7 @@ export interface Identity {
   tone: GreetingTone;
   tagline: string;
   density: Density;
+  style: UiStyle;
   onboarded: boolean;
 }
 
@@ -31,6 +34,11 @@ export const GREETING_TONES: Array<{ value: GreetingTone; label: string; example
   { value: 'auto', label: 'Clássico', example: 'Bom dia, Ana' },
   { value: 'direto', label: 'Direto', example: 'Oi, Ana. Bora?' },
   { value: 'leve', label: 'Leve', example: 'E aí, Ana — sem pressa' },
+];
+
+export const UI_STYLES: Array<{ value: UiStyle; label: string; description: string }> = [
+  { value: 'aurora', label: 'Aurora', description: 'Gradientes suaves e cartões de vidro (padrão)' },
+  { value: 'calm', label: 'Sereno', description: 'Superfícies lisas, sem gradientes — mais sóbrio' },
 ];
 
 export const DENSITIES: Array<{ value: Density; label: string; description: string }> = [
@@ -49,6 +57,7 @@ export function parseIdentity(values: Record<string, string | undefined>): Ident
     tone: tone === 'direto' || tone === 'leve' ? tone : 'auto',
     tagline: (values.user_tagline ?? '').trim(),
     density: density === 'compact' ? 'compact' : 'comfortable',
+    style: values.ui_style === 'calm' ? 'calm' : 'aurora',
     onboarded: values.profile_onboarded === 'true',
   };
 }
@@ -81,6 +90,12 @@ export function greetingFor(tone: GreetingTone, date = new Date()): string {
 export function applyDensity(density: Density): void {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.density = density;
+}
+
+/** Aplica o estilo visual no elemento raiz (CSS usa [data-style]). */
+export function applyUiStyle(style: UiStyle): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset.style = style;
 }
 
 /** Texto curto de boas-vindas com o nome, quando existir. */
