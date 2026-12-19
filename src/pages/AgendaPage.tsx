@@ -4,7 +4,11 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEventStore, addDays } from '@/stores/eventStore';
 import type { EventItem } from '@/types';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
+import { EmptyState, Field, PageHeader, Segmented, SkeletonList } from '@/components/ui';
+import { useSaveStatus } from '@/hooks/useSaveStatus';
+import { StatusMessage } from '@/components/ui';
 
 const typeMeta: Record<EventItem['type'], { label: string; dot: string; badge: string }> = {
   class: { label: 'Aula', dot: 'bg-[var(--ev-class)]', badge: 'badge-info' },
@@ -39,6 +43,7 @@ export function AgendaPage() {
   const [view, setView] = useState<'day' | 'week'>('day');
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<EventItem | null>(null);
+  const save = useSaveStatus();
 
   const weekStart = useMemo(() => {
     const d = new Date(selected + 'T00:00:00');
@@ -63,40 +68,46 @@ export function AgendaPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="section-title">Planejamento</p>
-          <h1 className="page-title mt-2">Agenda</h1>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">Compromissos, aulas e prazos em uma linha do tempo clara.</p>
-        </div>
-        <button className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true); }}>Novo evento</button>
-      </div>
+      <PageHeader
+        eyebrow="Planejamento"
+        title="Agenda"
+        description="Compromissos, aulas e prazos em uma linha do tempo clara."
+        actions={(
+          <button type="button" className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true); }} aria-expanded={formOpen || !!editing}>
+            Novo evento
+          </button>
+        )}
+      />
 
       <div className="card p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-2">
-            <button className="icon-btn" onClick={() => setSelected(addDays(selected, view === 'week' ? -7 : -1))} aria-label="Anterior">
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m15 18-6-6 6-6" /></svg>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <button type="button" className="icon-btn" onClick={() => setSelected(addDays(selected, view === 'week' ? -7 : -1))} aria-label={view === 'week' ? 'Semana anterior' : 'Dia anterior'}>
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
-            <div className="min-w-[190px] text-center">
-              <p className="text-sm font-semibold">
+            <div className="min-w-0 flex-1 text-center">
+              <p className="truncate text-sm font-semibold">
                 {view === 'day' ? formatDateBR(selected) : `${formatDateBR(weekStart)} — ${formatDateBR(addDays(weekStart, 6))}`}
               </p>
-              <button className="text-xs text-[var(--accent)] hover:underline" onClick={() => setSelected(todayISO())}>Ir para hoje</button>
+              <button
+                type="button"
+                className="text-xs font-medium text-[var(--accent)] hover:underline"
+                onClick={() => setSelected(todayISO())}
+                disabled={selected === todayISO()}
+              >
+                {selected === todayISO() ? 'Hoje' : 'Ir para hoje'}
+              </button>
             </div>
-            <button className="icon-btn" onClick={() => setSelected(addDays(selected, view === 'week' ? 7 : 1))} aria-label="Próximo">
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m9 6 6 6-6 6" /></svg>
+            <button type="button" className="icon-btn" onClick={() => setSelected(addDays(selected, view === 'week' ? 7 : 1))} aria-label={view === 'week' ? 'Próxima semana' : 'Próximo dia'}>
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-          <div className="flex gap-2">
-            {(['day', 'week'] as const).map((v) => (
-              <button key={v} onClick={() => setView(v)}
-                className={cn('rounded-xl px-3 py-2 text-sm font-medium transition-colors',
-                  view === v ? 'bg-[var(--accent-muted)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_30%,transparent)]' : 'bg-[var(--bg-muted)] text-[var(--text-muted)] hover:text-[var(--text)]')}>
-                {v === 'day' ? 'Dia' : 'Semana'}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Visualização da agenda"
+            value={view}
+            onChange={setView}
+            options={[{ value: 'day', label: 'Dia' }, { value: 'week', label: 'Semana' }]}
+          />
         </div>
       </div>
 
@@ -120,10 +131,15 @@ export function AgendaPage() {
                 location: values.location,
                 description: values.description,
               };
-              if (editing) await update(editing.id, payload);
-              else await create(payload);
-              setFormOpen(false);
-              setEditing(null);
+              try {
+                if (editing) await update(editing.id, payload);
+                else await create(payload);
+                setFormOpen(false);
+                setEditing(null);
+                save.show(editing ? 'Evento atualizado.' : 'Evento criado.', 'ok');
+              } catch (err) {
+                save.error(err, 'Não foi possível salvar o evento. Tente de novo.');
+              }
             }}
           />
         </div>
@@ -132,18 +148,22 @@ export function AgendaPage() {
       {view === 'day' ? (
         <div className="card p-5 md:p-6">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">Programação de {formatDateBR(selected)}</h2>
+            <h2 className="text-base font-semibold md:text-lg">Programação de {formatDateBR(selected)}</h2>
             <span className="badge badge-neutral">{dayEvents.length} {dayEvents.length === 1 ? 'evento' : 'eventos'}</span>
           </div>
 
-          {loading && <p className="mt-4 text-sm text-[var(--text-muted)]">Carregando agenda...</p>}
+          <StatusMessage className="mt-3" message={save.message} tone={save.tone} />
+
+          {loading && <div className="mt-4" role="status" aria-label="Carregando agenda"><SkeletonList rows={2} /></div>}
 
           {!loading && dayEvents.length === 0 && (
-            <div className="mt-5 rounded-xl border border-dashed border-[var(--border)] p-6 text-center">
-              <p className="text-sm font-medium">Nenhum evento neste dia</p>
-              <p className="mt-1 text-sm text-[var(--text-muted)]">Adicione aulas, provas, compromissos ou treinos.</p>
-              <button className="btn-secondary mt-4" onClick={() => { setEditing(null); setFormOpen(true); }}>Adicionar evento</button>
-            </div>
+            <EmptyState
+              className="mt-4"
+              icon={CalendarDays}
+              title="Dia livre"
+              description="Nenhum evento neste dia. Você pode adicionar uma aula, prova, compromisso ou treino."
+              action={<button type="button" className="btn-secondary" onClick={() => { setEditing(null); setFormOpen(true); }}>Adicionar evento</button>}
+            />
           )}
 
           <div className="mt-5 space-y-3">
@@ -179,12 +199,12 @@ export function AgendaPage() {
           </div>
         </div>
       ) : (
-        <div className="grid gap-3 md:grid-cols-7">
+        <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:px-0 md:grid-cols-7">
           {weekDays.map((d) => {
             const list = events.filter((e) => e.startDate === d).sort((a, b) => (a.startTime ?? '99').localeCompare(b.startTime ?? '99'));
             const isToday = d === todayISO();
             return (
-              <div key={d} className={cn('card-flat p-3', isToday && 'border-[color-mix(in_srgb,var(--accent) 35%,transparent)]')}>
+              <div key={d} className={cn('card-flat w-[152px] shrink-0 snap-start p-3 sm:w-auto', isToday && 'border-[color-mix(in_srgb,var(--accent)_35%,transparent)]')}>
                 <button className="w-full text-left" onClick={() => { setSelected(d); setView('day'); }}>
                   <p className={cn('text-xs font-semibold uppercase tracking-wide', isToday ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]')}>
                     {new Intl.DateTimeFormat('pt-BR', { weekday: 'short' }).format(new Date(d + 'T00:00:00')).replace('.', '')}
@@ -227,11 +247,9 @@ function EventForm({ initial, defaultDate, onCancel, onSubmit }: {
 
   return (
     <form className="space-y-4" onSubmit={handleSubmit(async (v) => { setSubmitting(true); try { await onSubmit(v); } finally { setSubmitting(false); } })}>
-      <div>
-        <label className="label" htmlFor="ev-title">Título *</label>
-        <input id="ev-title" className="input" placeholder="Ex.: Prova de matemática" {...register('title')} />
-        {errors.title && <p className="mt-1 text-xs text-[var(--danger)]">{errors.title.message}</p>}
-      </div>
+      <Field label="Título" htmlFor="ev-title" required error={errors.title?.message}>
+        <input className="input" placeholder="Ex.: Prova de matemática" {...register('title')} />
+      </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className="label" htmlFor="ev-type">Tipo</label>
@@ -245,11 +263,9 @@ function EventForm({ initial, defaultDate, onCancel, onSubmit }: {
             <option value="other">Outro</option>
           </select>
         </div>
-        <div>
-          <label className="label" htmlFor="ev-date">Data *</label>
-          <input id="ev-date" type="date" className="input" {...register('startDate')} />
-          {errors.startDate && <p className="mt-1 text-xs text-[var(--danger)]">{errors.startDate.message}</p>}
-        </div>
+        <Field label="Data" htmlFor="ev-date" required error={errors.startDate?.message}>
+          <input type="date" className="input" {...register('startDate')} />
+        </Field>
         <div>
           <label className="label" htmlFor="ev-start">Início</label>
           <input id="ev-start" type="time" className="input" {...register('startTime')} />

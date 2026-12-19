@@ -46,9 +46,12 @@ Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em
 
 ## Interface
 
-- Layout desktop com barra lateral fixa e layout **mobile-first** com navegação inferior (Início, Tarefas, **+ captura rápida**, Agenda, Menu), áreas seguras e alvos de toque confortáveis (≥ 44 px).
-- Design system **Aurora v3**: herói com gradiente leve, anel de progresso, cartões sólidos (sem `backdrop-filter` por cartão, para não travar a rolagem), folha inferior (bottom sheet) na zona do polegar e dois estilos (Aurora/Sereno) aplicados por `data-style`. Avatar = ícone de traço (`AvatarMark`); emojis antigos são convertidos automaticamente.
-- Temas **escuro, claro e automático (segue o sistema)** com tokens de cor semânticos, **cor de destaque personalizável** (6 opções salvas em `accent_color`), tipografia Inter, componentes consistentes (botões, campos, cartões, chips, modais, estados vazios) e respeito a `prefers-reduced-motion`.
+- Layout desktop com barra lateral fixa (agrupada, recolhível e com **Recentes**) e layout **mobile-first** com barra inferior de **cinco posições** — Início, Tarefas, **+ captura rápida** (FAB central), Agenda, Menu — respeitando safe areas e reservando espaço para o conteúdo não ficar atrás da barra.
+- Design system **Aurora v4**: tokens de cor, espaço, raio e sombra em `src/styles/index.css`; primitivas compartilhadas em `src/components/ui` (`PageHeader`, `Section`, `EmptyState`, `Skeleton`, `StatusMessage`, `Field`, `Segmented`, `Modal`). Todas as 23 páginas de módulo usam o mesmo `PageHeader`; o painel usa herói próprio, de propósito.
+- Herói com gradiente leve, anel de progresso, cartões sólidos (sem `backdrop-filter` por cartão, para não travar a rolagem) e folha inferior (bottom sheet) na zona do polegar. Dois estilos (Aurora/Sereno) aplicados por `data-style`. Avatar = ícone de traço (`AvatarMark`); emojis antigos são convertidos automaticamente.
+- Temas **escuro, claro e automático (segue o sistema)** com paletas próprias (o escuro não é inversão do claro), **cor de destaque personalizável** (6 opções em `accent_color`), tipografia Inter, estados explícitos (carregando com esqueleto, vazio com uma ação, salvando e erro anunciados via `aria-live`) e respeito a `prefers-reduced-motion`.
+- **Carregamento por rota**: cada módulo vira um chunk próprio (`React.lazy` + `Suspense`), então o primeiro carregamento baixa só o painel; o pacote inicial caiu para ~183 kB (55 kB gzip) e as páginas chegam sob demanda, com esqueleto de carregamento.
+- Painel "Meu dia" na ordem de uso diário: saudação/data → progresso → agora e depois → o que pede atenção → hábitos de hoje → foco e captura → plano sugerido → linha do tempo e prioridades → equilíbrio das áreas, projetos e prazos. A personalização de seções (ocultar/reordenar) continua valendo, agora com **Hábitos** como bloco próprio.
 - Rotas: `/` (Meu dia), `/tarefas`, `/planejamento`, `/agenda`, `/bloqueios`, `/caixa`, `/projetos`, `/estudos`, `/trabalhos`, `/habitos`, `/treinos`, `/anotacoes`, `/glowup`, `/financas`, `/desenvolvimento`, `/lazer`, `/diario`, `/alarmes`, `/revisao`, `/relatorios`, `/historico`, `/dados`, `/configuracoes`, `/menu`.
 - **Formato de intercâmbio** aceita `projects` (com etapas e notas) e `fixedBlocks` além das categorias originais, e tarefas com `preferredTime`, `availableDays` e `flexibility` — tudo validado com prévia, sem criar registros duplicados.
 - **Backup completo** (`/dados`) inclui as novas tabelas (projetos, etapas, notas de projeto, caixa de entrada, bloqueios fixos, histórico e materiais). A troca via JSON/ChatGPT mantém `version: 1` para as categorias originais; use o backup para copiar/restaurar tudo entre aparelhos.
@@ -232,6 +235,8 @@ Chaves de duplicidade: tarefas e trabalhos usam título normalizado + prazo; eve
 src/
   app/          bootstrap e rotas
   components/   componentes compartilhados (BottomNav, SmartPlanCard, etc.)
+  components/ui primitivas do design system (PageHeader, Modal, Field, EmptyState, ...)
+  hooks/        hooks de UI (status de salvamento, módulos recentes)
   database/     adapter SQLite, schema, migrações e batch transacional
   features/     componentes de tarefas
   layouts/      shell desktop/mobile (AppLayout)
@@ -252,4 +257,5 @@ android/        projeto Android gerado pelo Capacitor
 - A verificação de integridade do backup cobre referências entre tabelas; não é um teste de hardware/armazenamento.
 - As fotos do Glow Up ficam no IndexedDB do aparelho e **não entram no backup JSON**; limpar os dados do site apaga tudo (inclusive as fotos).
 - Se o navegador não permitir IndexedDB (modo privado antigo), o banco web cai para o `localStorage`, com o limite de ~5 MB.
-- Cobertura de testes automatizados cobre prioridades, motor do plano do dia, motor de rotinas e carga do dia, parsing/plano de importação, CSV, prompt do ChatGPT e leitura de backup; o restante foi validado por build, tipos e uso no navegador (Android nativo depende de aparelho físico).
+- Cobertura de testes automatizados cobre prioridades, motor do plano do dia, motor de rotinas e carga do dia, parsing/plano de importação, CSV, prompt do ChatGPT, leitura de backup, identidade/hábitos e as primitivas de UI (modal, campo, estado vazio, anúncio de status); o restante foi validado por build, tipos e uso no navegador (Android nativo depende de aparelho físico).
+- Fluxos destrutivos fora de Dados/Histórico ainda usam `confirm()` do navegador (funciona, mas é o próximo passo de polimento); formulários inline fecham sem aviso de alterações não salvas.

@@ -2,6 +2,7 @@
 import { Link } from 'react-router-dom';
 import { useAppStore, type ThemePreference } from '@/stores/appStore';
 import { ACCENTS, normalizeAccent } from '@/utils/accent';
+import { PageHeader } from '@/components/ui';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { exportBackup } from '@/services/backup';
 import { downloadTextFile } from '@/services/dataTransfer';
@@ -106,11 +107,11 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="section-title">Sistema</p>
-        <h1 className="page-title mt-2">Configurações</h1>
-        <p className="mt-2 text-sm text-[var(--text-muted)]">Ajuste preferências locais e mantenha seus dados sob controle.</p>
-      </div>
+      <PageHeader
+        eyebrow="Sistema"
+        title="Configurações"
+        description="Ajuste preferências locais e mantenha seus dados sob controle."
+      />
 
       <IdentityCard />
 

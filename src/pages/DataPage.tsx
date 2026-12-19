@@ -24,6 +24,7 @@ import { useAlarmStore } from '@/stores/alarmStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { buildFullBackupAIPrompt, buildFullGenerationAIPrompt } from '@/services/aiPrompt';
 import { cn, todayISO } from '@/utils/date';
+import { PageHeader } from '@/components/ui';
 
 type Tab = 'export' | 'import' | 'backup';
 const SCOPES: ExchangeScope[] = ['all', 'tasks', 'routines', 'habits', 'events', 'academic', 'period'];
@@ -56,14 +57,11 @@ export function DataPage() {
   const [tab, setTab] = useState<Tab>('export');
   return (
     <div className="space-y-6">
-      <header>
-        <p className="section-title">Sistema</p>
-        <h1 className="page-title mt-2">Dados &amp; IA</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--text-muted)]">
-          Exporte sua organização em JSON ou CSV, importe planos gerados com o ChatGPT e faça backup ou restauração completa.
-          Tudo é processado e salvo localmente neste aparelho — o aplicativo não envia seus dados para nenhum servidor.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Sistema"
+        title="Dados e IA"
+        description={<>Exporte sua organização em JSON ou CSV, importe planos gerados com o ChatGPT e faça backup ou restauração completa. Tudo é processado e salvo localmente neste aparelho.</>}
+      />
 
       <div className="segmented" role="tablist" aria-label="Seções de dados">
         <button role="tab" aria-selected={tab === 'export'} className={tab === 'export' ? 'is-active' : ''} onClick={() => setTab('export')}>
@@ -511,8 +509,8 @@ function ImportPanel() {
                   </div>
 
                   <div className="mt-4 overflow-hidden rounded-[14px] border border-[var(--border)]">
-                    <div className="max-h-[260px] overflow-y-auto">
-                      <table className="w-full text-left text-sm">
+                    <div className="max-h-[260px] overflow-x-auto overflow-y-auto">
+                      <table className="w-full min-w-[520px] text-left text-sm">
                         <thead className="sticky top-0 bg-[var(--bg-muted)] text-[11px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
                           <tr><th className="px-3 py-2 font-semibold">Categoria</th><th className="px-3 py-2 font-semibold">Item</th><th className="px-3 py-2 font-semibold">Ação</th><th className="hidden px-3 py-2 font-semibold md:table-cell">Motivo</th></tr>
                         </thead>

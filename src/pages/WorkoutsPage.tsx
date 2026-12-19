@@ -3,6 +3,7 @@ import { useWorkoutStore } from '@/stores/workoutStore';
 import type { WorkoutWithExercises } from '@/types';
 import type { WorkoutInput, ExerciseInput, WorkoutLogInput } from '@/services/workouts';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
+import { SkeletonList, PageHeader } from '@/components/ui';
 import { ExerciseProgress } from '@/features/workouts/ExerciseProgress';
 
 const dayNames = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -37,14 +38,14 @@ export function WorkoutsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="section-title">Rotina</p>
-          <h1 className="page-title mt-2">Treinos</h1>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">Planeje cada treino com calma e registre o que realmente aconteceu.</p>
-        </div>
-        <button className="btn-primary self-start sm:self-auto" onClick={() => { setEditing(null); setFormOpen(true); }}>Novo treino</button>
-      </header>
+      <PageHeader
+        eyebrow="Rotina"
+        title="Treinos"
+        description="Planeje cada treino com calma e registre o que realmente aconteceu."
+        actions={(
+          <button className="btn-primary self-start sm:self-auto" onClick={() => { setEditing(null); setFormOpen(true); }}>Novo treino</button>
+        )}
+      />
 
       {todayWorkouts.length > 0 && (
         <section className="card p-5 md:p-6">
@@ -79,7 +80,7 @@ export function WorkoutsPage() {
         </div>
       )}
 
-      {loading && <div className="card p-5 text-sm text-[var(--text-muted)]">Carregando treinos...</div>}
+      {loading && <div role="status" aria-label="Carregando"><SkeletonList rows={2} /></div>}
 
       {!loading && workouts.length === 0 && (
         <div className="card p-8 text-center">

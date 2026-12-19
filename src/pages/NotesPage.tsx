@@ -3,6 +3,7 @@ import { useNoteStore } from '@/stores/noteStore';
 import type { Note } from '@/types';
 import type { NoteInput } from '@/services/notes';
 import { cn, formatDateBR } from '@/utils/date';
+import { SkeletonList, PageHeader } from '@/components/ui';
 
 const categories: [string, string][] = [
   ['personal', 'Pessoal'], ['study', 'Estudos'], ['school', 'Escola'], ['ideas', 'Ideias'], ['work', 'Trabalho'], ['other', 'Outros'],
@@ -39,14 +40,14 @@ export function NotesPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="section-title">Pessoal</p>
-          <h1 className="page-title mt-2">Anotações</h1>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">Um lugar simples para tirar ideias da cabeça e guardar o que importa.</p>
-        </div>
-        <button className="btn-primary self-start sm:self-auto" onClick={() => { setEditing(null); setFormOpen(true); }}>Nova anotação</button>
-      </header>
+      <PageHeader
+        eyebrow="Pessoal"
+        title="Anotações"
+        description="Um lugar simples para tirar ideias da cabeça e guardar o que importa."
+        actions={(
+          <button className="btn-primary self-start sm:self-auto" onClick={() => { setEditing(null); setFormOpen(true); }}>Nova anotação</button>
+        )}
+      />
 
       {(formOpen || editing) && (
         <div className="card p-5 md:p-6">
@@ -83,7 +84,7 @@ export function NotesPage() {
         </div>
       )}
 
-      {loading && <div className="card p-5 text-sm text-[var(--text-muted)]">Carregando anotações...</div>}
+      {loading && <div role="status" aria-label="Carregando"><SkeletonList rows={2} /></div>}
 
       {!loading && notes.length === 0 && (
         <div className="card p-8 text-center">

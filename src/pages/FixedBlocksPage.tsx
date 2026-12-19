@@ -5,6 +5,7 @@ import { useAcademicsStore } from '@/stores/academicsStore';
 import { FIXED_BLOCK_LABEL, FIXED_BLOCK_KINDS } from '@/services/fixedBlocks';
 import type { FixedBlockKind } from '@/types';
 import { cn } from '@/utils/date';
+import { PageHeader } from '@/components/ui';
 
 const WEEKDAYS = [
   { value: 1, short: 'Seg', label: 'segunda' }, { value: 2, short: 'Ter', label: 'terça' },
@@ -81,16 +82,14 @@ export function FixedBlocksPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="section-title">Agenda fixa</p>
-          <h1 className="page-title mt-2">Bloqueios de horário</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-            Aulas, ônibus, igreja, descanso e períodos indisponíveis. O planejador nunca coloca tarefas nesses horários. Diferente de tarefas: aqui é compromisso fixo da semana.
-          </p>
-        </div>
-        <button className="btn-primary shrink-0" onClick={() => { setForm(emptyForm); setOpen(true); }}><Plus className="h-4 w-4" aria-hidden="true" /> Novo bloqueio</button>
-      </header>
+      <PageHeader
+        eyebrow="Agenda fixa"
+        title="Bloqueios de horário"
+        description="Aulas, ônibus, igreja, descanso e períodos indisponíveis. O planejador nunca coloca tarefas nesses horários. Diferente de tarefas: aqui é compromisso fixo da semana."
+        actions={(
+          <button className="btn-primary shrink-0" onClick={() => { setForm(emptyForm); setOpen(true); }}><Plus className="h-4 w-4" aria-hidden="true" /> Novo bloqueio</button>
+        )}
+      />
 
       {!open && (
         <div className="space-y-2">

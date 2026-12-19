@@ -12,6 +12,7 @@ import {
 import type { RoutineActivityKind, RoutineWithActivities } from '@/types';
 import type { RoutineInput } from '@/services/routines';
 import { cn, formatDateBR, todayISO, weekdayName } from '@/utils/date';
+import { Modal, PageHeader } from '@/components/ui';
 
 const kindLabel: Record<RoutineActivityKind, string> = {
   focus: 'Foco', study: 'Estudo', meal: 'Refeição', exercise: 'Exercício', rest: 'Descanso', custom: 'Outro',
@@ -125,18 +126,16 @@ export function PlanningPage() {
 
   return (
     <div className="space-y-6">
-      <header className="page-head">
-        <div>
-          <p className="section-title">Rotina</p>
-          <h1 className="page-title mt-2">Planejamento</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-            Rotinas fixas por dia da semana, sua carga real e os registros de cada atividade. Nada é alterado sem você marcar.
-          </p>
-        </div>
-        <button className="btn-primary shrink-0" onClick={() => { setError(null); setEditing('new'); }}>
-          <Plus className="h-4 w-4" aria-hidden="true" /> Nova rotina
-        </button>
-      </header>
+      <PageHeader
+        eyebrow="Rotina"
+        title="Planejamento"
+        description="Rotinas fixas por dia da semana, sua carga real e os registros de cada atividade. Nada é alterado sem você marcar."
+        actions={(
+          <button type="button" className="btn-primary shrink-0" onClick={() => { setError(null); setEditing('new'); }}>
+            <Plus className="h-4 w-4" aria-hidden="true" /> Nova rotina
+          </button>
+        )}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="segmented" role="tablist" aria-label="Seções do planejamento">
@@ -582,17 +581,15 @@ function RoutineFormModal({ routine, onClose, onSave }: {
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="routine-modal-title" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-sheet !max-w-2xl">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="section-title">Rotina</p>
-            <h2 id="routine-modal-title" className="mt-1 text-xl font-semibold tracking-[-0.02em]">{routine ? 'Editar rotina' : 'Nova rotina'}</h2>
-          </div>
-          <button className="icon-btn !h-9 !w-9" onClick={onClose} aria-label="Fechar"><X className="h-4 w-4" /></button>
-        </div>
-
-        <div className="mt-5 space-y-4">
+    <Modal
+      open
+      onClose={onClose}
+      title={routine ? 'Editar rotina' : 'Nova rotina'}
+      description="Defina os dias e as atividades. Horários sobrepostos são avisados no painel do dia."
+      wide
+      dismissible={!saving}
+    >
+        <div className="space-y-4">
           <div>
             <label className="label" htmlFor="routine-title">Nome da rotina *</label>
             <input id="routine-title" className="input" placeholder="Ex.: Rotina de estudos da semana" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} />
@@ -665,7 +662,6 @@ function RoutineFormModal({ routine, onClose, onSave }: {
             <button type="button" className="btn-secondary" onClick={onClose} disabled={saving}>Cancelar</button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

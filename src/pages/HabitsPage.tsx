@@ -2,8 +2,10 @@
 import { useHabitStore } from '@/stores/habitStore';
 import { consistency, currentStreak, isScheduledOn } from '@/services/habits';
 import type { HabitWithLogs } from '@/types';
-import { Check } from 'lucide-react';
+import { Check, HeartPulse } from 'lucide-react';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
+import { EmptyState, PageHeader, SkeletonList, StatusMessage } from '@/components/ui';
+import { useSaveStatus } from '@/hooks/useSaveStatus';
 import type { HabitInput } from '@/services/habits';
 
 const categories = [
@@ -25,6 +27,7 @@ export function HabitsPage() {
   const [editing, setEditing] = useState<HabitWithLogs | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const save = useSaveStatus();
   const today = todayISO();
 
   useEffect(() => { void load(); }, [load]);
@@ -50,14 +53,16 @@ export function HabitsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="section-title">Rotina</p>
-          <h1 className="page-title mt-2">Hábitos</h1>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">Construa consistência com passos pequenos. Um dia de cada vez.</p>
-        </div>
-        <button className="btn-primary self-start sm:self-auto" onClick={() => { setEditing(null); setFormOpen(true); }}>Novo hábito</button>
-      </header>
+      <PageHeader
+        eyebrow="Rotina"
+        title="Hábitos"
+        description="Construa consistência com passos pequenos. Um dia de cada vez."
+        actions={(
+          <button type="button" className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true); }} aria-expanded={formOpen || !!editing}>
+            Novo hábito
+          </button>
+        )}
+      />
 
       {(formOpen || editing) && (
         <div className="card p-5 md:p-6">
@@ -72,11 +77,17 @@ export function HabitsPage() {
             initial={editing}
             onCancel={closeForm}
             onSubmit={async (input) => {
-              if (editing) await update(editing.id, input);
-              else await create(input);
-              closeForm();
+              try {
+                if (editing) await update(editing.id, input);
+                else await create(input);
+                closeForm();
+                save.show(editing ? 'Hábito atualizado.' : 'Hábito criado.', 'ok');
+              } catch (err) {
+                save.error(err, 'Não foi possível salvar o hábito.');
+              }
             }}
           />
+          <StatusMessage className="mt-3" message={save.message} tone={save.tone} />
         </div>
       )}
 
@@ -96,16 +107,15 @@ export function HabitsPage() {
         </section>
       )}
 
-      {loading && <div className="card p-5 text-sm text-[var(--text-muted)]">Carregando hábitos...</div>}
+      {loading && <div role="status" aria-label="Carregando hábitos"><SkeletonList rows={2} /></div>}
 
       {!loading && habits.length === 0 && (
-        <div className="card p-8 text-center">
-          <p className="text-base font-semibold">Nenhum hábito ainda</p>
-          <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-[var(--text-muted)]">
-            Comece com algo bem pequeno e possível, como “beber um copo de água” ou “ler 5 minutos”.
-          </p>
-          <button className="btn-primary mt-4" onClick={() => { setEditing(null); setFormOpen(true); }}>Criar primeiro hábito</button>
-        </div>
+        <EmptyState
+          icon={HeartPulse}
+          title="Nenhum hábito ainda"
+          description="Comece com algo bem pequeno e possível, como beber um copo de água ou ler 5 minutos. Um hábito por vez já muda o dia."
+          action={<button type="button" className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true); }}>Criar primeiro hábito</button>}
+        />
       )}
 
       {todayList.length > 0 && (

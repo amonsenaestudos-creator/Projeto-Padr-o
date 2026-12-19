@@ -3,6 +3,7 @@ import { Clock, History, Trash2 } from 'lucide-react';
 import { clearActivity, listActivity } from '@/services/history';
 import type { ActivityLogEntry } from '@/types';
 import { cn } from '@/utils/date';
+import { SkeletonList, PageHeader } from '@/components/ui';
 
 const ENTITY_LABEL: Record<string, string> = {
   task: 'Tarefas', project: 'Projetos', inbox: 'Caixa de entrada', block: 'Bloqueios fixos', event: 'Agenda',
@@ -42,23 +43,25 @@ export function HistoryPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="section-title">Histórico</p>
-          <h1 className="page-title mt-2">O que mudou</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-            Registro das ações importantes: tarefas criadas, concluídas ou adiadas, projetos, revisões e conversões da caixa de entrada. Ajuda a entender seu padrão real de organização.
-          </p>
-        </div>
-        {confirmClear ? (
-          <div className="flex gap-2">
-            <button className="btn-danger" onClick={() => void clearActivity().then(load).finally(() => setConfirmClear(false))}><Trash2 className="h-4 w-4" aria-hidden="true" /> Confirmar limpeza</button>
-            <button className="btn-secondary" onClick={() => setConfirmClear(false)}>Cancelar</button>
-          </div>
-        ) : (
-          <button className="btn-secondary shrink-0" onClick={() => setConfirmClear(true)} disabled={entries.length === 0}><Trash2 className="h-4 w-4" aria-hidden="true" /> Limpar histórico</button>
+      <PageHeader
+        eyebrow="Histórico"
+        title="O que mudou"
+        description="Registro das ações importantes: tarefas criadas, concluídas ou adiadas, projetos, revisões e conversões da caixa de entrada. Ajuda a entender seu padrão real de organização."
+        actions={(
+          confirmClear ? (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-danger" onClick={() => void clearActivity().then(load).finally(() => setConfirmClear(false))}>
+                <Trash2 className="h-4 w-4" aria-hidden="true" /> Confirmar limpeza
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => setConfirmClear(false)}>Cancelar</button>
+            </div>
+          ) : (
+            <button type="button" className="btn-secondary shrink-0" onClick={() => setConfirmClear(true)} disabled={entries.length === 0}>
+              <Trash2 className="h-4 w-4" aria-hidden="true" /> Limpar histórico
+            </button>
+          )
         )}
-      </header>
+      />
 
       {entities.length > 0 && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar histórico por área">
@@ -71,7 +74,7 @@ export function HistoryPage() {
         </div>
       )}
 
-      {loading && <p className="text-sm text-[var(--text-muted)]">Carregando histórico…</p>}
+      {loading && <div role="status" aria-label="Carregando"><SkeletonList rows={2} /></div>}
 
       {!loading && entries.length === 0 && (
         <div className="empty-state">

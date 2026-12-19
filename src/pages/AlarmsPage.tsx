@@ -3,6 +3,7 @@ import { useAlarmStore } from '@/stores/alarmStore';
 import { isNativeAlarmRuntime } from '@/services/alarms';
 import type { AlarmRow, AlarmInput, ScheduleOutcome } from '@/services/alarms';
 import { cn } from '@/utils/date';
+import { SkeletonList, PageHeader } from '@/components/ui';
 
 const dayShort = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
@@ -50,14 +51,14 @@ export function AlarmsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="section-title">Sistema</p>
-          <h1 className="page-title mt-2">Alarmes</h1>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">Organize horários fixos com alarmes nativos do Android.</p>
-        </div>
-        <button className="btn-primary self-start sm:self-auto" onClick={() => { setEditing(null); setFormOpen(true); }}>Novo alarme</button>
-      </header>
+      <PageHeader
+        eyebrow="Sistema"
+        title="Alarmes"
+        description="Organize horários fixos com alarmes nativos do Android."
+        actions={(
+          <button className="btn-primary self-start sm:self-auto" onClick={() => { setEditing(null); setFormOpen(true); }}>Novo alarme</button>
+        )}
+      />
 
       {native ? (
         <div className="rounded-[16px] border border-[color-mix(in_srgb,var(--accent)_28%,var(--border))] bg-[var(--accent-muted)] p-4 text-sm leading-6 text-[var(--text)]">
@@ -106,7 +107,7 @@ export function AlarmsPage() {
         </div>
       )}
 
-      {loading && <div className="card p-5 text-sm text-[var(--text-muted)]">Carregando alarmes...</div>}
+      {loading && <div role="status" aria-label="Carregando"><SkeletonList rows={2} /></div>}
 
       {!loading && alarms.length === 0 && (
         <div className="card p-8 text-center">

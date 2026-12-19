@@ -7,6 +7,8 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { academicStatus, computeAttendance, computeAverage } from '@/services/academics';
 import type { SubjectWithData, FormulaType, AttendanceRow } from '@/types';
 import { cn, todayISO } from '@/utils/date';
+import { PageHeader } from '@/components/ui';
+import { SkeletonList } from '@/components/ui';
 
 const COLORS = ['#63b995', '#7f9fd4', '#c9a45f', '#c47a7a', '#a48fd0', '#8a9aa5'];
 const formulaLabel: Record<FormulaType, string> = { arithmetic: 'Média aritmética', weighted: 'Média ponderada', sum: 'Soma de pontos', custom: 'Fórmula personalizada' };
@@ -73,15 +75,21 @@ export function StudiesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="section-title">Acadêmico</p>
-          <h1 className="page-title mt-2">Estudos</h1>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">Disciplinas, notas e frequência — sem inventar resultados.</p>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">Começando um novo período (ex.: 2º ano)? Crie as disciplinas com o novo período no campo “Período”. As anteriores continuam guardadas — use o filtro para alternar entre elas.</p>
-        </div>
-        <button className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true); }}>Nova disciplina</button>
-      </div>
+      <PageHeader
+        eyebrow="Acadêmico"
+        title="Estudos"
+        description={(
+          <>
+            Disciplinas, notas e frequência — sem inventar resultados.{' '}
+            <span className="text-[var(--text-soft)]">Começando um novo período (ex.: 2º ano)? Crie as disciplinas com o novo período no campo “Período”. As anteriores continuam guardadas — use o filtro para alternar entre elas.</span>
+          </>
+        )}
+        actions={(
+          <button type="button" className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true); }} aria-expanded={formOpen || !!editing}>
+            Nova disciplina
+          </button>
+        )}
+      />
 
       {periods.length > 0 && (
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por período acadêmico">
@@ -132,7 +140,7 @@ export function StudiesPage() {
       )}
 
       <div className="space-y-3">
-        {loading && <div className="card p-5 text-sm text-[var(--text-muted)]">Carregando disciplinas...</div>}
+        {loading && <div role="status" aria-label="Carregando"><SkeletonList rows={2} /></div>}
 
         {!loading && subjects.length === 0 && (
           <div className="card p-8 text-center">

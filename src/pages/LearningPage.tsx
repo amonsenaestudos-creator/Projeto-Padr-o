@@ -6,6 +6,7 @@ import {
   type LearningTrack, type Skill, type TrackStatus,
 } from '@/services/life';
 import { cn, todayISO } from '@/utils/date';
+import { PageHeader } from '@/components/ui';
 
 const AREAS = ['Programação', 'Inglês', 'Matemática', 'Design', 'Outro'];
 const STATUS: TrackStatus[] = ['planned', 'active', 'done'];
@@ -45,13 +46,11 @@ export function LearningPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="section-title">Aprender</p>
-        <h1 className="page-title mt-2">Desenvolvimento</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-          Trilhas com etapas, horas de estudo registradas e habilidades. O progresso é calculado pelas etapas concluídas — sem estimativa inventada.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Aprender"
+        title="Desenvolvimento"
+        description="Trilhas com etapas, horas de estudo registradas e habilidades. O progresso é calculado pelas etapas concluídas — sem estimativa inventada."
+      />
 
       {error && <p className="rounded-[12px] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{error}</p>}
 

@@ -8,6 +8,7 @@ import { useProjectStore } from '@/stores/projectStore';
 import { INBOX_KIND_LABEL, type InboxTarget } from '@/services/inbox';
 import type { InboxItem, InboxKind } from '@/types';
 import { cn } from '@/utils/date';
+import { PageHeader } from '@/components/ui';
 
 const KINDS: InboxKind[] = ['idea', 'reminder', 'task', 'event', 'note', 'problem'];
 
@@ -74,13 +75,11 @@ export function InboxPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="section-title">Captura</p>
-        <h1 className="page-title mt-2">Caixa de entrada</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-          Guarde agora, organize depois. Escreva a ideia, lembrete ou problema sem preencher nada além do texto e do tipo — depois transforme em tarefa, compromisso, anotação ou projeto.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Captura"
+        title="Caixa de entrada"
+        description="Guarde agora, organize depois. Escreva a ideia, lembrete ou problema sem preencher nada além do texto e do tipo — depois transforme em tarefa, compromisso, anotação ou projeto."
+      />
 
       <form onSubmit={(e) => void submit(e)} className="card p-5 md:p-6">
         <label className="label" htmlFor="inbox-content">O que você quer guardar?</label>

@@ -3,8 +3,10 @@ import { useTaskStore } from '@/stores/taskStore';
 import { TaskForm, TaskItem } from '@/features/tasks/TaskComponents';
 import type { TaskWithSubtasks } from '@/types';
 import { isTaskOverdue, isTaskPending } from '@/services/priorities';
-import { Check } from 'lucide-react';
-import { todayISO } from '@/utils/date';
+import { Check, ListChecks, Search, X } from 'lucide-react';
+import { cn, todayISO } from '@/utils/date';
+import { EmptyState, PageHeader, SkeletonList, StatusMessage } from '@/components/ui';
+import { useSaveStatus } from '@/hooks/useSaveStatus';
 
 type Filter = 'all' | 'today' | 'pending' | 'completed' | 'overdue';
 
@@ -24,16 +26,22 @@ export function TasksPage() {
   const [newSubtask, setNewSubtask] = useState('');
   const [quickTitle, setQuickTitle] = useState('');
   const [savingQuick, setSavingQuick] = useState(false);
+  const [quickError, setQuickError] = useState<string | null>(null);
+  const save = useSaveStatus();
 
   const today = todayISO();
 
   const submitQuick = async () => {
     const title = quickTitle.trim();
-    if (!title) return;
+    if (!title) { setQuickError('Escreva algo para lembrar depois.'); return; }
+    setQuickError(null);
     setSavingQuick(true);
     try {
       await create({ title, dueDate: today, priority: 'medium', category: 'personal', status: 'pending' });
       setQuickTitle('');
+      save.show('Tarefa criada com prazo para hoje.', 'ok');
+    } catch (err) {
+      save.error(err, 'Não foi possível salvar a tarefa. Tente de novo.');
     } finally {
       setSavingQuick(false);
     }
@@ -66,43 +74,44 @@ export function TasksPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="section-title">Organização</p>
-          <h1 className="page-title mt-2">Tarefas</h1>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">Planeje, acompanhe e conclua o que importa com clareza.</p>
-        </div>
-        <button
-          className="btn-primary"
-          onClick={() => { setEditing(null); setShowForm((v) => !v); }}
-        >
-          {showForm && !editing ? 'Fechar formulário' : 'Nova tarefa'}
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Organização"
+        title="Tarefas"
+        description="Planeje, acompanhe e conclua o que importa. O resto pode esperar."
+        actions={(
+          <button
+            type="button"
+            className="btn-primary"
+            aria-expanded={showForm || !!editing}
+            onClick={() => { setEditing(null); setShowForm((v) => !v); }}
+          >
+            {showForm && !editing ? 'Fechar formulário' : 'Nova tarefa'}
+          </button>
+        )}
+      />
 
       <form
-        className="card flex flex-col gap-2 p-3 sm:flex-row sm:items-center"
+        className="card p-3"
         onSubmit={(e) => { e.preventDefault(); void submitQuick(); }}
       >
-        <input
-          className="input flex-1"
-          placeholder="Captura rápida: escreva o título e pressione Enter..."
-          value={quickTitle}
-          onChange={(e) => setQuickTitle(e.target.value)}
-          aria-label="Título da nova tarefa"
-          maxLength={120}
-        />
-        <button type="submit" className="btn-primary shrink-0" disabled={savingQuick || !quickTitle.trim()}>
-          {savingQuick ? 'Adicionando...' : 'Adicionar'}
-        </button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <input
+            className={cn('input flex-1', quickError && 'input-invalid')}
+            placeholder="Captura rápida: título e Enter"
+            value={quickTitle}
+            onChange={(e) => { setQuickTitle(e.target.value); if (quickError) setQuickError(null); }}
+            aria-label="Título da nova tarefa"
+            aria-invalid={quickError ? true : undefined}
+            aria-describedby={quickError ? 'quick-task-error' : undefined}
+            maxLength={120}
+          />
+          <button type="submit" className="btn-primary shrink-0" disabled={savingQuick}>
+            {savingQuick ? 'Adicionando...' : 'Adicionar'}
+          </button>
+        </div>
+        {quickError && <p id="quick-task-error" className="field-error">{quickError}</p>}
+        <StatusMessage className="mt-2" message={save.message} tone={save.tone} />
       </form>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Pendentes" value={counts.pending} />
-        <MetricCard label="Hoje" value={counts.today} />
-        <MetricCard label="Atrasadas" value={counts.overdue} tone={counts.overdue > 0 ? 'danger' : 'default'} />
-        <MetricCard label="Concluídas" value={counts.completed} tone="ok" />
-      </div>
 
       {(showForm || editing) && (
         <div className="card p-5 md:p-6">
@@ -228,64 +237,65 @@ export function TasksPage() {
         </div>
       )}
 
-      <div className="card p-4 md:p-5">
+      <div className="card p-3.5 md:p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap gap-2">
+          <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5" role="group" aria-label="Filtrar tarefas">
             {([
-              ['all', `Todas (${counts.all})`],
-              ['today', `Hoje (${counts.today})`],
-              ['pending', `Pendentes (${counts.pending})`],
-              ['overdue', `Atrasadas (${counts.overdue})`],
-              ['completed', `Concluídas (${counts.completed})`],
-            ] as const).map(([key, label]) => (
+              ['all', 'Todas', counts.all],
+              ['today', 'Hoje', counts.today],
+              ['pending', 'Pendentes', counts.pending],
+              ['overdue', 'Atrasadas', counts.overdue],
+              ['completed', 'Concluídas', counts.completed],
+            ] as const).map(([key, label, count]) => (
               <button
                 key={key}
+                type="button"
                 onClick={() => setFilter(key)}
-                className={`rounded-xl px-3 py-2 text-sm font-medium transition-colors ${filter === key ? 'bg-[var(--accent-muted)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_30%,transparent)]' : 'bg-[var(--bg-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'}`}
+                aria-pressed={filter === key}
+                className={cn('chip shrink-0', filter === key && 'chip-active')}
               >
                 {label}
+                <span className={cn('tabular text-[11px]', filter === key ? 'text-[var(--accent)]' : 'text-[var(--text-soft)]')}>{count}</span>
               </button>
             ))}
           </div>
-          <div className="w-full lg:max-w-xs">
+          <div className="relative w-full lg:max-w-xs">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-soft)]" aria-hidden="true" />
             <input
-              className="input"
+              className="input !pl-9 !pr-9"
               placeholder="Buscar tarefa..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              aria-label="Buscar tarefa"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-soft)] hover:bg-[var(--bg-muted)] hover:text-[var(--text)]"
+                aria-label="Limpar busca"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
       </div>
 
       <div className="space-y-3">
-        {loading && (
-          <div className="card p-5">
-            <div className="animate-pulse space-y-3">
-              <div className="h-4 w-40 rounded bg-[var(--bg-muted)]" />
-              <div className="h-16 rounded-xl bg-[var(--bg-muted)]" />
-              <div className="h-16 rounded-xl bg-[var(--bg-muted)]" />
-            </div>
-          </div>
-        )}
+        {loading && <div role="status" aria-label="Carregando tarefas"><SkeletonList rows={3} /></div>}
 
         {!loading && filtered.length === 0 && (
-          <div className="card p-8 text-center">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--bg-muted)] text-[var(--accent)]">
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 11.5 11 13.5 15.5 9.5" /><rect x="4" y="4" width="16" height="16" rx="4" /></svg>
-            </div>
-            <p className="text-base font-semibold">Nenhuma tarefa encontrada</p>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
-              {tasks.length === 0
-                ? 'Crie sua primeira tarefa para começar a organizar sua rotina.'
-                : 'Ajuste os filtros ou a busca para ver outras tarefas.'}
-            </p>
-            {tasks.length === 0 && (
-              <button className="btn-primary mt-4" onClick={() => { setEditing(null); setShowForm(true); }}>
-                Criar primeira tarefa
-              </button>
-            )}
-          </div>
+          <EmptyState
+            icon={ListChecks}
+            title={tasks.length === 0 ? 'Nenhuma tarefa ainda' : 'Nada com esse filtro'}
+            description={tasks.length === 0
+              ? 'Comece por uma coisa só: o que precisa acontecer hoje?'
+              : 'Ajuste o filtro ou limpe a busca para ver outras tarefas.'}
+            action={tasks.length === 0
+              ? <button type="button" className="btn-primary" onClick={() => { setEditing(null); setShowForm(true); }}>Criar primeira tarefa</button>
+              : <button type="button" className="btn-secondary" onClick={() => { setFilter('all'); setSearch(''); }}>Limpar filtros</button>}
+          />
         )}
 
         {filtered.map((task) => (
@@ -300,16 +310,6 @@ export function TasksPage() {
           />
         ))}
       </div>
-    </div>
-  );
-}
-
-function MetricCard({ label, value, tone = 'default' }: { label: string; value: number; tone?: 'default' | 'danger' | 'ok' }) {
-  const valueClass = tone === 'danger' ? 'text-[var(--danger)]' : tone === 'ok' ? 'text-[var(--ok)]' : 'text-[var(--text)]';
-  return (
-    <div className="panel px-4 py-4">
-      <p className="text-xs text-[var(--text-muted)]">{label}</p>
-      <p className={`mt-2 text-2xl font-semibold tracking-tight ${valueClass}`}>{value}</p>
     </div>
   );
 }
