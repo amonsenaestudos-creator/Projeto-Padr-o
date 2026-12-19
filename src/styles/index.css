@@ -506,3 +506,19 @@ p { text-wrap: pretty; }
     scroll-behavior: auto !important;
   }
 }
+
+/* =========================================================================
+   Densidade escolhida pela pessoa (Configurações → Sua identidade)
+   "compact" deixa mais conteúdo visível sem mexer na legibilidade.
+   ========================================================================= */
+:root[data-density='compact'] .card { padding: 14px; }
+:root[data-density='compact'] .card.p-5,
+:root[data-density='compact'] .card.p-6,
+:root[data-density='compact'] .card.p-8 { padding: 16px; }
+:root[data-density='compact'] .page-title { font-size: 1.7rem; }
+:root[data-density='compact'] .section-title { font-size: 10.5px; }
+:root[data-density='compact'] main { padding-top: 14px; }
+@media (min-width: 768px) {
+  :root[data-density='compact'] main { padding-top: 20px; }
+  :root[data-density='compact'] .card.p-5 { padding: 18px; }
+}

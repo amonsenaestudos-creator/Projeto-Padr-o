@@ -1,0 +1,194 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Loader2, Sparkles, X } from 'lucide-react';
+import { useSettingsStore } from '@/stores/settingsStore';
+import {
+  AVATARS, DENSITIES, GREETING_TONES, applyDensity, greetingFor, parseIdentity,
+  type Density, type GreetingTone,
+} from '@/services/identity';
+import { cn } from '@/utils/date';
+
+/**
+ * Cartão "deixe com a sua cara".
+ *
+ * - `variant="prompt"`: aparece no painel uma única vez, com opção de adiar.
+ * - `variant="settings"`: edição livre em Configurações.
+ *
+ * Cada mudança aparece na hora no cabeçalho do painel e na barra lateral.
+ */
+
+interface Props {
+  variant?: 'prompt' | 'settings';
+}
+
+export function IdentityCard({ variant = 'settings' }: Props) {
+  const values = useSettingsStore((s) => s.values);
+  const setSetting = useSettingsStore((s) => s.setSetting);
+  const identity = parseIdentity(values);
+
+  const [name, setName] = useState(identity.name);
+  const [tagline, setTagline] = useState(identity.tagline);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const nameTimer = useRef<number | null>(null);
+  const taglineTimer = useRef<number | null>(null);
+
+  useEffect(() => { setName(identity.name); }, [identity.name]);
+  useEffect(() => { setTagline(identity.tagline); }, [identity.tagline]);
+
+  const flash = () => {
+    setSavedAt(Date.now());
+    window.setTimeout(() => setSavedAt(null), 1400);
+  };
+
+  const save = async (key: string, value: string) => {
+    setBusy(true);
+    try {
+      await setSetting(key, value);
+      await setSetting('profile_onboarded', 'true');
+      flash();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveNameDebounced = (value: string) => {
+    setName(value);
+    if (nameTimer.current) window.clearTimeout(nameTimer.current);
+    nameTimer.current = window.setTimeout(() => { void save('user_name', value.trim().slice(0, 60)); }, 600);
+  };
+
+  const saveTaglineDebounced = (value: string) => {
+    setTagline(value);
+    if (taglineTimer.current) window.clearTimeout(taglineTimer.current);
+    taglineTimer.current = window.setTimeout(() => { void save('user_tagline', value.trim().slice(0, 80)); }, 600);
+  };
+
+  const changeTone = async (tone: GreetingTone) => { await save('greeting_tone', tone); };
+  const changeAvatar = async (avatar: string) => { await save('user_avatar', avatar); };
+  const changeDensity = async (density: Density) => { applyDensity(density); await save('ui_density', density); };
+
+  const preview = useMemo(() => {
+    const base = greetingFor(identity.tone);
+    return identity.name ? `${base}, ${identity.name.split(/\s+/)[0]}` : base;
+  }, [identity.tone, identity.name]);
+
+  const dismiss = async () => { await save('profile_onboarded', 'true'); };
+
+  return (
+    <section className="card overflow-hidden p-0" aria-label="Personalização do seu espaço">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] bg-[linear-gradient(120deg,color-mix(in_srgb,var(--accent)_10%,var(--bg-elev)),var(--bg-elev)_65%)] px-5 py-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] border border-[var(--border)] bg-[var(--bg-elev)] text-[22px] shadow-[var(--shadow-xs)]"
+            aria-hidden="true"
+          >
+            {identity.avatar}
+          </span>
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              {variant === 'prompt' ? 'Deixe com a sua cara' : 'Sua identidade'}
+            </p>
+            <h2 className="mt-1 text-base font-semibold">Como o app fala com você</h2>
+            <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
+              {variant === 'prompt'
+                ? 'Três ajustes rápidos e opcionais. Dá para mudar depois em Configurações.'
+                : 'Tudo fica salvo só neste aparelho. Nada é obrigatório.'}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {savedAt && <span className="inline-flex items-center gap-1 text-xs text-[var(--ok)]" role="status"><Check className="h-3.5 w-3.5" aria-hidden="true" /> salvo</span>}
+          {variant === 'prompt' && (
+            <button className="btn-ghost !min-h-8 text-xs" onClick={() => void dismiss()}>
+              <X className="h-3.5 w-3.5" aria-hidden="true" /> Agora não
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-4 p-5 sm:grid-cols-2">
+        <label className="block">
+          <span className="label">Como quer ser chamado?</span>
+          <input
+            className="input" maxLength={60} placeholder="Ex.: seu primeiro nome"
+            value={name} onChange={(e) => saveNameDebounced(e.target.value)}
+          />
+          <span className="mt-1 block text-[11px] text-[var(--text-soft)]">Usado na saudação e na barra lateral.</span>
+        </label>
+
+        <label className="block">
+          <span className="label">Sua frase (opcional)</span>
+          <input
+            className="input" maxLength={80} placeholder="Ex.: um bloco por vez"
+            value={tagline} onChange={(e) => saveTaglineDebounced(e.target.value)}
+          />
+          <span className="mt-1 block text-[11px] text-[var(--text-soft)]">Aparece pequena no painel, logo abaixo da data.</span>
+        </label>
+
+        <div className="sm:col-span-2">
+          <span className="label">Seu avatar</span>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Escolher avatar">
+            {AVATARS.map((avatar) => (
+              <button
+                key={avatar} type="button"
+                onClick={() => void changeAvatar(avatar)}
+                aria-pressed={identity.avatar === avatar}
+                aria-label={`Avatar ${avatar}`}
+                className={cn(
+                  'flex h-9 w-9 items-center justify-center rounded-[11px] border text-[17px] transition',
+                  identity.avatar === avatar
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] ring-2 ring-[var(--accent)]'
+                    : 'border-[var(--border)] bg-[var(--bg-muted)] hover:border-[var(--border-strong)]',
+                )}
+              >
+                {avatar}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <span className="label">Tom da saudação</span>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tom da saudação">
+            {GREETING_TONES.map((tone) => (
+              <button
+                key={tone.value} type="button"
+                onClick={() => void changeTone(tone.value)}
+                aria-pressed={identity.tone === tone.value}
+                className={cn('chip !min-h-8 !px-3 !text-xs', identity.tone === tone.value && 'chip-active')}
+              >
+                {tone.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[11px] text-[var(--text-soft)]">Exemplo agora: “{preview}”.</p>
+        </div>
+
+        <div>
+          <span className="label">Densidade</span>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Densidade da interface">
+            {DENSITIES.map((option) => (
+              <button
+                key={option.value} type="button"
+                onClick={() => void changeDensity(option.value)}
+                aria-pressed={identity.density === option.value}
+                title={option.description}
+                className={cn('chip !min-h-8 !px-3 !text-xs', identity.density === option.value && 'chip-active')}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[11px] text-[var(--text-soft)]">“Compacta” reduz o espaço entre cartões em telas pequenas.</p>
+        </div>
+      </div>
+
+      {busy && (
+        <p className="flex items-center gap-1.5 border-t border-[var(--border)] px-5 py-2 text-[11px] text-[var(--text-muted)]">
+          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> salvando…
+        </p>
+      )}
+    </section>
+  );
+}

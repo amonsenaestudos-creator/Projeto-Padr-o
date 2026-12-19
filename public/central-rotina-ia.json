@@ -19,7 +19,7 @@
     {
       "path": "/",
       "name": "Meu dia",
-      "description": "Painel dinâmico com KPIs, visão rápida, alertas, foco/captura, plano sugerido, agenda/rotina, prazos e atalhos; seções personalizáveis (ocultar/reordenar)."
+      "description": "Painel dinâmico com avatar e saudação personalizada, KPIs, alertas, foco/captura, plano sugerido, agenda/rotina, prazos e atalhos; seções personalizáveis (ocultar/reordenar)."
     },
     {
       "path": "/tarefas",
@@ -84,7 +84,7 @@
     {
       "path": "/lazer",
       "name": "Lazer",
-      "description": "Lista de jogos, filmes, séries, livros, lugares, atividades e experiências, com status, nota e botão Sortear ideia."
+      "description": "Lista de jogos, filmes, séries, livros, lugares, atividades e experiências, com status, nota e botão Sortear ideia. Busca opcional de livros na Open Library preenche título, autor e link."
     },
     {
       "path": "/diario",
@@ -129,7 +129,7 @@
     {
       "path": "/configuracoes",
       "name": "Configurações",
-      "description": "Tema escuro/claro/automático, cor de destaque, nome, início do dia, hora de dormir, médias/frequência mínimas, notificações e conclusão automática de recorrentes. Seção Conexões (desligada por padrão): clima via Open-Meteo e feriados nacionais via BrasilAPI, com cache local e falha silenciosa."
+      "description": "Tema, cor de destaque, identidade (nome, avatar, tom da saudação, frase e densidade), início do dia, hora de dormir, médias mínimas, notificações, conexões opcionais (clima, feriados, câmbio) e backup."
     },
     {
       "path": "/menu",
@@ -731,7 +731,13 @@
     "integration_holidays": "true | false — feriados nacionais via BrasilAPI (desligado por padrão)",
     "integration_city": "cidade usada no clima (padrão Dias d'Ávila, BA)",
     "integration_lat": "latitude da cidade (número)",
-    "integration_lon": "longitude da cidade (número)"
+    "integration_lon": "longitude da cidade (número)",
+    "user_avatar": "emoji do avatar (padrão 🌱)",
+    "user_tagline": "frase pessoal curta exibida no painel",
+    "greeting_tone": "auto | direto | leve — tom da saudação",
+    "ui_density": "comfortable | compact — densidade da interface",
+    "profile_onboarded": "true | false — se a pessoa já personalizou (ou adiou)",
+    "integration_currency": "true | false — câmbio informativo em Finanças (AwesomeAPI)"
   },
   "exchangeFormat": {
     "description": "Formato para exportar/importar dados de organização via JSON e ChatGPT (Importar do ChatGPT).",

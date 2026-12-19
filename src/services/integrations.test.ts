@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_CITY, buildGeoLabel, findHoliday, normalizeHolidays, parseIntegrationSettings, summarizeWeather,
-  weatherHeadline,
+  DEFAULT_CITY, buildGeoLabel, currencyHeadline, findHoliday, normalizeHolidays, parseIntegrationSettings,
+  summarizeCurrency, summarizeWeather, weatherHeadline,
 } from './integrations';
 
 describe('integrações · configurações', () => {
@@ -92,5 +92,24 @@ describe('integrações · geocoding', () => {
     expect(buildGeoLabel({ name: "Dias d'Ávila", admin1: 'Bahia', country: 'Brasil', lat: -12.6, lon: -38.3 }))
       .toBe("Dias d'Ávila, Bahia, Brasil");
     expect(buildGeoLabel({ name: 'Salvador', lat: -12.9, lon: -38.5 })).toBe('Salvador');
+  });
+});
+
+describe('integrações · câmbio', () => {
+  it('lê dólar e euro da AwesomeAPI', () => {
+    const info = summarizeCurrency({
+      USDBRL: { code: 'USD', bid: '5.4312', pctChange: '0.12' },
+      EURBRL: { code: 'EUR', bid: '5.9', pctChange: '-0.3' },
+    });
+    expect(info?.rates).toHaveLength(2);
+    expect(info?.rates[0]).toEqual({ code: 'USD', bid: 5.43, pct: 0.12 });
+    expect(currencyHeadline(info ?? null)).toContain('5,43');
+  });
+
+  it('ignora entradas inválidas e não quebra', () => {
+    expect(summarizeCurrency(null)).toBeNull();
+    expect(summarizeCurrency({})).toBeNull();
+    expect(summarizeCurrency({ USDBRL: { code: 'USD', bid: 'zero' } })).toBeNull();
+    expect(currencyHeadline(null)).toBeNull();
   });
 });

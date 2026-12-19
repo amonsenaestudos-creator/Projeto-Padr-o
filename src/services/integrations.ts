@@ -14,6 +14,7 @@ import { isValidISODate } from '@/utils/date';
 export interface IntegrationSettings {
   weather: boolean;
   holidays: boolean;
+  currency: boolean;
   city: string;
   lat: number;
   lon: number;
@@ -28,6 +29,7 @@ export function parseIntegrationSettings(values: Record<string, string | undefin
   return {
     weather: values.integration_weather === 'true',
     holidays: values.integration_holidays === 'true',
+    currency: values.integration_currency === 'true',
     city: values.integration_city?.trim() || DEFAULT_CITY.city,
     lat: Number.isFinite(lat) && lat !== 0 ? lat : DEFAULT_CITY.lat,
     lon: Number.isFinite(lon) && lon !== 0 ? lon : DEFAULT_CITY.lon,
@@ -210,4 +212,68 @@ export function weatherHeadline(weather: WeatherInfo | null): string | null {
   if (weather.tempMax !== null && weather.tempMax >= 32) return `Calor: máxima de ${weather.tempMax}°C`;
   if (weather.tempMin !== null && weather.tempMin <= 15) return `Frio: mínima de ${weather.tempMin}°C`;
   return null;
+}
+
+/* ------------------------------- câmbio -------------------------------- */
+
+export interface CurrencyRate {
+  /** Moeda de origem (USD, EUR). */
+  code: string;
+  /** Quanto vale 1 unidade em reais. */
+  bid: number;
+  /** Variação do dia em %, quando a fonte informa. */
+  pct: number | null;
+}
+
+export interface CurrencyInfo {
+  rates: CurrencyRate[];
+  fetchedAt: number;
+  stale: boolean;
+}
+
+const CURRENCY_TTL_MS = 30 * 60 * 1000; // 30 minutos
+
+/** Lê a resposta da AwesomeAPI (no formato USDBRL/EURBRL) sem confiar no formato. */
+export function summarizeCurrency(raw: unknown, fetchedAt = Date.now(), stale = false): CurrencyInfo | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rates: CurrencyRate[] = [];
+  for (const key of ['USDBRL', 'EURBRL'] as const) {
+    const entry = (raw as Record<string, unknown>)[key];
+    if (!entry || typeof entry !== 'object') continue;
+    const item = entry as Record<string, unknown>;
+    const bid = Number(item.bid);
+    if (!Number.isFinite(bid) || bid <= 0) continue;
+    const pctRaw = Number(item.pctChange);
+    rates.push({
+      code: typeof item.code === 'string' && item.code ? item.code : key.slice(0, 3),
+      bid: Math.round(bid * 100) / 100,
+      pct: Number.isFinite(pctRaw) ? pctRaw : null,
+    });
+  }
+  if (rates.length === 0) return null;
+  return { rates, fetchedAt, stale };
+}
+
+export async function fetchCurrency(now = Date.now()): Promise<CurrencyInfo | null> {
+  const key = 'currency:brl';
+  const cached = readCache<CurrencyInfo>(key);
+  if (cached && now - cached.at < CURRENCY_TTL_MS) return { ...cached.value, stale: false };
+  try {
+    const data = await fetchJson('https://economia.awesomeapi.com.br/last/USD-BRL,EUR-BRL');
+    const info = summarizeCurrency(data, now, false);
+    if (!info) return cached?.value ?? null;
+    writeCache(key, info);
+    return info;
+  } catch {
+    return cached ? { ...cached.value, stale: true } : null;
+  }
+}
+
+export const CURRENCY_LABEL: Record<string, string> = { USD: 'Dólar', EUR: 'Euro' };
+
+/** Texto curto de câmbio para o painel ("US$ 1 = R$ 5,43"). */
+export function currencyHeadline(info: CurrencyInfo | null): string | null {
+  const usd = info?.rates.find((r) => r.code === 'USD');
+  if (!usd) return null;
+  return `US$ 1 = ${usd.bid.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`;
 }

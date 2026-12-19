@@ -6,6 +6,7 @@ import {
   type FinanceBudget, type FinanceGoal, type FinanceTx, type TxType,
 } from '@/services/life';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
+import { CurrencyCard } from '@/features/finance/CurrencyCard';
 
 const money = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const parseMoney = (s: string) => Number(s.replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, ''));
@@ -108,6 +109,8 @@ export function FinancePage() {
         <div className="card p-4"><p className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]"><Wallet className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" /> Saldo atual</p><p className={cn('mt-2 text-xl font-semibold tabular', balance < 0 ? 'text-[var(--danger)]' : '')}>{money(balance)}</p></div>
         <div className="card p-4"><p className="text-xs font-medium text-[var(--text-muted)]">Gasto no mês</p><p className="mt-2 text-xl font-semibold tabular">{money(monthExpense)}</p></div>
       </section>
+
+      <CurrencyCard />
 
       {error && <p className="rounded-[12px] border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{error}</p>}
 

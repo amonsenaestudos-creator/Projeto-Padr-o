@@ -64,13 +64,54 @@ export function isScheduledOn(habit: Habit, date: string): boolean {
   return habit.weekdays.includes(new Date(date + 'T00:00:00').getDay());
 }
 
+function toISODateLocal(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+/** Data local em que o hábito foi criado (para não cobrar dias anteriores). */
+function createdDateOf(habit: Habit): string | null {
+  if (!habit.createdAt) return null;
+  const parsed = new Date(habit.createdAt);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return toISODateLocal(parsed);
+}
+
+/**
+ * Consistência dos últimos `days` dias (percentual de dias previstos cumpridos).
+ *
+ * Duas correções importantes de justiça com quem usa:
+ * - o dia de hoje só entra na conta depois de marcado (antes, o número caía de
+ *   manhã e voltava à noite, parecendo retrocesso);
+ * - dias anteriores à criação do hábito não contam (antes, um hábito novo
+ *   aparecia com consistência baixíssima).
+ */
 export function consistency(habit: HabitWithLogs, days = 30, from = new Date()): number | null {
   let scheduled = 0, done = 0;
   const doneSet = new Set(habit.logs.filter((l) => l.completed).map((l) => l.date));
+  const created = createdDateOf(habit);
   for (let i = 0; i < days; i++) {
     const d = new Date(from); d.setDate(d.getDate() - i);
-    const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const ds = toISODateLocal(d);
+    if (i === 0 && !doneSet.has(ds)) continue; // hoje só conta quando cumprido
+    if (created && ds < created) continue; // não cobra antes de existir
     if (isScheduledOn(habit, ds)) { scheduled++; if (doneSet.has(ds)) done++; }
   }
   return scheduled === 0 ? null : Math.round((done / scheduled) * 100);
+}
+
+/** Sequência atual de dias previstos cumpridos, tolerando o dia de hoje em aberto. */
+export function currentStreak(habit: HabitWithLogs, from = new Date()): number {
+  const doneSet = new Set(habit.logs.filter((l) => l.completed).map((l) => l.date));
+  const created = createdDateOf(habit);
+  let streak = 0;
+  for (let i = 0; i < 366; i++) {
+    const d = new Date(from); d.setDate(d.getDate() - i);
+    const ds = toISODateLocal(d);
+    if (created && ds < created) break;
+    if (!isScheduledOn(habit, ds)) continue;
+    if (doneSet.has(ds)) { streak++; continue; }
+    if (i === 0) continue; // hoje ainda dá tempo
+    break;
+  }
+  return streak;
 }
