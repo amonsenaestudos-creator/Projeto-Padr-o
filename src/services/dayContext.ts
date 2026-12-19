@@ -6,7 +6,7 @@ import type { LifeMode } from '@/utils/menuPrefs';
  * Função pura — fácil de testar e de ajustar sem tocar na interface.
  */
 
-export type DayKind = 'aula' | 'quarta' | 'domingo' | 'sabado' | 'ferias' | 'livre';
+export type DayKind = 'aula' | 'quarta' | 'domingo' | 'sabado' | 'ferias' | 'feriado' | 'livre';
 
 export interface DayContext {
   kind: DayKind;
@@ -25,7 +25,7 @@ export function weekdayOfISODate(date: string): number {
   return new Date(y, m - 1, d).getDay();
 }
 
-export function describeDayContext(input: { date: string; lifeMode: LifeMode }): DayContext {
+export function describeDayContext(input: { date: string; lifeMode: LifeMode; holidayName?: string | null }): DayContext {
   if (input.lifeMode === 'ferias') {
     return {
       kind: 'ferias',
@@ -33,6 +33,16 @@ export function describeDayContext(input: { date: string; lifeMode: LifeMode }):
       summary: 'Rotina flexível: programação, projetos, treino e organização, sem cobrança de horário rígido.',
       priorities: ['Programação (1h)', 'Projeto (1h)', 'Treino nos dias programados', 'Lazer sem culpa'],
       capacity: 'medio',
+    };
+  }
+
+  if (input.holidayName) {
+    return {
+      kind: 'feriado',
+      label: 'Feriado',
+      summary: `${input.holidayName} — não há aula. Use o dia como um domingo leve ou adiante um projeto, sem tentar cumprir a rotina letiva.`,
+      priorities: ['Descansar sem culpa', 'Um bloco de projeto ou estudo', 'Preparar o próximo dia de aula'],
+      capacity: 'leve',
     };
   }
 

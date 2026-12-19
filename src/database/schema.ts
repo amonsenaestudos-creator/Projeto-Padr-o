@@ -467,6 +467,40 @@ CREATE TABLE IF NOT EXISTS journal_entries (
   updated_at TEXT NOT NULL
 );
 
+-- Cortes de cabelo (Glow Up): a foto completa fica no IndexedDB, aqui fica a miniatura.
+CREATE TABLE IF NOT EXISTS glowup_cuts (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  cut_id TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  barber TEXT NOT NULL DEFAULT '',
+  price REAL,
+  rating INTEGER,
+  notes TEXT NOT NULL DEFAULT '',
+  photo_id TEXT,
+  thumb TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- Cargas registradas por exercício (progressão de treino).
+CREATE TABLE IF NOT EXISTS exercise_logs (
+  id TEXT PRIMARY KEY,
+  workout_id TEXT NOT NULL,
+  exercise_id TEXT,
+  exercise_name TEXT NOT NULL,
+  date TEXT NOT NULL,
+  sets INTEGER,
+  reps TEXT NOT NULL DEFAULT '',
+  weight REAL,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(workout_id) REFERENCES workouts(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_glowup_cuts_date ON glowup_cuts(date);
+CREATE INDEX IF NOT EXISTS idx_exercise_logs_exercise ON exercise_logs(exercise_id, date);
 CREATE INDEX IF NOT EXISTS idx_finance_tx_date ON finance_transactions(date);
 CREATE INDEX IF NOT EXISTS idx_learning_steps_track ON learning_steps(track_id);
 CREATE INDEX IF NOT EXISTS idx_learning_sessions_track ON learning_sessions(track_id);

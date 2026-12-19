@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Check, Heart, Scissors, Sparkles, Star } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { cn, todayISO } from '@/utils/date';
+import { HaircutJournal } from '@/features/glowup/HaircutJournal';
 
 interface Cut {
   id: string;
@@ -163,6 +164,12 @@ export function GlowUpPage() {
           </div>
         </aside>
       </section>
+
+      <HaircutJournal
+        cuts={CUTS.map((c) => ({ id: c.id, name: c.name, maintenance: c.maintenance }))}
+        selectedCut={profile.selectedCut || null}
+        onUseCut={(cutId) => void save({ ...profile, selectedCut: cutId })}
+      />
 
       <section>
         <div className="flex flex-wrap items-end justify-between gap-2">

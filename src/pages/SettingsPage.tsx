@@ -5,6 +5,7 @@ import { ACCENTS, normalizeAccent } from '@/utils/accent';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { exportBackup } from '@/services/backup';
 import { downloadTextFile } from '@/services/dataTransfer';
+import { ConnectionsSection } from '@/features/settings/ConnectionsSection';
 
 interface PrefForm {
   userName: string;
@@ -161,9 +162,11 @@ export function SettingsPage() {
           </div>
           {backupDone && <p className="mt-3 text-sm text-[var(--text-muted)]" role="status">{backupDone}</p>}
           <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">
-            O backup completo inclui tarefas, trabalhos, disciplinas e notas, agenda, hábitos, rotinas e registros, treinos, anotações, alarmes, plano do dia e preferências. A importação com prévia e confirmação fica em <Link to="/dados" className="font-medium text-[var(--accent)] hover:underline">Dados &amp; IA</Link>.
+            O backup completo inclui tarefas, trabalhos, disciplinas e notas, agenda, hábitos, rotinas e registros, treinos, cargas por exercício, histórico de cortes, anotações, alarmes, plano do dia e preferências. As fotos do Glow Up ficam no IndexedDB do aparelho e não entram no JSON. A importação com prévia e confirmação fica em <Link to="/dados" className="font-medium text-[var(--accent)] hover:underline">Dados &amp; IA</Link>.
           </p>
         </section>
+
+        <ConnectionsSection />
 
         <section className="card p-5 lg:col-span-2">
           <p className="section-title">Preferências</p>

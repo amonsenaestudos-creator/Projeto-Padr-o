@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { TriangleAlert } from 'lucide-react';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '@/layouts/AppLayout';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { TasksPage } from '@/pages/TasksPage';
@@ -25,7 +26,7 @@ import { FinancePage } from '@/pages/FinancePage';
 import { LearningPage } from '@/pages/LearningPage';
 import { LeisurePage } from '@/pages/LeisurePage';
 import { JournalPage } from '@/pages/JournalPage';
-import { db } from '@/database/database';
+import { db, STORAGE_WARNING_EVENT } from '@/database/database';
 import { useAppStore } from '@/stores/appStore';
 import { applyAccent } from '@/utils/accent';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -46,6 +47,16 @@ export function App() {
   const loadTasks = useTaskStore((s) => s.load);
   const accentColor = useSettingsStore((s) => s.values.accent_color);
   const [slowInit, setSlowInit] = useState(false);
+  const [storageWarning, setStorageWarning] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onWarning = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      setStorageWarning(detail || 'Seus dados podem não estar sendo salvos neste navegador.');
+    };
+    window.addEventListener(STORAGE_WARNING_EVENT, onWarning);
+    return () => window.removeEventListener(STORAGE_WARNING_EVENT, onWarning);
+  }, []);
 
   useEffect(() => {
     applyAccent(accentColor);
@@ -177,6 +188,17 @@ export function App() {
   }
 
   return (
+    <>
+      {storageWarning && (
+        <div className="fixed inset-x-0 top-0 z-50 border-b border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[color-mix(in_srgb,var(--danger)_12%,var(--bg-elev))] px-4 py-2 text-xs text-[var(--text)]">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2">
+            <TriangleAlert className="h-4 w-4 shrink-0 text-[var(--danger)]" aria-hidden="true" />
+            <span className="min-w-0 flex-1 leading-5">{storageWarning}</span>
+            <Link to="/dados" className="shrink-0 font-medium text-[var(--accent)] underline" onClick={() => setStorageWarning(null)}>Abrir Dados</Link>
+            <button className="shrink-0 text-[var(--text-muted)] underline" onClick={() => setStorageWarning(null)}>Fechar</button>
+          </div>
+        </div>
+      )}
     <Routes>
       <Route element={<AppLayout />}>
         <Route path="/" element={<DashboardPage />} />
@@ -206,5 +228,6 @@ export function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+    </>
   );
 }

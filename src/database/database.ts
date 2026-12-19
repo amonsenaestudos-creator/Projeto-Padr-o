@@ -2,6 +2,7 @@
 import initSqlJs, { Database as SqlJsDatabase } from 'sql.js';
 import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 import { DB_NAME, DB_STORAGE_KEY, DB_VERSION, SCHEMA_SQL } from './schema';
+import { idbGet, idbSet, requestPersistentStorage } from './webStore';
 import { nowIso } from '@/utils/date';
 
 type SqlParam = string | number | null;
@@ -14,6 +15,7 @@ export interface DbOperation {
 
 interface DBAdapter {
   init(): Promise<void>;
+  flush?(): Promise<void>;
   execute(sql: string): Promise<void>;
   run(sql: string, params?: SqlParam[]): Promise<void>;
   batch(ops: DbOperation[]): Promise<void>;
@@ -21,25 +23,63 @@ interface DBAdapter {
   close?(): Promise<void>;
 }
 
+/** Emite um aviso quando o navegador não consegue mais guardar os dados. */
+export const STORAGE_WARNING_EVENT = 'central-storage-warning';
+function notifyStorageWarning(message: string): void {
+  try {
+    window.dispatchEvent(new CustomEvent(STORAGE_WARNING_EVENT, { detail: message }));
+  } catch { /* ambiente sem window (testes) */ }
+}
+
+const LEGACY_STORAGE_KEY = DB_STORAGE_KEY;
+
 class WebSqliteAdapter implements DBAdapter {
   private db: SqlJsDatabase | null = null;
+  /** Gravação pendente (debounce) para não exportar o banco a cada clique. */
+  private persistTimer: number | null = null;
+  private dirty = false;
+  private chain: Promise<void> = Promise.resolve();
+  private useLocalStorageFallback = false;
+  private warned = false;
 
   async init(): Promise<void> {
     const SQL = await initSqlJs({
       locateFile: () => sqlWasmUrl,
     });
-    const saved = localStorage.getItem(DB_STORAGE_KEY);
-    if (saved) {
-      try {
-        const bytes = Uint8Array.from(atob(saved), (c) => c.charCodeAt(0));
-        this.db = new SQL.Database(bytes);
-      } catch {
-        this.db = new SQL.Database();
-      }
-    } else {
-      this.db = new SQL.Database();
+
+    let bytes = await idbGet<Uint8Array>(DB_STORAGE_KEY).catch(() => null);
+    if (!bytes || bytes.length === 0) bytes = await this.migrateFromLocalStorage();
+    this.db = bytes && bytes.length > 0 ? new SQL.Database(bytes) : new SQL.Database();
+
+    void requestPersistentStorage();
+    await this.executeNow('PRAGMA foreign_keys = ON;');
+    this.registerFlushHooks();
+  }
+
+  /** Move o banco antigo (base64 no localStorage) para o IndexedDB. */
+  private async migrateFromLocalStorage(): Promise<Uint8Array | null> {
+    try {
+      const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (!legacy) return null;
+      const binary = atob(legacy);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const saved = await idbSet(DB_STORAGE_KEY, bytes);
+      if (saved) localStorage.removeItem(LEGACY_STORAGE_KEY);
+      return bytes;
+    } catch {
+      return null;
     }
-    await this.execute('PRAGMA foreign_keys = ON;');
+  }
+
+  private registerFlushHooks(): void {
+    if (typeof window === 'undefined') return;
+    const flush = () => { void this.flush(); };
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flush();
+    });
   }
 
   private ensureDb(): SqlJsDatabase {
@@ -47,15 +87,65 @@ class WebSqliteAdapter implements DBAdapter {
     return this.db;
   }
 
+  /** Marca que há mudanças e agenda a gravação (agrupa várias operações). */
   private persist(): void {
-    const db = this.ensureDb();
-    const data = db.export();
-    let binary = '';
-    const chunk = 0x8000;
-    for (let i = 0; i < data.length; i += chunk) {
-      binary += String.fromCharCode(...data.subarray(i, i + chunk));
+    this.dirty = true;
+    if (this.persistTimer !== null || typeof window === 'undefined') {
+      if (typeof window === 'undefined') void this.flush();
+      return;
     }
-    localStorage.setItem(DB_STORAGE_KEY, btoa(binary));
+    this.persistTimer = window.setTimeout(() => {
+      this.persistTimer = null;
+      void this.flush();
+    }, 200);
+  }
+
+  /** Grava agora o arquivo do banco no IndexedDB. */
+  async flush(): Promise<void> {
+    if (this.persistTimer !== null) {
+      window.clearTimeout(this.persistTimer);
+      this.persistTimer = null;
+    }
+    if (!this.dirty || !this.db) return this.chain;
+    this.dirty = false;
+    let bytes: Uint8Array;
+    try {
+      bytes = this.db.export();
+    } catch {
+      this.dirty = true;
+      return this.chain;
+    }
+    this.chain = this.chain.then(async () => {
+      if (!this.useLocalStorageFallback) {
+        const ok = await idbSet(DB_STORAGE_KEY, bytes);
+        if (ok) return;
+        this.useLocalStorageFallback = true;
+      }
+      this.saveToLocalStorage(bytes);
+    });
+    return this.chain;
+  }
+
+  private saveToLocalStorage(bytes: Uint8Array): void {
+    try {
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+      }
+      localStorage.setItem(LEGACY_STORAGE_KEY, btoa(binary));
+    } catch {
+      if (this.warned) return;
+      this.warned = true;
+      notifyStorageWarning(
+        'O navegador não está conseguindo salvar seus dados (limite de armazenamento). Baixe um backup em Dados → Backup completo antes de continuar.',
+      );
+    }
+  }
+
+  /** Executa sem disparar gravação (usado no init). */
+  private async executeNow(sql: string): Promise<void> {
+    this.ensureDb().exec(sql);
   }
 
   async execute(sql: string): Promise<void> {
@@ -249,6 +339,13 @@ class DatabaseManager {
         [key, value, nowIso()],
       );
     }
+  }
+
+  /** Força a gravação imediata do banco web (IndexedDB). Seguro em qualquer plataforma. */
+  async flush(): Promise<void> {
+    try {
+      await this.getAdapter().flush?.();
+    } catch { /* gravação best effort */ }
   }
 
   async execute(sql: string): Promise<void> {

@@ -33,6 +33,13 @@ describe('dayContext — contexto do dia', () => {
     expect(ctx.priorities.some((p) => p.toLowerCase().includes('programação'))).toBe(true);
   });
 
+  it('feriado tem prioridade sobre o dia da semana', () => {
+    const ctx = describeDayContext({ date: '2026-12-21', lifeMode: 'letivo', holidayName: 'Natal' });
+    expect(ctx.kind).toBe('feriado');
+    expect(ctx.capacity).toBe('leve');
+    expect(ctx.summary).toContain('Natal');
+  });
+
   it('dia de aula aceita menos tarefas flexíveis que um dia leve', () => {
     const aula = describeDayContext({ date: '2026-12-21', lifeMode: 'letivo' });
     const domingo = describeDayContext({ date: '2026-12-20', lifeMode: 'letivo' });

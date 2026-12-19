@@ -3,6 +3,7 @@ import { useWorkoutStore } from '@/stores/workoutStore';
 import type { WorkoutWithExercises } from '@/types';
 import type { WorkoutInput, ExerciseInput, WorkoutLogInput } from '@/services/workouts';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
+import { ExerciseProgress } from '@/features/workouts/ExerciseProgress';
 
 const dayNames = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
@@ -153,6 +154,7 @@ export function WorkoutsPage() {
                   )}
 
                   <ExerciseForm onAdd={async (input) => { await addExercise(w.id, input); }} />
+                  <ExerciseProgress workout={w} />
                 </div>
               )}
             </article>

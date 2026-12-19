@@ -16,12 +16,14 @@ Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em
 - **Estudos**: disciplinas, avaliações, notas (inclusive "não avaliada"), regras de média por disciplina (ponderada, aritmética, soma, fórmula personalizada), frequência e situação.
 - **Trabalhos**: entregas com prazo, prioridade, status, etapas e progresso.
 - **Hábitos**: frequência diária ou semanal, marcação em um toque, consistência de 30 dias e histórico.
-- **Treinos**: treinos por dia da semana, exercícios (séries, repetições, carga, descanso) e registro de sessões.
+- **Treinos e progressão**: treinos por dia da semana, exercícios (séries, repetições, carga, descanso) e registro de sessões. Em cada treino, o bloco **Progressão** mostra o último registro e o recorde (PR) por exercício, deixa anotar séries/repetições/carga do dia em um formulário só e sugere o próximo passo apenas quando o topo da faixa de repetições foi atingido (1 kg até 20 kg, 2,5 kg acima) — sem inventar carga.
 - **Anotações**: notas com categoria, tags, busca, filtro e fixar no topo.
 - **Alarmes**: cadastro/edição, ativação, repetição por dias da semana. No **Android** agenda notificações locais nativas; no **navegador** apenas salva o cadastro, sem simular alarme.
 - **Relatórios**: período de 7/30/90 dias com tarefas concluídas por dia, pendências, trabalhos, médias e frequência, hábitos, treinos e eventos — usando somente dados reais.
 - **Dados & IA**: exportação em JSON/CSV (tudo, tarefas, rotinas, hábitos, compromissos, informações acadêmicas ou por período), **Preparar para o ChatGPT** (prompt normal ou **prompt completo** com backup de todas as tabelas), **mapa do app em JSON** (`/central-rotina-ia.json`), **Importar do ChatGPT** (colar ou arquivo) com prévia/confirmação e **backup completo** com restauração.
 - **Configurações**: tema escuro/claro/automático, cor de destaque, nome, início do dia, hora de dormir, médias/frequência mínimas, preferências de notificação, conclusão automática de recorrentes (ativar/desativar e minutos) e atalho para exportar backup.
+- **Conexões opcionais** (Configurações → Conexões, desligadas por padrão): **clima** do dia via Open-Meteo (mostra no painel se vai chover no horário da caminhada/deslocamento, cache de 1h) e **feriados nacionais** via BrasilAPI (em feriado o painel troca a rotina letiva por um dia leve). Só a coordenada da cidade e o ano do calendário saem do aparelho; falha de rede nunca bloqueia o app.
+- **Armazenamento mais seguro (web)**: o banco web saiu do `localStorage` (base64, ~5 MB) para o **IndexedDB em binário**, com migração automática dos dados antigos, gravação agrupada (debounce 200 ms), flush ao esconder a aba e pedido de armazenamento persistente. Se o navegador recusar a gravação, aparece um aviso com atalho para o backup.
 
 - **Bloqueios fixos** (`/bloqueios`): aulas, ônibus, igreja, descanso e indisponibilidade como compromissos recorrentes da semana (entidade própria, não tarefa). O planejador do dia nunca agenda tarefas nesses horários. O botão **Aplicar rotina do IFBA** cadastra de uma vez a rotina base (aulas seg–sex 07h–12h40, saída 05h50, volta 14h e quarta 16h, igreja domingo 09h–12h, sono 21h30–05h) sem duplicar bloqueios existentes; cada um pode ser editado ou desativado.
 - **Caixa de entrada** (`/caixa`): captura rápida de ideias e posterior triagem para tarefa, evento, nota ou projeto.
@@ -33,7 +35,7 @@ Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em
 - **Períodos acadêmicos** em Estudos: cada disciplina tem o campo “Período”; filtro por período permite começar um novo ano sem apagar o anterior.
 - **Revisão e Histórico** (`/revisao`, `/historico`): fechamento do dia e da semana com dados reais; registro das ações importantes.
 - **Notas por unidade (SUAP)** em Estudos: 3 unidades × 3 avaliações de 10,0, com subdivisões, média por unidade e média geral.
-- **Glow Up** (`/glowup`): perfil de rosto/cabelo, sugestões de cortes, favoritos, próximo corte, orçamento e rotina mínima de autocuidado.
+- **Glow Up** (`/glowup`): perfil de rosto/cabelo, sugestões de cortes, favoritos, próximo corte, orçamento e rotina mínima de autocuidado. Inclui **Meus cortes**: histórico com data, visual, barbeiro, preço, nota e **foto** (tirada na hora ou da galeria), linha do tempo, comparação com o corte anterior, sugestão do próximo intervalo pelo tipo de manutenção (alta ≈ 21 dias, média ≈ 28, baixa ≈ 35) e botão para criar a tarefa “Cortar o cabelo” na data sugerida.
 - **Assistente local**: mini chatbot flutuante (baseado em regras, sem IA externa) que responde sobre tarefas, atrasos, agenda, notas, trabalhos, hábitos, projetos, **finanças, trilhas/habilidades, lazer e diário** usando apenas os dados salvos no aparelho.
 - **Assistente e busca global**: `Ctrl+K` (ou `/`) abre a busca em tarefas, disciplinas, notas, projetos, hábitos, eventos, trabalhos, finanças, desenvolvimento, lazer e diário.
 - **Painel personalizável**: modo “Personalizar painel” no Meu dia permite ocultar, mostrar e reordenar as seções abaixo dos indicadores (incluindo **Equilíbrio das áreas**; salvo em `dash_layout`). O modo de vida (férias/letivo/personalizado) continua trocando os atalhos.
@@ -95,7 +97,7 @@ Pré-requisito (já configurado neste repositório): em **Settings → Pages**, 
 
 ## Rotina base (modelo importável)
 
-O arquivo [`public/rotinas/rotina-pessoal-base.json`](public/rotinas/rotina-pessoal-base.json) é um exemplo completo e realista no formato `central-rotina` v1, pensado para a rotina IFBA / Dias d'Ávila:
+O botão **Dados → Importar → Usar rotina completa** carrega [`public/rotinas/rotina-completa.json`](public/rotinas/rotina-completa.json), o pacote mais completo no formato `central-rotina` v1, pensado para a rotina IFBA / Dias d'Ávila. O antigo [`rotina-pessoal-base.json`](public/rotinas/rotina-pessoal-base.json) continua no repositório como versão enxuta do mesmo modelo. O pacote completo traz, além de tudo o que o modelo base já tinha (rotinas de aula/quarta/domingo/férias, bloqueios fixos, treinos A/B/C sem carga inventada, hábitos, tarefas, projetos e notas):
 
 - **Rotinas**: dia letivo (seg, ter, qui, sex), quarta-feira com chegada às 16h, domingo com igreja e revisão semanal, férias de segunda a sábado e domingo de férias (50 atividades com horários de referência).
 - **Bloqueios fixos**: aulas (07:00–12:40), saída de casa, volta (14h e 16h na quarta), igreja e sono (21:30–05:00). Os títulos são os mesmos do botão *Aplicar rotina do IFBA* em `/bloqueios`, então nada é duplicado.
@@ -106,7 +108,10 @@ O arquivo [`public/rotinas/rotina-pessoal-base.json`](public/rotinas/rotina-pess
 - **Anotações**: guia de uso, o que cadastrar em Estudos, treino em casa, Pegasus XYZ, plano de recuperação para dias ruins e lista de lazer.
 - **Disciplinas, notas e trabalhos ficam vazios de propósito**: nada de professor, nota ou prazo inventado. Esses dados são cadastrados por você em Estudos.
 
-Para usar: **Dados → Importar → Usar rotina base** (ou baixe o arquivo e importe pelo botão de arquivo). O teste `src/services/rotinaTemplate.test.ts` valida o arquivo a cada build, garantindo que ele continua importável.
+- **Extras do pacote completo**: revisão semanal também como bloqueio fixo do domingo (18:00–18:20), 15 tarefas (incluindo registrar cargas dos treinos, agendar o corte e fazer backup), 13 hábitos (caminhada de 2,5–3 km, cuidado com a pele, anotar o treino), 8 alarmes e 11 anotações — entre elas como usar o diário de cortes, a progressão de treino e as conexões opcionais.
+- **Preferências**: início do dia 05:00, dormir 21:30, modo letivo, médias/frequência de referência e conexões desligadas.
+
+Para usar: **Dados → Importar → Usar rotina completa** (ou baixe o arquivo e importe pelo botão de arquivo), revise a prévia e confirme. Os testes `src/services/rotinaTemplate.test.ts` e `src/services/rotinaCompleta.test.ts` validam os arquivos a cada execução, garantindo que continuam importáveis e sem dados inventados.
 
 ## Android (Capacitor)
 
@@ -241,4 +246,6 @@ android/        projeto Android gerado pelo Capacitor
 - Soneca e ações personalizadas de alarme ainda não implementadas.
 - O motor de organização é local e baseado em regras (sem IA generativa ou serviço externo). O ChatGPT entra apenas como copiar/colar manual.
 - A verificação de integridade do backup cobre referências entre tabelas; não é um teste de hardware/armazenamento.
+- As fotos do Glow Up ficam no IndexedDB do aparelho e **não entram no backup JSON**; limpar os dados do site apaga tudo (inclusive as fotos).
+- Se o navegador não permitir IndexedDB (modo privado antigo), o banco web cai para o `localStorage`, com o limite de ~5 MB.
 - Cobertura de testes automatizados cobre prioridades, motor do plano do dia, motor de rotinas e carga do dia, parsing/plano de importação, CSV, prompt do ChatGPT e leitura de backup; o restante foi validado por build, tipos e uso no navegador (Android nativo depende de aparelho físico).
