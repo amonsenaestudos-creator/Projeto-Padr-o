@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Loader2, Sparkles, X } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settingsStore';
 import {
-  AVATARS, DENSITIES, GREETING_TONES, UI_STYLES, applyDensity, applyUiStyle, greetingFor, parseIdentity,
+  DENSITIES, GREETING_TONES, UI_STYLES, applyDensity, applyUiStyle, greetingFor, parseIdentity,
   type Density, type GreetingTone, type UiStyle,
 } from '@/services/identity';
+import { AVATAR_ICONS, AVATAR_KEYS, AVATAR_LABEL, AvatarMark } from '@/components/AvatarMark';
 import { cn } from '@/utils/date';
 
 /**
@@ -79,12 +80,7 @@ export function IdentityCard({ variant = 'settings' }: Props) {
     <section className="card overflow-hidden p-0" aria-label="Personalização do seu espaço">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] bg-[linear-gradient(120deg,color-mix(in_srgb,var(--accent)_10%,var(--bg-elev)),var(--bg-elev)_65%)] px-5 py-4">
         <div className="flex min-w-0 items-start gap-3">
-          <span
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] border border-[var(--border)] bg-[var(--bg-elev)] text-[22px] shadow-[var(--shadow-xs)]"
-            aria-hidden="true"
-          >
-            {identity.avatar}
-          </span>
+          <AvatarMark value={identity.avatar} size={48} neutral />
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -108,7 +104,7 @@ export function IdentityCard({ variant = 'settings' }: Props) {
         </div>
       </div>
 
-      <div className="grid gap-4 p-5 sm:grid-cols-2">
+      <div className={cn('grid gap-4 p-5 sm:grid-cols-2', variant === 'prompt' && 'gap-3.5 p-4 sm:grid-cols-[1fr_1fr]')}>
         <label className="block">
           <span className="label">Como quer ser chamado?</span>
           <input
@@ -118,38 +114,45 @@ export function IdentityCard({ variant = 'settings' }: Props) {
           <span className="mt-1 block text-[11px] text-[var(--text-soft)]">Usado na saudação e na barra lateral.</span>
         </label>
 
-        <label className="block">
-          <span className="label">Sua frase (opcional)</span>
-          <input
-            className="input" maxLength={80} placeholder="Ex.: um bloco por vez"
-            value={tagline} onChange={(e) => saveTaglineDebounced(e.target.value)}
-          />
-          <span className="mt-1 block text-[11px] text-[var(--text-soft)]">Aparece pequena no painel, logo abaixo da data.</span>
-        </label>
+        {variant === 'settings' && (
+          <label className="block">
+            <span className="label">Sua frase (opcional)</span>
+            <input
+              className="input" maxLength={80} placeholder="Ex.: um bloco por vez"
+              value={tagline} onChange={(e) => saveTaglineDebounced(e.target.value)}
+            />
+            <span className="mt-1 block text-[11px] text-[var(--text-soft)]">Aparece pequena no painel, logo abaixo da data.</span>
+          </label>
+        )}
 
-        <div className="sm:col-span-2">
+        <div className={cn(variant === 'settings' && 'sm:col-span-2')}>
           <span className="label">Seu avatar</span>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Escolher avatar">
-            {AVATARS.map((avatar) => (
-              <button
-                key={avatar} type="button"
-                onClick={() => void changeAvatar(avatar)}
-                aria-pressed={identity.avatar === avatar}
-                aria-label={`Avatar ${avatar}`}
-                className={cn(
-                  'flex h-9 w-9 items-center justify-center rounded-[11px] border text-[17px] transition',
-                  identity.avatar === avatar
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] ring-2 ring-[var(--accent)]'
-                    : 'border-[var(--border)] bg-[var(--bg-muted)] hover:border-[var(--border-strong)]',
-                )}
-              >
-                {avatar}
-              </button>
-            ))}
+            {AVATAR_KEYS.map((key) => {
+              const Icon = AVATAR_ICONS[key];
+              const active = identity.avatar === key;
+              return (
+                <button
+                  key={key} type="button"
+                  onClick={() => void changeAvatar(key)}
+                  aria-pressed={active}
+                  aria-label={`Avatar ${AVATAR_LABEL[key]}`}
+                  title={AVATAR_LABEL[key]}
+                  className={cn(
+                    'flex h-9 w-9 items-center justify-center rounded-[11px] border transition',
+                    active
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
+                      : 'border-[var(--border)] bg-[var(--bg-muted)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text)]',
+                  )}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <div>
+        <div className={cn(variant === 'settings' && '')}>
           <span className="label">Tom da saudação</span>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tom da saudação">
             {GREETING_TONES.map((tone) => (
@@ -166,6 +169,7 @@ export function IdentityCard({ variant = 'settings' }: Props) {
           <p className="mt-1.5 text-[11px] text-[var(--text-soft)]">Exemplo agora: “{preview}”.</p>
         </div>
 
+        {variant === 'settings' && (
         <div>
           <span className="label">Estilo visual</span>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Estilo visual">
@@ -181,9 +185,11 @@ export function IdentityCard({ variant = 'settings' }: Props) {
               </button>
             ))}
           </div>
-          <p className="mt-1.5 text-[11px] text-[var(--text-soft)]">“Aurora” usa gradientes e cartões de vidro; “Sereno” deixa tudo liso.</p>
+          <p className="mt-1.5 text-[11px] text-[var(--text-soft)]">“Aurora” usa gradiente suave no topo; “Sereno” deixa tudo liso.</p>
         </div>
+        )}
 
+        {variant === 'settings' && (
         <div>
           <span className="label">Densidade</span>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Densidade da interface">
@@ -201,6 +207,7 @@ export function IdentityCard({ variant = 'settings' }: Props) {
           </div>
           <p className="mt-1.5 text-[11px] text-[var(--text-soft)]">“Compacta” reduz o espaço entre cartões em telas pequenas.</p>
         </div>
+        )}
       </div>
 
       {busy && (

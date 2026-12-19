@@ -23,12 +23,31 @@ export interface Identity {
   onboarded: boolean;
 }
 
-/** Avatares simples (emoji) — sem upload de foto, sem nuvem. */
-export const AVATARS = [
-  '🌱', '🌿', '🪴', '🌻', '🍀', '☕', '🎧', '🎮',
-  '🏋️', '📚', '💻', '🎨', '🚀', '🌙', '🔥', '🧠',
-  '🫧', '🦉', '🐈', '🐕',
+/** Avatares = ícones de traço (ver components/AvatarMark). Sem emoji, sem upload. */
+export const AVATAR_KEYS = [
+  'leaf', 'moon', 'sun', 'coffee', 'book', 'code', 'dumbbell', 'music',
+  'plane', 'camera', 'pen', 'heart', 'star', 'mountain', 'bike', 'gamepad',
+  'brain', 'palette', 'scissors', 'globe',
 ] as const;
+export type AvatarKey = (typeof AVATAR_KEYS)[number];
+
+const LEGACY_EMOJI: Record<string, AvatarKey> = {
+  '🌱': 'leaf', '🌿': 'leaf', '🪴': 'leaf', '🌻': 'sun', '🍀': 'leaf',
+  '☕': 'coffee', '🎧': 'music', '🎮': 'gamepad', '🏋️': 'dumbbell', '📚': 'book',
+  '💻': 'code', '🎨': 'palette', '🚀': 'plane', '🌙': 'moon', '🔥': 'star',
+  '🧠': 'brain', '🫧': 'globe', '🦉': 'moon', '🐈': 'heart', '🐕': 'heart',
+};
+
+/** Converte o que estiver salvo (chave nova, emoji antigo ou lixo) numa chave válida. */
+export function normalizeAvatar(value: string | undefined | null): AvatarKey {
+  const raw = (value ?? '').trim();
+  if ((AVATAR_KEYS as readonly string[]).includes(raw)) return raw as AvatarKey;
+  return LEGACY_EMOJI[raw] ?? 'leaf';
+}
+
+export function isAvatarKey(value: string): value is AvatarKey {
+  return (AVATAR_KEYS as readonly string[]).includes(value);
+}
 
 export const GREETING_TONES: Array<{ value: GreetingTone; label: string; example: string }> = [
   { value: 'auto', label: 'Clássico', example: 'Bom dia, Ana' },
@@ -46,14 +65,14 @@ export const DENSITIES: Array<{ value: Density; label: string; description: stri
   { value: 'compact', label: 'Compacta', description: 'Cabe mais coisa na tela, bom para telas pequenas' },
 ];
 
-const DEFAULT_AVATAR = '🌱';
+const DEFAULT_AVATAR: AvatarKey = 'leaf';
 
 export function parseIdentity(values: Record<string, string | undefined>): Identity {
   const tone = values.greeting_tone;
   const density = values.ui_density;
   return {
     name: (values.user_name ?? '').trim(),
-    avatar: (values.user_avatar ?? '').trim() || DEFAULT_AVATAR,
+    avatar: normalizeAvatar(values.user_avatar) || DEFAULT_AVATAR,
     tone: tone === 'direto' || tone === 'leve' ? tone : 'auto',
     tagline: (values.user_tagline ?? '').trim(),
     density: density === 'compact' ? 'compact' : 'comfortable',

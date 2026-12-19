@@ -97,7 +97,7 @@ class WebSqliteAdapter implements DBAdapter {
     this.persistTimer = window.setTimeout(() => {
       this.persistTimer = null;
       void this.flush();
-    }, 200);
+    }, 400);
   }
 
   /** Grava agora o arquivo do banco no IndexedDB. */

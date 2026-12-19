@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useAssignmentStore } from '@/stores/assignmentStore';
 import { isAssignmentDone, isAssignmentOverdue } from '@/services/assignments';
 import type { AssignmentWithSteps } from '@/types';
+import { Check } from 'lucide-react';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
 
 const statusMeta: Record<string, { label: string; cls: string }> = {
@@ -170,7 +171,7 @@ export function AssignmentsPage() {
                         setEditing(updated);
                       }}
                     >
-                      {step.completed && <span className="text-[10px] font-bold">✓</span>}
+                      {step.completed && <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />}
                     </button>
                     <span className={cn('flex-1 text-sm', step.completed && 'text-[var(--text-muted)] line-through')}>{step.title}</span>
                     <button className="text-xs text-[var(--danger)] hover:underline"

@@ -2,6 +2,7 @@
 import { useHabitStore } from '@/stores/habitStore';
 import { consistency, currentStreak, isScheduledOn } from '@/services/habits';
 import type { HabitWithLogs } from '@/types';
+import { Check } from 'lucide-react';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
 import type { HabitInput } from '@/services/habits';
 
@@ -133,7 +134,7 @@ export function HabitsPage() {
                     disabled={busyId === h.id}
                     onClick={() => void toggle(h)}
                   >
-                    {done && <span className="text-base font-bold">✓</span>}
+                    {done && <Check className="h-5 w-5" strokeWidth={2.8} aria-hidden="true" />}
                   </button>
 
                   <div className="min-w-0 flex-1">

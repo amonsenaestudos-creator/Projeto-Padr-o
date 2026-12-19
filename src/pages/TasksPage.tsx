@@ -3,6 +3,7 @@ import { useTaskStore } from '@/stores/taskStore';
 import { TaskForm, TaskItem } from '@/features/tasks/TaskComponents';
 import type { TaskWithSubtasks } from '@/types';
 import { isTaskOverdue, isTaskPending } from '@/services/priorities';
+import { Check } from 'lucide-react';
 import { todayISO } from '@/utils/date';
 
 type Filter = 'all' | 'today' | 'pending' | 'completed' | 'overdue';
@@ -175,7 +176,7 @@ export function TasksPage() {
                         setEditing(updated);
                       }}
                     >
-                      {sub.completed && <span className="text-[10px]">✓</span>}
+                      {sub.completed && <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />}
                     </button>
                     <span className={`flex-1 text-sm ${sub.completed ? 'text-[var(--text-muted)] line-through' : ''}`}>{sub.title}</span>
                     <button

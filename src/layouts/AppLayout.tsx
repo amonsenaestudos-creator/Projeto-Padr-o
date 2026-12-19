@@ -9,6 +9,7 @@ import { BottomNav } from '@/components/BottomNav';
 import { SearchCommand } from '@/components/SearchCommand';
 import { AssistantChat } from '@/components/AssistantChat';
 import { QuickAddSheet } from '@/components/QuickAddSheet';
+import { AvatarMark } from '@/components/AvatarMark';
 import { cn } from '@/utils/date';
 import { parseHiddenNav, toggleHiddenNav } from '@/utils/menuPrefs';
 import { parseIdentity } from '@/services/identity';
@@ -55,6 +56,7 @@ export function AppLayout() {
   const collapsed = useAppStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const location = useLocation();
+  const isDashboard = location.pathname === '/';
   const userName = useSettingsStore((s) => s.values.user_name || '');
   const identity = parseIdentity(useSettingsStore((s) => s.values));
   const hiddenRaw = useSettingsStore((s) => s.values.nav_hidden);
@@ -114,7 +116,7 @@ export function AppLayout() {
         {/* ------------------------------- Sidebar ------------------------------ */}
         <aside
           className={cn(
-            'sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[var(--border)] bg-[color-mix(in_srgb,var(--bg-elev)_72%,transparent)] backdrop-blur-xl transition-[width] duration-200 md:flex',
+            'sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[var(--border)] bg-[color-mix(in_srgb,var(--bg-elev)_72%,transparent)] backdrop-blur-md transition-[width] duration-200 md:flex',
             collapsed ? 'w-[84px]' : 'w-[272px]',
           )}
         >
@@ -221,9 +223,7 @@ export function AppLayout() {
           <div className="border-t border-[var(--border)] p-3">
             {!collapsed ? (
               <div className="flex items-center gap-3 rounded-[14px] border border-[var(--border)] bg-[var(--bg-muted)] p-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border border-[var(--border)] bg-[var(--bg-elev)] text-[17px] shadow-[var(--shadow-xs)]" aria-hidden="true">
-                  {identity.avatar || getInitials(userName)}
-                </div>
+                <AvatarMark value={identity.avatar} size={36} />
                 <div className="min-w-0">
                   <p className="truncate text-[13px] font-medium">{userName || 'Seu espaço'}</p>
                   <p className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
@@ -233,8 +233,8 @@ export function AppLayout() {
                 </div>
               </div>
             ) : (
-              <div className="flex h-10 items-center justify-center text-[18px]" aria-hidden="true">
-                {identity.avatar || getInitials(userName)}
+              <div className="flex justify-center">
+                <AvatarMark value={identity.avatar} size={38} />
               </div>
             )}
           </div>
@@ -242,13 +242,13 @@ export function AppLayout() {
 
         {/* ------------------------------- Conteúdo ----------------------------- */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="safe-top sticky top-0 z-30 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--bg)_80%,transparent)] backdrop-blur-xl">
+          <header className="safe-top sticky top-0 z-30 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--bg)_88%,transparent)] backdrop-blur-md">
             <div className="flex min-h-[60px] items-center justify-between gap-3 px-4 md:min-h-[72px] md:px-7 lg:px-9">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="md:hidden">
                   <BrandMark size="sm" />
                 </div>
-                <div className="min-w-0">
+                <div className={cn('min-w-0', isDashboard && 'hidden')}>
                   <div className="flex items-center gap-2">
                     <p className="truncate text-[15px] font-semibold tracking-[-0.01em] md:text-[17px]">{page.title}</p>
                     <span className="hidden items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-elev)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-muted)] sm:inline-flex">
@@ -263,7 +263,7 @@ export function AppLayout() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setQuickOpen(true)}
-                  className="btn-primary !min-h-9 !px-3 text-xs"
+                  className="btn-primary hidden !min-h-9 !px-3 text-xs md:inline-flex"
                   aria-label="Captura rápida"
                   title="Captura rápida (N)"
                 >
@@ -326,11 +326,6 @@ function pageMeta(pathname: string): { title: string; subtitle?: string } {
   return map[pathname] ?? { title: 'Central de Rotina', subtitle: 'Organização pessoal' };
 }
 
-function getInitials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'CR';
-  return parts.slice(0, 2).map((p) => p[0]?.toUpperCase() ?? '').join('');
-}
 function capitalizeFirst(s: string) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 
 function BrandMark({ size = 'md' }: { size?: 'sm' | 'md' }) {
