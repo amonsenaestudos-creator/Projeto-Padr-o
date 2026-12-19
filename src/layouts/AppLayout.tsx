@@ -1,5 +1,5 @@
 ﻿import type { ReactElement } from 'react';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight,
@@ -11,7 +11,9 @@ import { AssistantChat } from '@/components/AssistantChat';
 import { QuickAddSheet } from '@/components/QuickAddSheet';
 import { AvatarMark } from '@/components/AvatarMark';
 import { cn } from '@/utils/date';
+import { SkeletonList } from '@/components/ui';
 import { parseHiddenNav, toggleHiddenNav } from '@/utils/menuPrefs';
+import { useRecentPages } from '@/hooks/useRecentPages';
 import { parseIdentity } from '@/services/identity';
 import { useAppStore } from '@/stores/appStore';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -63,6 +65,10 @@ export function AppLayout() {
   const setSetting = useSettingsStore((s) => s.setSetting);
   const hiddenNav = parseHiddenNav(hiddenRaw);
   const collapsedSections = parseHiddenNav(useSettingsStore((s) => s.values.nav_sections_collapsed));
+  const { recent } = useRecentPages(location.pathname);
+  const recentItems = recent
+    .map((to) => navItems.find((item) => item.to === to))
+    .filter((item): item is NavItem => Boolean(item) && !hiddenNav.includes(item!.to));
   const [customizing, setCustomizing] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -147,6 +153,25 @@ export function AppLayout() {
               <button className="icon-btn mx-auto flex !h-10 !w-10" onClick={toggleSidebar} aria-label="Expandir menu lateral" title="Expandir menu">
                 <ChevronRight className="h-4 w-4" />
               </button>
+            )}
+            {!collapsed && recentItems.length > 0 && !customizing && (
+              <div>
+                <p className="px-3 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--text-soft)]">Recentes</p>
+                <div className="space-y-0.5">
+                  {recentItems.map((item) => (
+                    <NavLink
+                      key={`recent-${item.to}`}
+                      to={item.to}
+                      end={item.end}
+                      title={item.hint}
+                      className={({ isActive }) => cn('nav-item', isActive && 'nav-item-active')}
+                    >
+                      <item.icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} aria-hidden="true" />
+                      <span className="truncate">{item.label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
             )}
             {sections.map((section) => {
               const sectionItems = navItems.filter((i) => i.section === section && (customizing || !hiddenNav.includes(i.to)));
@@ -248,9 +273,11 @@ export function AppLayout() {
                 <div className="md:hidden">
                   <BrandMark size="sm" />
                 </div>
-                <div className={cn('min-w-0', isDashboard && 'hidden')}>
+                {/* No celular o título já aparece no topo de cada página (h1):
+                    repetir na barra gastaria altura sem informação nova. */}
+                <div className={cn('hidden min-w-0 md:block')}>
                   <div className="flex items-center gap-2">
-                    <p className="truncate text-[15px] font-semibold tracking-[-0.01em] md:text-[17px]">{page.title}</p>
+                    <p className="truncate text-[15px] font-semibold tracking-[-0.01em] md:text-[16px]">{page.title}</p>
                     <span className="hidden items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-elev)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-muted)] sm:inline-flex">
                       <CalendarDays className="h-3 w-3" aria-hidden="true" />
                       {dateShort}
@@ -298,7 +325,16 @@ export function AppLayout() {
 
           <main id="conteudo" className="flex-1 px-4 pb-28 pt-5 md:px-7 md:pb-10 md:pt-7 lg:px-9">
             <div key={location.pathname} className="fade-up mx-auto w-full max-w-[1240px]">
-              <Outlet />
+              <Suspense
+                fallback={(
+                  <div className="space-y-3" role="status" aria-label="Carregando módulo">
+                    <div className="h-7 w-40 rounded-[10px] bg-[var(--bg-muted)]" />
+                    <SkeletonList rows={3} />
+                  </div>
+                )}
+              >
+                <Outlet />
+              </Suspense>
             </div>
           </main>
         </div>

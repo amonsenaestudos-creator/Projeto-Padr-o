@@ -12,6 +12,7 @@ import { isAssignmentDone, isAssignmentOverdue } from '@/services/assignments';
 import { academicStatus, computeAttendance, computeAverage } from '@/services/academics';
 import { consistency } from '@/services/habits';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
+import { PageHeader } from '@/components/ui';
 
 const PERIODS = [7, 30, 90] as const;
 type Period = typeof PERIODS[number];
@@ -107,20 +108,26 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="section-title">Acompanhamento</p>
-          <h1 className="page-title mt-2">Relatórios</h1>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">Uma leitura calma do que você fez. Sem cobrança, só clareza.</p>
-        </div>
-        <div className="flex gap-2" role="group" aria-label="Período do relatório">
-          {PERIODS.map((p) => (
-            <button key={p} onClick={() => setPeriod(p)} className={cn('chip min-w-[76px] justify-center', period === p && 'chip-active')} aria-pressed={period === p}>
-              {p} dias
-            </button>
-          ))}
-        </div>
-      </header>
+      <PageHeader
+        eyebrow="Acompanhamento"
+        title="Relatórios"
+        description="Uma leitura calma do que você fez. Sem cobrança, só clareza."
+        actions={(
+          <div className="flex gap-1.5" role="group" aria-label="Período do relatório">
+            {PERIODS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setPeriod(option)}
+                className={cn('chip min-w-[70px] justify-center', period === option && 'chip-active')}
+                aria-pressed={period === option}
+              >
+                {option} dias
+              </button>
+            ))}
+          </div>
+        )}
+      />
 
       <p className="text-xs text-[var(--text-soft)]">Período: {formatDateBR(from)} a {formatDateBR(today)}</p>
 

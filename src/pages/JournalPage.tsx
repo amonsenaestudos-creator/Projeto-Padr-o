@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BookHeart, Save, Trash2 } from 'lucide-react';
 import { addJournal, deleteJournal, listJournal, MOODS, type JournalEntry } from '@/services/life';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
+import { PageHeader } from '@/components/ui';
 
 const ENERGY_LABEL: Record<number, string> = { 1: 'Sem energia', 2: 'Baixa', 3: 'Normal', 4: 'Boa', 5: 'Cheio de energia' };
 
@@ -35,13 +36,11 @@ export function JournalPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="section-title">Registro pessoal</p>
-        <h1 className="page-title mt-2">Diário</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-          Um espaço rápido para escrever como foi o dia, sem cobrança e sem certo ou errado. Fica só neste aparelho.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Registro pessoal"
+        title="Diário"
+        description="Um espaço rápido para escrever como foi o dia, sem cobrança e sem certo ou errado. Fica só neste aparelho."
+      />
 
       {error && <p className="rounded-[12px] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{error}</p>}
 

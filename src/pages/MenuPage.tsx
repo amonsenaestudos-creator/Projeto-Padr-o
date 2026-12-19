@@ -1,5 +1,5 @@
 ﻿import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ChevronRight, ClipboardCheck,
   Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Scissors, Search, Settings, Wallet,
@@ -7,6 +7,8 @@ import {
 import { useSettingsStore } from '@/stores/settingsStore';
 import { parseHiddenNav, toggleHiddenNav } from '@/utils/menuPrefs';
 import { cn } from '@/utils/date';
+import { PageHeader } from '@/components/ui';
+import { useRecentPages } from '@/hooks/useRecentPages';
 
 const SECTIONS = ['Dia a dia', 'Vida', 'Estudos', 'Captura', 'Sistema'] as const;
 
@@ -43,8 +45,13 @@ const items = [
 export function MenuPage() {
   const hiddenRaw = useSettingsStore((s) => s.values.nav_hidden);
   const setSetting = useSettingsStore((s) => s.setSetting);
+  const location = useLocation();
   const hidden = parseHiddenNav(hiddenRaw);
   const [query, setQuery] = useState('');
+  const { recent } = useRecentPages(location.pathname);
+  const recentItems = recent
+    .map((to) => items.find((item) => item.to === to))
+    .filter((item): item is (typeof items)[number] => Boolean(item));
 
   const toggle = (to: string) => {
     void setSetting('nav_hidden', JSON.stringify(toggleHiddenNav(hidden, to)));
@@ -58,13 +65,26 @@ export function MenuPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="section-title">Navegação</p>
-        <h1 className="page-title mt-2">Menu</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-          Todos os módulos organizados por área. Use o olho para ocultar do menu lateral o que você não usa agora — nada é apagado e você pode mostrar de novo quando quiser.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Navegação"
+        title="Menu"
+        description="Todos os módulos organizados por área. Use o olho para ocultar do menu lateral o que você não usa agora — nada é apagado e você pode mostrar de novo quando quiser."
+      />
+
+      {recentItems.length > 0 && !query && (
+        <section aria-label="Módulos recentes" className="space-y-2">
+          <h2 className="section-title">Continuar de onde parou</h2>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            {recentItems.map((item) => (
+              <Link key={`recent-${item.to}`} to={item.to} className="card-interactive flex items-center gap-2.5 px-3 py-2.5 text-[13px] font-medium">
+                <item.icon className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={1.9} aria-hidden="true" />
+                <span className="truncate">{item.title}</span>
+                <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-[var(--text-soft)]" aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="relative max-w-xl">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-soft)]" aria-hidden="true" />
@@ -114,7 +134,7 @@ export function MenuPage() {
                           <p className="font-medium text-[var(--text)]">{item.title}</p>
                           <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-soft)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]" aria-hidden="true" />
                         </div>
-                        <p className="mt-1 text-sm leading-6 text-[var(--text-muted)]">{item.description}</p>
+                        <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-5 text-[var(--text-muted)]">{item.description}</p>
                       </div>
                     </Link>
                     <button

@@ -24,6 +24,8 @@ import { cn, formatDateBR, todayISO, weekdayName } from '@/utils/date';
 import { greetingLine, parseIdentity } from '@/services/identity';
 import { IdentityCard } from '@/features/profile/IdentityCard';
 import { AvatarMark } from '@/components/AvatarMark';
+import { EmptyState, StatusMessage } from '@/components/ui';
+import { useSaveStatus } from '@/hooks/useSaveStatus';
 import { LIFE_MODE_HINT, LIFE_MODE_LABEL, parseLifeMode, type LifeMode } from '@/utils/menuPrefs';
 import { categoryLabel } from '@/utils/labels';
 import type { TaskWithSubtasks } from '@/types';
@@ -32,14 +34,15 @@ const eventTypeLabel: Record<string, string> = {
   class: 'Aula', exam: 'Prova', assignment: 'Trabalho', appointment: 'Compromisso', workout: 'Treino', personal: 'Pessoal', other: 'Evento',
 };
 
-type DashWidgetId = 'quick' | 'attention' | 'focus' | 'balance' | 'plan' | 'timeline' | 'deadlines';
+type DashWidgetId = 'habits' | 'quick' | 'attention' | 'focus' | 'balance' | 'plan' | 'timeline' | 'deadlines';
 const DASH_WIDGETS: Array<{ id: DashWidgetId; label: string; hint: string }> = [
-  { id: 'quick', label: 'Visão rápida', hint: 'Hábitos, projetos, saldo do mês e lazer' },
   { id: 'attention', label: 'Preciso da sua atenção', hint: 'Atrasos, prazos, conflitos e pendências' },
+  { id: 'habits', label: 'Hábitos de hoje', hint: 'Marcar hábitos sem sair do painel' },
   { id: 'focus', label: 'Foco agora + captura rápida', hint: 'Prioridade do momento e adicionar tarefa' },
-  { id: 'balance', label: 'Equilíbrio das áreas', hint: 'Estudo, projetos, treino, autocuidado e casa — o que ficou de lado' },
   { id: 'plan', label: 'Plano sugerido do dia', hint: 'Blocos livres com bloqueios fixos respeitados' },
   { id: 'timeline', label: 'Agenda e rotina de hoje', hint: 'Linha do tempo e próximas prioridades' },
+  { id: 'balance', label: 'Equilíbrio das áreas', hint: 'Estudo, projetos, treino, autocuidado e casa — o que ficou de lado' },
+  { id: 'quick', label: 'Visão rápida', hint: 'Projetos, saldo do mês e lazer' },
   { id: 'deadlines', label: 'Próximos prazos e atalhos', hint: 'Trabalhos, atalhos do modo e menu' },
 ];
 const DASH_WIDGET_IDS = DASH_WIDGETS.map((w) => w.id);
@@ -48,8 +51,18 @@ function parseDashLayout(raw: string | undefined): { order: DashWidgetId[]; hidd
   try {
     const parsed = raw ? JSON.parse(raw) as { order?: unknown; hidden?: unknown } : {};
     const isId = (v: unknown): v is DashWidgetId => typeof v === 'string' && (DASH_WIDGET_IDS as string[]).includes(v);
-    const orderRaw = Array.isArray(parsed.order) ? parsed.order.filter(isId) : [];
-    const order = [...new Set<DashWidgetId>([...orderRaw, ...DASH_WIDGET_IDS])];
+    const orderRaw: DashWidgetId[] = Array.isArray(parsed.order) ? parsed.order.filter(isId) : [];
+    const merged: DashWidgetId[] = [...new Set<DashWidgetId>([...orderRaw, ...DASH_WIDGET_IDS])];
+    // Quem já tinha layout salvo recebe "Hábitos" logo depois da atenção,
+    // em vez de no fim da página.
+    const order: DashWidgetId[] = orderRaw.length > 0 && !orderRaw.includes('habits')
+      ? (() => {
+          const rest: DashWidgetId[] = merged.filter((id) => id !== 'habits');
+          const at = rest.indexOf('attention');
+          rest.splice(at >= 0 ? at + 1 : 0, 0, 'habits');
+          return rest;
+        })()
+      : merged;
     const hidden = Array.isArray(parsed.hidden) ? [...new Set(parsed.hidden.filter(isId))] : [];
     return { order, hidden };
   } catch {
@@ -149,6 +162,7 @@ export function DashboardPage() {
   const [savingQuick, setSavingQuick] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
   const [habitBusy, setHabitBusy] = useState<string | null>(null);
+  const save = useSaveStatus();
   const projects = useProjectStore((s) => s.projects);
   const loadProjects = useProjectStore((s) => s.load);
   const [finMonth, setFinMonth] = useState<{ income: number; expense: number }>({ income: 0, expense: 0 });
@@ -293,6 +307,9 @@ export function DashboardPage() {
     try {
       await createTask({ title, dueDate: today, priority: 'medium', category: 'personal', status: 'pending' });
       setQuickTitle('');
+      save.show('Tarefa adicionada em Tarefas.', 'ok');
+    } catch (err) {
+      save.error(err, 'Não foi possível adicionar a tarefa. Tente de novo.');
     } finally {
       setSavingQuick(false);
     }
@@ -360,14 +377,28 @@ export function DashboardPage() {
           </div>
 
           <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12.5px] text-[var(--text-muted)]">
-            <span className="inline-flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-[var(--text-soft)]" aria-hidden="true" />
-              {nowEntry ? `Agora: ${nowEntry.title} · até ${fmtMin(nowEntry.end)}` : nextEntry ? `Próximo: ${nextEntry.title} · ${fmtMin(nextEntry.start)}` : 'Sem mais blocos hoje'}
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--text-soft)]" aria-hidden="true" />
+              {nowEntry ? (
+                <>
+                  <span className="font-semibold text-[var(--text)]">Agora</span>
+                  <span className="truncate">{nowEntry.title} · até {fmtMin(nowEntry.end)}</span>
+                </>
+              ) : (
+                <span>Sem atividade em andamento agora</span>
+              )}
             </span>
             <span className="text-[var(--text-soft)]" aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1.5">
-              <Flame className="h-3.5 w-3.5 text-[var(--text-soft)]" aria-hidden="true" />
-              {loadLabel} ({dayLoad.loadPct}% da carga)
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-soft)]" aria-hidden="true" />
+              {nextEntry ? (
+                <>
+                  <span className="font-medium text-[var(--text-muted)]">Depois</span>
+                  <span className="truncate">{nextEntry.title} · {fmtMin(nextEntry.start)}</span>
+                </>
+              ) : (
+                <span>Nada marcado depois de agora</span>
+              )}
             </span>
             {dashboard.overdue.length > 0 && (
               <>
@@ -447,6 +478,7 @@ export function DashboardPage() {
         )}
       </section>
 
+
       {!identity.onboarded && <IdentityCard variant="prompt" />}
 
       {booted && tasks.length === 0 && habits.length === 0 && routines.length === 0 && projects.length === 0 && (
@@ -500,43 +532,77 @@ export function DashboardPage() {
         </section>
       )}
 
-      {/* ------------------------------ Visão rápida -------------------------- */}
-      {widgetVisible('quick') && (
-      <section aria-label="Visão rápida" style={widgetStyle('quick')} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <QuickTile
-          to="/habitos" icon={HeartPulse} label="Hábitos hoje"
-          value={todayHabits.length > 0 ? `${doneHabits}/${todayHabits.length}` : '—'}
-          hint={todayHabits.length > 0 ? (doneHabits === todayHabits.length ? 'Todos feitos. Excelente.' : `${todayHabits.length - doneHabits} restante(s) hoje`) : 'Nenhum hábito para hoje'}
-          tone={todayHabits.length > 0 && doneHabits === todayHabits.length ? 'ok' : 'default'}
-        />
-        <QuickTile
-          to="/projetos" icon={FolderKanban} label="Projetos ativos"
-          value={String(projects.filter((p) => p.status === 'active').length)}
-          hint={projects.length === 0 ? 'Crie seu primeiro projeto' : `${projects.filter((p) => p.status === 'done').length} concluído(s)`}
-        />
-        <QuickTile
-          to="/financas" icon={Wallet} label="Saldo do mês"
-          value={(finMonth.income - finMonth.expense).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}
-          hint={finMonth.income + finMonth.expense === 0 ? 'Sem movimentações neste mês' : `Entrou ${finMonth.income.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}`}
-          tone={finMonth.income - finMonth.expense < 0 ? 'danger' : 'default'}
-          smallValue
-        />
-        <QuickTile
-          to="/lazer" icon={Gamepad2} label="Lazer"
-          value={String(leisureWishlist)}
-          hint={leisureWishlist > 0 ? 'ideia(s) para quando estiver livre' : 'Adicione algo para o tempo livre'}
-        />
-      </section>
-      )}
-
       {/* -------------------------- Preciso da sua atenção -------------------- */}
       {widgetVisible('attention') && <div style={widgetStyle('attention')}><AttentionPanel items={attention} /></div>}
+
+      {/* ------------------------------- Hábitos de hoje ---------------------- */}
+      {widgetVisible('habits') && (
+        <section id="habitos-hoje" aria-label="Hábitos de hoje" style={widgetStyle('habits')} className="card p-5 md:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="section-title">Hábitos</p>
+              <h2 className="mt-1.5 text-lg font-semibold tracking-[-0.01em]">
+                {todayHabits.length === 0 ? 'Nada programado para hoje' : `${doneHabits} de ${todayHabits.length} ${doneHabits === 1 ? 'feito' : 'feitos'}`}
+              </h2>
+              <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">Um toque para marcar. Um dia difícil não zera o que você já construiu.</p>
+            </div>
+            <Link to="/habitos" className="btn-ghost !min-h-8 shrink-0 text-xs">
+              Ver hábitos <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+
+          {todayHabits.length === 0 ? (
+            <EmptyState
+              compact
+              className="mt-4"
+              icon={HeartPulse}
+              title="Sem hábitos para hoje"
+              description="Comece com algo pequeno e possível: beber água, ler 10 minutos, alongar antes de dormir."
+              action={<Link to="/habitos" className="btn-secondary !min-h-9 text-xs">Criar hábito</Link>}
+            />
+          ) : (
+            <>
+              <div className="progress mt-4">
+                <span style={{ width: `${Math.round((doneHabits / todayHabits.length) * 100)}%` }} />
+              </div>
+              <div className="mt-3.5 flex flex-wrap gap-2">
+                {todayHabits.slice(0, 8).map((h) => {
+                  const done = h.logs.some((l) => l.date === today && l.completed);
+                  return (
+                    <button
+                      key={h.id}
+                      onClick={() => void markHabit(h.id)}
+                      disabled={habitBusy === h.id}
+                      aria-pressed={done}
+                      className={cn(
+                        'inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all active:scale-95 disabled:opacity-70',
+                        done
+                          ? 'border-[color-mix(in_srgb,var(--accent)_35%,transparent)] bg-[var(--accent-muted)] text-[var(--accent)]'
+                          : 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text)]',
+                      )}
+                    >
+                      <span className={cn('flex h-4 w-4 items-center justify-center rounded-full border', done ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]' : 'border-[var(--border-strong)]')}>
+                        {done && <Check className="h-2.5 w-2.5" strokeWidth={3} aria-hidden="true" />}
+                      </span>
+                      {h.name}
+                    </button>
+                  );
+                })}
+                {todayHabits.length > 8 && (
+                  <Link to="/habitos" className="inline-flex min-h-[38px] items-center px-2 text-xs font-medium text-[var(--accent)] hover:underline">
+                    +{todayHabits.length - 8}
+                  </Link>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      )}
 
       {/* ------------------------------ Foco + Hoje --------------------------- */}
       {widgetVisible('focus') && (
       <div style={widgetStyle('focus')} className="grid gap-5 xl:grid-cols-[1.45fr_1fr]">
         <section className="relative overflow-hidden rounded-[22px] border border-[color-mix(in_srgb,var(--accent)_26%,var(--border))] bg-[linear-gradient(150deg,color-mix(in_srgb,var(--accent)_13%,var(--bg-elev)),var(--bg-elev)_58%)] p-5 shadow-[var(--shadow)] md:p-7">
-          <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[var(--accent)] opacity-[0.08] blur-3xl" aria-hidden="true" />
           <div className="relative">
             <div className="flex items-center gap-2">
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)]">
@@ -583,15 +649,6 @@ export function DashboardPage() {
               </>
             )}
 
-            {dashboard.totalTodayCount > 0 && (
-              <div className="mt-7 max-w-md">
-                <div className="mb-2 flex items-center justify-between text-xs text-[var(--text-muted)]">
-                  <span>Progresso de hoje</span>
-                  <span className="font-medium text-[var(--text)]">{completionPct}%</span>
-                </div>
-                <div className="progress"><span style={{ width: `${completionPct}%` }} /></div>
-              </div>
-            )}
           </div>
         </section>
 
@@ -619,92 +676,17 @@ export function DashboardPage() {
               {savingQuick ? '...' : 'Adicionar'}
             </button>
           </form>
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            <MiniStat label="Hoje" value={String(dashboard.totalTodayCount)} />
-            <MiniStat label="Feitas" value={String(dashboard.completedTodayCount)} tone="ok" />
-            <MiniStat label="Atrasadas" value={String(dashboard.overdue.length)} tone={dashboard.overdue.length > 0 ? 'danger' : 'default'} />
-          </div>
 
-          <div className="mt-5 border-t border-[var(--border)] pt-4">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-medium">Hábitos de hoje</p>
-              <span className="text-xs text-[var(--text-muted)]">{todayHabits.length === 0 ? 'Nenhum' : `${doneHabits}/${todayHabits.length}`}</span>
-            </div>
-            {todayHabits.length === 0 ? (
-              <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
-                Nenhum hábito programado para hoje.{' '}
-                <Link to="/habitos" className="font-medium text-[var(--accent)] hover:underline">Criar hábito</Link>
-              </p>
-            ) : (
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                {todayHabits.slice(0, 6).map((h) => {
-                  const done = h.logs.some((l) => l.date === today && l.completed);
-                  return (
-                    <button
-                      key={h.id}
-                      onClick={() => void markHabit(h.id)}
-                      disabled={habitBusy === h.id}
-                      aria-pressed={done}
-                      className={cn(
-                        'inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all active:scale-95',
-                        done ? 'border-[color-mix(in_srgb,var(--accent)_35%,transparent)] bg-[var(--accent-muted)] text-[var(--accent)]' : 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text)]',
-                      )}
-                    >
-                      <span className={cn('flex h-4 w-4 items-center justify-center rounded-full border', done ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]' : 'border-[var(--border-strong)]')}>
-                        {done && <Check className="h-2.5 w-2.5" strokeWidth={3} aria-hidden="true" />}
-                      </span>
-                      {h.name}
-                    </button>
-                  );
-                })}
-                {todayHabits.length > 6 && <Link to="/habitos" className="inline-flex min-h-[38px] items-center px-2 text-xs font-medium text-[var(--accent)] hover:underline">+{todayHabits.length - 6}</Link>}
-              </div>
-            )}
-          </div>
+          <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">
+            Prazo, prioridade e categoria podem ser ajustados depois em Tarefas.
+          </p>
+          <StatusMessage className="mt-2" message={save.message} tone={save.tone} />
         </section>
       </div>
       )}
 
-      {widgetVisible('balance') && (
-        <section id="equilibrio" aria-label="Equilíbrio das áreas" style={widgetStyle('balance')} className="card p-5 md:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <p className="section-title">Equilíbrio das áreas</p>
-              <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-                Últimos 7 dias. Nenhuma área é obrigação — só um jeito de perceber o que ficou de lado sem perceber.
-              </p>
-            </div>
-            <Link to="/relatorios" className="btn-ghost !min-h-8 text-xs">
-              Relatórios <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-          <ul className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {balance.map((area) => (
-              <li key={area.id}>
-                <Link
-                  to={area.to}
-                  className="flex h-full flex-col gap-1 rounded-[14px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3 transition-colors hover:border-[var(--border-strong)]"
-                  title={area.hint}
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium">{area.label}</span>
-                    <span className={cn('badge', balanceBadgeClass[area.status])}>{areaStatusLabel(area.status)}</span>
-                  </span>
-                  <span className="text-xs text-[var(--text-muted)]">
-                    {area.lastDate === null
-                      ? 'Sem registros ainda'
-                      : area.daysSince === 0
-                        ? `Feito hoje · ${area.hits7} nos últimos 7 dias`
-                        : `Há ${area.daysSince} ${area.daysSince === 1 ? 'dia' : 'dias'} · ${area.hits7} nos últimos 7 dias`}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       {widgetVisible('plan') && <div style={widgetStyle('plan')}><SmartPlanCard /></div>}
+
 
       {/* ------------------------------ Timeline + Prioridades --------------- */}
       {widgetVisible('timeline') && (
@@ -790,6 +772,68 @@ export function DashboardPage() {
           )}
         </section>
       </div>
+      )}
+
+      {widgetVisible('balance') && (
+        <section id="equilibrio" aria-label="Equilíbrio das áreas" style={widgetStyle('balance')} className="card p-5 md:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="section-title">Equilíbrio das áreas</p>
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
+                Últimos 7 dias. Nenhuma área é obrigação — só um jeito de perceber o que ficou de lado sem perceber.
+              </p>
+            </div>
+            <Link to="/relatorios" className="btn-ghost !min-h-8 text-xs">
+              Relatórios <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {balance.map((area) => (
+              <li key={area.id}>
+                <Link
+                  to={area.to}
+                  className="flex h-full flex-col gap-1 rounded-[14px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3 transition-colors hover:border-[var(--border-strong)]"
+                  title={area.hint}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium">{area.label}</span>
+                    <span className={cn('badge', balanceBadgeClass[area.status])}>{areaStatusLabel(area.status)}</span>
+                  </span>
+                  <span className="text-xs text-[var(--text-muted)]">
+                    {area.lastDate === null
+                      ? 'Sem registros ainda'
+                      : area.daysSince === 0
+                        ? `Feito hoje · ${area.hits7} nos últimos 7 dias`
+                        : `Há ${area.daysSince} ${area.daysSince === 1 ? 'dia' : 'dias'} · ${area.hits7} nos últimos 7 dias`}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* ------------------------------ Visão rápida -------------------------- */}
+      {widgetVisible('quick') && (
+      <section aria-label="Visão rápida" style={widgetStyle('quick')} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <QuickTile
+          to="/projetos" icon={FolderKanban} label="Projetos ativos"
+          value={String(projects.filter((p) => p.status === 'active').length)}
+          hint={projects.length === 0 ? 'Crie seu primeiro projeto' : `${projects.filter((p) => p.status === 'done').length} concluído(s)`}
+        />
+        <QuickTile
+          to="/financas" icon={Wallet} label="Saldo do mês"
+          value={(finMonth.income - finMonth.expense).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}
+          hint={finMonth.income + finMonth.expense === 0 ? 'Sem movimentações neste mês' : `Entrou ${finMonth.income.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}`}
+          tone={finMonth.income - finMonth.expense < 0 ? 'danger' : 'default'}
+          smallValue
+        />
+        <QuickTile
+          to="/lazer" icon={Gamepad2} label="Lazer"
+          value={String(leisureWishlist)}
+          hint={leisureWishlist > 0 ? 'ideia(s) para quando estiver livre' : 'Adicione algo para o tempo livre'}
+        />
+      </section>
       )}
 
       {/* ------------------------------ Prazos + Módulos --------------------- */}
@@ -885,16 +929,6 @@ function ProgressRing({ pct, size = 64, label }: { pct: number; size?: number; l
         <span className="text-[13.5px] font-semibold tabular leading-none">{clamped}%</span>
         <span className="mt-0.5 text-[8.5px] uppercase tracking-[0.08em] text-[var(--text-soft)]">hoje</span>
       </span>
-    </div>
-  );
-}
-
-function MiniStat({ label, value, tone = 'default' }: { label: string; value: string; tone?: 'default' | 'ok' | 'danger' }) {
-  const cls = tone === 'ok' ? 'text-[var(--ok)]' : tone === 'danger' ? 'text-[var(--danger)]' : 'text-[var(--text)]';
-  return (
-    <div className="rounded-[12px] border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2.5">
-      <p className={cn('text-lg font-semibold tabular leading-none', cls)}>{value}</p>
-      <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">{label}</p>
     </div>
   );
 }

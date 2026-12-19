@@ -5,6 +5,7 @@ import { useTaskStore } from '@/stores/taskStore';
 import { projectProgress } from '@/services/projects';
 import type { ProjectStatus, ProjectWithDetails } from '@/types';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
+import { PageHeader } from '@/components/ui';
 import { isTaskPending } from '@/services/priorities';
 
 const STATUS_LABEL: Record<ProjectStatus, string> = { active: 'Ativo', paused: 'Pausado', done: 'Concluído' };
@@ -82,16 +83,14 @@ export function ProjectsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="section-title">Projetos</p>
-          <h1 className="page-title mt-2">Projetos & ideias</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-            Acompanhe projetos pessoais e de programação com objetivo, etapas, prazo e progresso real. As tarefas do projeto são as mesmas da lista geral — sem duplicar registros.
-          </p>
-        </div>
-        <button className="btn-primary shrink-0" onClick={openNew}><Plus className="h-4 w-4" aria-hidden="true" /> Novo projeto</button>
-      </header>
+      <PageHeader
+        eyebrow="Projetos"
+        title="Projetos & ideias"
+        description="Acompanhe projetos pessoais e de programação com objetivo, etapas, prazo e progresso real. As tarefas do projeto são as mesmas da lista geral — sem duplicar registros."
+        actions={(
+          <button className="btn-primary shrink-0" onClick={openNew}><Plus className="h-4 w-4" aria-hidden="true" /> Novo projeto</button>
+        )}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar projetos">

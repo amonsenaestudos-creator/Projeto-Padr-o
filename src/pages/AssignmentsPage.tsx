@@ -7,6 +7,8 @@ import { isAssignmentDone, isAssignmentOverdue } from '@/services/assignments';
 import type { AssignmentWithSteps } from '@/types';
 import { Check } from 'lucide-react';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
+import { PageHeader } from '@/components/ui';
+import { SkeletonList } from '@/components/ui';
 
 const statusMeta: Record<string, { label: string; cls: string }> = {
   not_started: { label: 'Não iniciado', cls: 'badge-neutral' },
@@ -94,14 +96,16 @@ export function AssignmentsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="section-title">Acadêmico</p>
-          <h1 className="page-title mt-2">Trabalhos</h1>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">Divida entregas grandes em passos pequenos e visíveis.</p>
-        </div>
-        <button className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true); }}>Novo trabalho</button>
-      </div>
+      <PageHeader
+        eyebrow="Acadêmico"
+        title="Trabalhos"
+        description="Divida entregas grandes em passos pequenos e visíveis."
+        actions={(
+          <button type="button" className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true); }} aria-expanded={formOpen || !!editing}>
+            Novo trabalho
+          </button>
+        )}
+      />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric label="Pendentes" value={counts.pending} />
@@ -227,7 +231,7 @@ export function AssignmentsPage() {
       </div>
 
       <div className="space-y-3">
-        {loading && <div className="card p-5 text-sm text-[var(--text-muted)]">Carregando trabalhos...</div>}
+        {loading && <div role="status" aria-label="Carregando"><SkeletonList rows={2} /></div>}
 
         {!loading && filtered.length === 0 && (
           <div className="card p-8 text-center">

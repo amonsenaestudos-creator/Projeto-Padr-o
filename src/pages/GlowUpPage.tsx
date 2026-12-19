@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Check, Heart, Scissors, Sparkles, Star } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { cn, todayISO } from '@/utils/date';
+import { PageHeader } from '@/components/ui';
 import { HaircutJournal } from '@/features/glowup/HaircutJournal';
 
 interface Cut {
@@ -82,13 +83,11 @@ export function GlowUpPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="section-title">Glow Up</p>
-        <h1 className="page-title mt-2">Seu plano de cuidado</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-          Organize corte de cabelo, rotina de pele e pequenos cuidados pessoais. Escolha um visual, salve favoritos e planeje a próxima visita — sem exageros e no seu ritmo.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Glow Up"
+        title="Seu plano de cuidado"
+        description="Organize corte de cabelo, rotina de pele e pequenos cuidados pessoais. Escolha um visual, salve favoritos e planeje a próxima visita — sem exageros e no seu ritmo."
+      />
 
       <section className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
         <div className="card p-5">

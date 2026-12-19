@@ -5,6 +5,7 @@ import {
   type LeisureItem, type LeisureKind, type LeisureStatus,
 } from '@/services/life';
 import { cn } from '@/utils/date';
+import { PageHeader } from '@/components/ui';
 import { BookSearch } from '@/features/leisure/BookSearch';
 
 const KINDS = Object.keys(LEISURE_KIND_PT) as LeisureKind[];
@@ -49,13 +50,11 @@ export function LeisurePage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="section-title">Tempo livre</p>
-        <h1 className="page-title mt-2">Lazer</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-          Jogos, filmes, livros, lugares e coisas para experimentar. Descansar também faz parte de se organizar.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Tempo livre"
+        title="Lazer"
+        description="Jogos, filmes, livros, lugares e coisas para experimentar. Descansar também faz parte de se organizar."
+      />
 
       {error && <p className="rounded-[12px] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{error}</p>}
 

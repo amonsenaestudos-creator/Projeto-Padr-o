@@ -6,6 +6,7 @@ import {
   type FinanceBudget, type FinanceGoal, type FinanceTx, type TxType,
 } from '@/services/life';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
+import { PageHeader } from '@/components/ui';
 import { CurrencyCard } from '@/features/finance/CurrencyCard';
 
 const money = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -95,13 +96,11 @@ export function FinancePage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="section-title">Dinheiro</p>
-        <h1 className="page-title mt-2">Finanças</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-          Registre entradas e gastos manualmente. O saldo é sempre calculado pelas movimentações — sem número mágico e sem banco conectado.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Dinheiro"
+        title="Finanças"
+        description="Registre entradas e gastos manualmente. O saldo é sempre calculado pelas movimentações — sem número mágico e sem banco conectado."
+      />
 
       <section aria-label="Resumo financeiro" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="card p-4"><p className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]"><ArrowUpRight className="h-3.5 w-3.5 text-[var(--ok)]" aria-hidden="true" /> Recebido</p><p className="mt-2 text-xl font-semibold tabular text-[var(--ok)]">{money(income)}</p></div>

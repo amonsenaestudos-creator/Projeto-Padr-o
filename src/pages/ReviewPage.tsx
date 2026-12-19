@@ -11,6 +11,7 @@ import { buildDailyReview, buildWeeklyReview, weekRange } from '@/services/revie
 import { logActivity } from '@/services/history';
 import { addDaysISO } from '@/services/smartPlanner';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
+import { PageHeader } from '@/components/ui';
 
 type Tab = 'daily' | 'weekly';
 
@@ -64,13 +65,11 @@ export function ReviewPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="section-title">Revisão</p>
-        <h1 className="page-title mt-2">Revisão diária e semanal</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-          Um momento curto para olhar o que foi feito, o que ficou pendente e preparar o próximo passo — usando apenas dados reais do aplicativo.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Revisão"
+        title="Revisão diária e semanal"
+        description="Um momento curto para olhar o que foi feito, o que ficou pendente e preparar o próximo passo — usando apenas dados reais do aplicativo."
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="segmented" role="tablist" aria-label="Tipo de revisão">
@@ -83,16 +82,16 @@ export function ReviewPage() {
         </div>
 
         {tab === 'daily' ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-1 flex-wrap items-center gap-1.5 sm:flex-none sm:gap-2">
             <button className="icon-btn" onClick={() => setDailyDate(addDaysISO(dailyDate, -1))} aria-label="Dia anterior"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></button>
-            <input type="date" className="input !min-h-10 w-[150px] text-sm" value={dailyDate} onChange={(e) => { if (e.target.value) setDailyDate(e.target.value); }} aria-label="Data da revisão diária" />
+            <input type="date" className="input !min-h-10 !w-auto min-w-0 flex-1 text-sm sm:w-[150px] sm:flex-none" value={dailyDate} onChange={(e) => { if (e.target.value) setDailyDate(e.target.value); }} aria-label="Data da revisão diária" />
             <button className="icon-btn" onClick={() => setDailyDate(addDaysISO(dailyDate, 1))} aria-label="Próximo dia"><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
             <button className="btn-secondary !min-h-10 !px-3 text-xs" onClick={() => setDailyDate(today)}>Hoje</button>
           </div>
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-1 flex-wrap items-center gap-1.5 sm:flex-none sm:gap-2">
             <button className="icon-btn" onClick={() => setWeekOffset((w) => w - 1)} aria-label="Semana anterior"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></button>
-            <span className="text-sm font-medium tabular">{formatDateBR(week.from)} – {formatDateBR(week.to)}</span>
+            <span className="text-[13px] font-medium tabular">{formatDateBR(week.from)} – {formatDateBR(week.to)}</span>
             <button className="icon-btn" onClick={() => setWeekOffset((w) => w + 1)} aria-label="Próxima semana"><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
             {weekOffset !== 0 && <button className="btn-secondary !min-h-10 !px-3 text-xs" onClick={() => setWeekOffset(0)}>Semana atual</button>}
           </div>
