@@ -20,7 +20,7 @@
     {
       "path": "/",
       "name": "Meu dia",
-      "description": "Painel com herói em gradiente (avatar, saudação, anel de progresso e pílulas do dia), KPIs, alertas, foco/captura, plano sugerido, agenda/rotina, prazos e atalhos; seções personalizáveis."
+      "description": "Painel com herói (avatar, saudação, anel de progresso e próximo compromisso), KPIs enxutos, alertas, foco/captura, plano sugerido, agenda/rotina, prazos e atalhos; seções personalizáveis."
     },
     {
       "path": "/tarefas",
@@ -733,7 +733,7 @@
     "integration_city": "cidade usada no clima (padrão Dias d'Ávila, BA)",
     "integration_lat": "latitude da cidade (número)",
     "integration_lon": "longitude da cidade (número)",
-    "user_avatar": "emoji do avatar (padrão 🌱)",
+    "user_avatar": "chave do ícone do avatar (ex.: leaf, moon, code); emojis antigos são convertidos",
     "user_tagline": "frase pessoal curta exibida no painel",
     "greeting_tone": "auto | direto | leve — tom da saudação",
     "ui_density": "comfortable | compact — densidade da interface",

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { applyDensity, applyUiStyle, firstName, greetingFor, greetingLine, initialsFrom, parseIdentity } from './identity';
+import {
+  applyDensity, applyUiStyle, firstName, greetingFor, greetingLine, initialsFrom, normalizeAvatar, parseIdentity,
+} from './identity';
 
 const morning = new Date(2026, 11, 19, 8, 0, 0);
 const afternoon = new Date(2026, 11, 19, 15, 0, 0);
@@ -9,7 +11,7 @@ describe('identidade · leitura das preferências', () => {
   it('funciona sem nada configurado', () => {
     const identity = parseIdentity({});
     expect(identity.name).toBe('');
-    expect(identity.avatar).toBe('🌱');
+    expect(identity.avatar).toBe('leaf');
     expect(identity.tone).toBe('auto');
     expect(identity.density).toBe('comfortable');
     expect(identity.onboarded).toBe(false);
@@ -17,11 +19,11 @@ describe('identidade · leitura das preferências', () => {
 
   it('lê avatar, tom e densidade válidos', () => {
     const identity = parseIdentity({
-      user_name: '  Ana Paula ', user_tagline: 'um bloco por vez', user_avatar: '🦉',
+      user_name: '  Ana Paula ', user_tagline: 'um bloco por vez', user_avatar: 'moon',
       greeting_tone: 'leve', ui_density: 'compact', profile_onboarded: 'true',
     });
     expect(identity.name).toBe('Ana Paula');
-    expect(identity.avatar).toBe('🦉');
+    expect(identity.avatar).toBe('moon');
     expect(identity.tone).toBe('leve');
     expect(identity.density).toBe('compact');
     expect(identity.onboarded).toBe(true);
@@ -62,6 +64,21 @@ describe('identidade · saudação', () => {
     expect(greetingLine(base, morning)).toBe('Bom dia, Ana');
     expect(greetingLine(parseIdentity({}), morning)).toBe('Bom dia');
     expect(firstName('  ')).toBe('');
+  });
+});
+
+describe('identidade · avatar', () => {
+  it('converte emoji antigo para a chave equivalente', () => {
+    expect(normalizeAvatar('🌱')).toBe('leaf');
+    expect(normalizeAvatar('💻')).toBe('code');
+    expect(normalizeAvatar('🦉')).toBe('moon');
+    expect(normalizeAvatar('🏋️')).toBe('dumbbell');
+  });
+
+  it('mantém chaves válidas e cai no padrão para lixo', () => {
+    expect(normalizeAvatar('gamepad')).toBe('gamepad');
+    expect(normalizeAvatar('')).toBe('leaf');
+    expect(normalizeAvatar('coisa-estranha')).toBe('leaf');
   });
 });
 

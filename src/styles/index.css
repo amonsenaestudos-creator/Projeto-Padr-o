@@ -40,13 +40,13 @@
   --ev-personal: #7b8694;
   --chart-grid: rgba(16, 22, 26, 0.08);
   /* --- v3 "Aurora": superfícies de vidro, herói com gradiente e anel --- */
-  --radius-card: 22px;
+  --radius-card: 20px;
   --glass-bg: color-mix(in srgb, var(--bg-elev) 84%, transparent);
   --glass-border: color-mix(in srgb, var(--text) 7%, transparent);
   --glass-shadow: 0 22px 52px -30px rgba(16, 22, 26, 0.45);
   --hero-grad:
-    radial-gradient(680px 260px at 96% -30%, color-mix(in srgb, var(--info) 22%, transparent), transparent 70%),
-    linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, var(--bg-elev)) 0%, color-mix(in srgb, var(--accent) 8%, var(--bg-elev)) 44%, var(--bg-elev) 100%);
+    radial-gradient(560px 220px at 100% -40%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, var(--bg-elev)) 0%, var(--bg-elev) 62%);
   --ring-track: color-mix(in srgb, var(--text) 10%, transparent);
   color-scheme: light;
 }
@@ -87,8 +87,8 @@
   --glass-border: rgba(255, 255, 255, 0.08);
   --glass-shadow: 0 24px 60px -32px rgba(0, 0, 0, 0.85);
   --hero-grad:
-    radial-gradient(720px 280px at 92% -30%, color-mix(in srgb, var(--info) 20%, transparent), transparent 72%),
-    linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, #101317) 0%, color-mix(in srgb, var(--accent) 6%, #101317) 46%, #101317 100%);
+    radial-gradient(560px 240px at 100% -40%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 8%, #101317) 0%, #101317 60%);
   --ring-track: rgba(255, 255, 255, 0.12);
   color-scheme: dark;
 }
@@ -134,19 +134,14 @@ p { text-wrap: pretty; }
       radial-gradient(820px 420px at 100% -4%, color-mix(in srgb, var(--info) 9%, transparent), transparent 58%),
       radial-gradient(600px 500px at 50% 110%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 65%),
       var(--bg);
-    background-attachment: fixed;
   }
 
   .card {
     @apply border;
     border-radius: var(--radius-card);
-    background: var(--glass-bg);
-    border-color: var(--glass-border);
-    box-shadow: var(--glass-shadow);
-    backdrop-filter: blur(16px) saturate(120%);
-  }
-  @supports not (backdrop-filter: blur(1px)) {
-    .card { background: var(--bg-elev); }
+    background: var(--bg-elev);
+    border-color: var(--border);
+    box-shadow: var(--shadow);
   }
 
   .card-flat {
@@ -558,62 +553,12 @@ p { text-wrap: pretty; }
 .hero-card {
   position: relative;
   overflow: hidden;
-  border-radius: calc(var(--radius-card) + 4px);
-  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--glass-border));
+  border-radius: var(--radius-card);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border));
   background: var(--hero-grad);
-  box-shadow: var(--glass-shadow);
+  box-shadow: var(--shadow);
 }
 .hero-card > * { position: relative; z-index: 1; }
-.hero-card::after {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  inset: auto -60px -120px auto;
-  width: 240px;
-  height: 240px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  filter: blur(60px);
-  opacity: 0.6;
-  pointer-events: none;
-}
-:root[data-style='calm'] .hero-card::after { display: none; }
-
-.hero-avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 18px;
-  font-size: 26px;
-  background: color-mix(in srgb, var(--bg-elev) 70%, transparent);
-  border: 1px solid var(--glass-border);
-  box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(10px);
-}
-
-.stat-pill {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border-radius: 16px;
-  border: 1px solid var(--glass-border);
-  background: color-mix(in srgb, var(--bg-elev) 66%, transparent);
-  padding: 8px 12px;
-  backdrop-filter: blur(10px);
-}
-.stat-pill-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--accent);
-  flex: none;
-}
 
 .progress-ring { display: block; }
 .progress-ring circle { transition: stroke-dashoffset 0.6s cubic-bezier(0.22, 1, 0.36, 1); }

@@ -335,7 +335,17 @@ export function HaircutJournal({ cuts: cutOptions, selectedCut, onUseCut }: Prop
                     {cutDateHint(cut.date) && <span className="badge badge-neutral">{cutDateHint(cut.date)}</span>}
                   </p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-[var(--text-muted)]">
-                    {cut.rating ? <span aria-label={`Nota ${cut.rating} de 5`}>{'★'.repeat(cut.rating)}{'☆'.repeat(5 - cut.rating)}</span> : null}
+                    {cut.rating ? (
+                      <span className="inline-flex items-center gap-0.5" aria-label={`Nota ${cut.rating} de 5`}>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <Star
+                            key={n}
+                            className={cn('h-3 w-3', n <= cut.rating! ? 'fill-current text-[var(--accent)]' : 'text-[var(--text-soft)]')}
+                            aria-hidden="true"
+                          />
+                        ))}
+                      </span>
+                    ) : null}
                     {cut.barber && <span>{cut.barber}</span>}
                     {cut.price ? <span className="tabular">R$ {cut.price.toLocaleString('pt-BR')}</span> : null}
                   </p>

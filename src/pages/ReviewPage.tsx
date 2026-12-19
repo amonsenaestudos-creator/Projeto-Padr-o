@@ -135,7 +135,7 @@ export function ReviewPage() {
               ))}
             </ReviewList>
 
-            <ReviewList title={`Atrasadas (${daily.overdue.length})`} empty="Nenhuma tarefa atrasada. 👏" tone={daily.overdue.length > 0 ? 'danger' : undefined}>
+            <ReviewList title={`Atrasadas (${daily.overdue.length})`} empty="Nenhuma tarefa atrasada." tone={daily.overdue.length > 0 ? 'danger' : undefined}>
               {daily.overdue.map((t) => (
                 <li key={t.id} className="flex items-start justify-between gap-2 text-sm">
                   <span className="break-words">{t.title} <span className="text-xs text-[var(--danger)]">· prazo {formatDateBR(t.dueDate ?? '')}</span></span>

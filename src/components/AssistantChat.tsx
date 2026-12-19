@@ -104,7 +104,7 @@ export function AssistantChat() {
       const todayHabits = habits.filter((h) => h.active && isScheduledOn(h, today));
       const done = todayHabits.filter((h) => h.logs.some((l) => l.completed && l.date === today));
       if (todayHabits.length === 0) return 'Nenhum hábito programado para hoje. Você pode criar ou ajustar hábitos em Hábitos.';
-      return `Hábitos de hoje: ${done.length}/${todayHabits.length} concluído(s). ${todayHabits.map((h) => `${h.name}${done.some((d) => d.id === h.id) ? ' ✓' : ''}`).join(' • ')}. Sem cobrança: o importante é retomar.`;
+      return `Hábitos de hoje: ${done.length}/${todayHabits.length} concluído(s). ${todayHabits.map((h) => `${h.name}${done.some((d) => d.id === h.id) ? ' (feito)' : ''}`).join(' • ')}. Sem cobrança: o importante é retomar.`;
     }
     if (/compromisso|agenda|evento|aula|hoje|amanha|semana/.test(q)) {
       const parts: string[] = [];
