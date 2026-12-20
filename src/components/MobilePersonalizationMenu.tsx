@@ -4,7 +4,7 @@ import {
   BookMarked, ChevronRight, CircleHelp, Database, Moon, Palette, Plug, Settings, SlidersHorizontal, Sun, UserRound,
 } from 'lucide-react';
 import { Modal } from '@/components/ui';
-import { AvatarMark } from '@/components/AvatarMark';
+import { UserAvatar } from '@/components/UserAvatar';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useAppStore } from '@/stores/appStore';
 import { parseIdentity } from '@/services/identity';
@@ -53,7 +53,7 @@ export function MobilePersonalizationMenu() {
         aria-haspopup="dialog"
         title="Seu espaço"
       >
-        <AvatarMark value={identity.avatar} size={30} />
+        <UserAvatar size={30} alt="" />
         <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
 
@@ -64,7 +64,7 @@ export function MobilePersonalizationMenu() {
             onClick={() => setOpen(false)}
             className="flex items-center gap-3 rounded-[14px] border border-[color-mix(in_srgb,var(--accent)_26%,var(--border))] bg-[var(--accent-soft)] px-3 py-3"
           >
-            <AvatarMark value={identity.avatar} size={40} />
+            <UserAvatar size={40} alt="" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">{name}</span>
               <span className="block truncate text-[11.5px] text-[var(--text-muted)]">Abrir Meu Espaço</span>

@@ -1140,3 +1140,86 @@ html[data-discreet='true'] .sensitive-amount:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .boot-skel-line, .boot-skel-block { animation: none; }
 }
+
+/* =========================================================================
+   Estilos do painel: três leituras da mesma tela, sem duplicar widgets.
+   ========================================================================= */
+/* Painel: cabeçalho baixo, tipografia de app, cartões como apoio. */
+[data-home='panel'] .dash-masthead { padding-bottom: 14px; }
+[data-home='panel'] .dash-greeting {
+  font-family: inherit;
+  font-size: clamp(1.55rem, 3.6vw, 2.15rem);
+  letter-spacing: -0.022em;
+  font-weight: 600;
+  margin-top: 4px;
+}
+[data-home='panel'] .dash-context { margin-top: 6px; font-size: 13px; }
+[data-home='panel'] .dash-now-line { margin-top: 10px; padding-top: 10px; }
+[data-home='panel'] .dash-actions { margin-top: 12px; }
+[data-home='panel'] .dash-next { border-top-width: 1px; padding-top: 12px; }
+[data-home='panel'] .dash-next-title { font-family: inherit; font-size: 1.15rem; font-weight: 600; letter-spacing: -0.015em; }
+[data-home='panel'] .dash-focus-title { font-family: inherit; font-size: 1.2rem; font-weight: 600; letter-spacing: -0.015em; }
+
+/* A serifada só entra onde é justificada: o cabeçalho do dia na Agenda. */
+.dash-tagline {
+  font-family: inherit;
+  font-style: normal;
+  letter-spacing: -0.005em;
+  line-height: 1.45;
+}
+[data-home='agenda'] .dash-tagline {
+  font-family: var(--font-display);
+  font-style: italic;
+  letter-spacing: -0.01em;
+}
+
+/* Agenda: o dia manda. Serifada só aqui, com a linha do tempo subindo. */
+[data-home='agenda'] .dash-timeline > section:first-child {
+  border: 0;
+  border-top: 2px solid var(--text);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+[data-home='agenda'] .dash-timeline > section:first-child ol > li {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+[data-home='agenda'] .dash-timeline > section:first-child ol > li p {
+  font-size: 13.5px;
+}
+[data-home='agenda'] .dash-timeline > section:first-child h2 {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+/* Minimal: sem superfície de cartão, só linhas e espaço. */
+[data-home='minimal'] { --radius-card: 0px; }
+[data-home='minimal'] .card,
+[data-home='minimal'] .card-flat,
+[data-home='minimal'] .dash-focus {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+}
+[data-home='minimal'] .card.p-5,
+[data-home='minimal'] .card.p-6 { padding-left: 0; padding-right: 0; }
+[data-home='minimal'] .dash-masthead { border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+[data-home='minimal'] .dash-greeting {
+  font-family: inherit;
+  font-size: clamp(1.35rem, 3.2vw, 1.7rem);
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  margin-top: 3px;
+}
+[data-home='minimal'] .dash-context { font-size: 12.5px; }
+[data-home='minimal'] .dash-next { border-top: 1px solid var(--border); }
+[data-home='minimal'] .dash-next-title,
+[data-home='minimal'] .dash-focus-title { font-family: inherit; font-size: 1.1rem; font-weight: 600; letter-spacing: -0.015em; }
+[data-home='minimal'] .dash-focus { padding-left: 0; padding-right: 0; }

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { PageHeader, ConfirmDialog, StatusMessage } from '@/components/ui';
 import { AvatarMark } from '@/components/AvatarMark';
+import { UserAvatar } from '@/components/UserAvatar';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useSaveStatus } from '@/hooks/useSaveStatus';
 import { parseIdentity, type AvatarKey } from '@/services/identity';
@@ -269,7 +270,7 @@ export function MySpacePage() {
               {profile.photoThumb ? (
                 <img src={profile.photoThumb} alt="" className="h-[76px] w-[76px] rounded-[18px] object-cover" />
               ) : (
-                <AvatarMark value={identity.avatar} size={76} />
+                <UserAvatar size={76} alt="" />
               )}
               <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg-elev)] text-[var(--accent)]">
                 <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
