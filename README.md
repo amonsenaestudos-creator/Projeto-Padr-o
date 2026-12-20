@@ -2,6 +2,8 @@
 
 Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em clareza e uso amigável para pessoas com TDAH. Roda no navegador (PC, para teste/desenvolvimento) e como app Android via Capacitor.
 
+> **Planejamento:** a auditoria do estado atual, a matriz de funcionalidades e o roadmap em fases ficam em [`docs/AUDITORIA-E-ROADMAP.md`](docs/AUDITORIA-E-ROADMAP.md).
+
 ## Funcionalidades
 
 - **Interface “Aurora” discreta**: painel com um único bloco em gradiente suave no topo (avatar, saudação, data, anel de progresso do dia e a linha do próximo compromisso), cartões sólidos com raio e sombra suaves, ícones com fundo tingido e movimento discreto. Nada de desfoque empilhado em cada cartão — o app prioriza rolagem fluida no celular. Em Configurações → Sua identidade dá para trocar para **Sereno** (sem gradiente).
