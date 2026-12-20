@@ -14,6 +14,7 @@ interface TaskState {
   create: (input: TaskInput) => Promise<void>;
   update: (id: string, input: TaskInput) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  restoreDeleted: (deletionId: string) => Promise<void>;
   toggle: (id: string) => Promise<void>;
   postpone: (id: string, days?: number) => Promise<void>;
   addSubtask: (taskId: string, title: string) => Promise<void>;
@@ -54,6 +55,11 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   remove: async (id) => {
     await taskService.deleteTask(id);
     set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }));
+  },
+
+  restoreDeleted: async (deletionId) => {
+    await taskService.restoreDeletedTask(deletionId);
+    await get().load();
   },
 
   toggle: async (id) => {

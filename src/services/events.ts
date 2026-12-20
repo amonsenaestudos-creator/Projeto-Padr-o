@@ -1,6 +1,7 @@
 ﻿import { db } from '@/database/database';
 import { createId, nowIso } from '@/utils/date';
 import type { EventItem } from '@/types';
+import { findRecentDeletion, recordRecentDeletion, removeRecentDeletion } from './recentDeletions';
 
 export interface EventInput {
   title: string;
@@ -62,6 +63,37 @@ export async function updateEvent(id: string, input: EventInput): Promise<void> 
   );
 }
 
+export async function getEvent(id: string): Promise<EventItem | null> {
+  const rows = await db.query<any>('SELECT * FROM events WHERE id = ? LIMIT 1', [id]);
+  return rows[0] ? mapEvent(rows[0]) : null;
+}
+
 export async function deleteEvent(id: string): Promise<void> {
+  const event = await getEvent(id);
   await db.run('DELETE FROM events WHERE id = ?', [id]);
+  if (event) {
+    recordRecentDeletion({ kind: 'event', label: event.title, deletedAt: nowIso(), payload: event });
+  }
+}
+
+/** Restaura um evento apagado recentemente a partir da lixeira local. */
+export async function restoreDeletedEvent(deletionId: string): Promise<EventItem> {
+  const entry = findRecentDeletion(deletionId);
+  if (!entry || entry.kind !== 'event') throw new Error('Exclusão recente não encontrada.');
+  const event = entry.payload as EventItem;
+  if (!event || typeof event.id !== 'string' || !event.title) throw new Error('Registro de exclusão inválido.');
+  const existing = await getEvent(event.id);
+  if (!existing) {
+    const ts = nowIso();
+    await db.run(
+      `INSERT INTO events (id, title, description, type, start_date, start_time, end_date, end_time, location, related_subject_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [event.id, event.title, event.description ?? '', event.type, event.startDate, event.startTime, event.endDate ?? null,
+       event.endTime, event.location ?? '', event.relatedSubjectId ?? null, event.createdAt || ts, event.updatedAt || ts],
+    );
+  }
+  removeRecentDeletion(deletionId);
+  const restored = await getEvent(event.id);
+  if (!restored) throw new Error('Não foi possível restaurar o evento.');
+  return restored;
 }

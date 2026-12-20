@@ -145,4 +145,22 @@ describe('backup', () => {
     expect(typeof exportBackup).toBe('function');
     expect(emptyDataset().tasks).toEqual([]);
   });
+
+  it('parseBackup ignora linhas inválidas, sem id e duplicadas com aviso', () => {
+    const res = parseBackup(JSON.stringify({
+      format: 'central-rotina', version: 1, type: 'full_backup', exportedAt: '2026-06-10T12:00:00.000Z',
+      data: { tables: { tasks: [
+        { id: 't1', title: 'ok', done: true },
+        { id: 't1', title: 'duplicada' },
+        { title: 'sem id' },
+        'texto solto',
+        { id: 't2', title: 'outra', __proto__x: 1, 'bad col': 'x' },
+      ] } },
+    }));
+    expect(res.ok).toBe(true);
+    expect(res.counts.tasks).toBe(2);
+    expect(res.tables.tasks!.map((r) => r.id)).toEqual(['t1', 't2']);
+    expect(Object.keys(res.tables.tasks![1]!)).not.toContain('bad col');
+    expect(res.issues.filter((i) => /ignorad/i.test(i.message)).length).toBeGreaterThanOrEqual(3);
+  });
 });

@@ -24,6 +24,12 @@ export interface SmartPlanResult {
   blocks: PlanSuggestion[];
   /** Itens pendentes considerados que não couberam no tempo livre de hoje. */
   leftover: number;
+  /** Soma do tempo estimado das pendências relevantes para hoje. */
+  demandMinutes: number;
+  /** Minutos livres disponíveis entre agora e a hora de dormir. */
+  availableMinutes: number;
+  /** Quanto a demanda relevante passa do tempo livre (0 quando cabe). */
+  overflowMinutes: number;
 }
 
 interface Slot { start: number; end: number }
@@ -143,7 +149,31 @@ export function generateSmartPlan(input: SmartPlanInput): SmartPlanResult {
   const dayStart = parseClock(input.dayStart, MIN(6));
   const dayEnd = parseClock(input.sleepTime, MIN(22, 30));
   const windowStart = roundUp5(Math.max(dayStart, nowMinutes));
-  if (dayEnd - windowStart < 15) return { blocks: [], leftover: 0 };
+
+  // Pendências que merecem atenção hoje (base das estimativas de demanda e leftover).
+  const weekday = new Date(today + 'T00:00:00').getDay();
+  const pendingTasks = sortTasksForDashboard(
+    tasks.filter((t) => isTaskPending(t) && (!t.availableDays || t.availableDays.includes(weekday))),
+    today,
+  );
+  const relevantTasks = pendingTasks.filter((t) => isTaskOverdue(t, today) || t.dueDate === today || t.priority === 'urgent' || t.priority === 'high');
+  const soon = addDaysISO(today, 7);
+  const pendingAssignments = assignments
+    .filter((a) => !isAssignmentDone(a) && !!a.dueDate && a.dueDate <= soon)
+    .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'));
+  const undoneHabits = habits.filter(
+    (h) => h.active && isScheduledOn(h, today) && !h.logs.some((l) => l.date === today && l.completed),
+  );
+  // Demanda relevante: tarefas atrasadas/de hoje/alta prioridade + trabalhos até 3 dias + 1 hábito âncora.
+  const dueSoonAssignments = pendingAssignments.filter((a) => (a.dueDate ?? '') <= addDaysISO(today, 3));
+  const demandMinutes =
+    relevantTasks.reduce((sum, t) => sum + estimateTaskMinutes(t), 0)
+    + dueSoonAssignments.length * 40
+    + (undoneHabits.length > 0 ? 10 : 0);
+
+  if (dayEnd - windowStart < 15) {
+    return { blocks: [], leftover: 0, demandMinutes, availableMinutes: 0, overflowMinutes: demandMinutes };
+  }
 
   const busy: Slot[] = [];
   const fixedBlocks: PlanSuggestion[] = [];
@@ -169,19 +199,20 @@ export function generateSmartPlan(input: SmartPlanInput): SmartPlanResult {
   }
 
   const slots = buildFreeSlots(busy, windowStart, dayEnd);
+  const availableMinutes = slots.reduce((sum, s) => sum + Math.max(0, s.end - s.start), 0);
+  const overflowMinutes = Math.max(0, demandMinutes - availableMinutes);
   if (slots.length === 0) {
-    return { blocks: fixedBlocks.sort((a, b) => a.startTime.localeCompare(b.startTime)), leftover: 0 };
+    return {
+      blocks: fixedBlocks.sort((a, b) => a.startTime.localeCompare(b.startTime)),
+      leftover: relevantTasks.length + dueSoonAssignments.length,
+      demandMinutes, availableMinutes, overflowMinutes,
+    };
   }
 
   const blocks: PlanSuggestion[] = [];
   let variableCount = 0;
 
   // 1) Tarefas: atrasadas, de hoje e de alta prioridade primeiro.
-  const weekday = new Date(today + 'T00:00:00').getDay();
-  const pendingTasks = sortTasksForDashboard(
-    tasks.filter((t) => isTaskPending(t) && (!t.availableDays || t.availableDays.includes(weekday))),
-    today,
-  );
   for (const task of pendingTasks) {
     if (variableCount >= maxBlocks) break;
     const overdue = isTaskOverdue(task, today);
@@ -209,10 +240,6 @@ export function generateSmartPlan(input: SmartPlanInput): SmartPlanResult {
   }
 
   // 2) Trabalhos com prazo próximo (7 dias) ou atrasados: sugere a próxima etapa.
-  const soon = addDaysISO(today, 7);
-  const pendingAssignments = assignments
-    .filter((a) => !isAssignmentDone(a) && !!a.dueDate && a.dueDate <= soon)
-    .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'));
   for (const a of pendingAssignments) {
     if (variableCount >= maxBlocks) break;
     const placed = takeSlot(slots, 40, null);
@@ -232,9 +259,6 @@ export function generateSmartPlan(input: SmartPlanInput): SmartPlanResult {
   }
 
   // 3) Um hábito ainda não feito hoje, como âncora curta (máx. 1).
-  const undoneHabits = habits.filter(
-    (h) => h.active && isScheduledOn(h, today) && !h.logs.some((l) => l.date === today && l.completed),
-  );
   for (const h of undoneHabits.slice(0, 1)) {
     if (variableCount >= maxBlocks) break;
     const placed = takeSlot(slots, 10, null);
@@ -250,11 +274,13 @@ export function generateSmartPlan(input: SmartPlanInput): SmartPlanResult {
   const all = [...fixedBlocks, ...blocks].sort((a, b) => a.startTime.localeCompare(b.startTime));
 
   // Itens que mereciam atenção hoje e não entraram no plano.
-  const relevantPending =
-    pendingTasks.filter((t) => isTaskOverdue(t, today) || t.dueDate === today || t.priority === 'urgent' || t.priority === 'high').length +
-    pendingAssignments.filter((a) => (a.dueDate ?? '') <= addDaysISO(today, 3)).length;
+  const relevantPending = relevantTasks.length + dueSoonAssignments.length;
   const placedRelevant = blocks.filter((b) => b.kind === 'task' || b.kind === 'assignment').length;
-  return { blocks: all, leftover: Math.max(0, relevantPending - placedRelevant) };
+  return {
+    blocks: all,
+    leftover: Math.max(0, relevantPending - placedRelevant),
+    demandMinutes, availableMinutes, overflowMinutes,
+  };
 }
 
 export function addDaysISO(date: string, days: number): string {

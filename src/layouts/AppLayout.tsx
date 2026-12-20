@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight,
-  ClipboardCheck, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Moon, Pencil, Plus, Scissors, Search, Settings, Sparkles, Sun, Wallet,
+  ClipboardCheck, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Moon, Palette, Pencil, Plus, Scissors, Search, Settings, SlidersHorizontal, Sparkles, Sun, Wallet,
 } from 'lucide-react';
 import { BottomNav } from '@/components/BottomNav';
 import { SearchCommand } from '@/components/SearchCommand';
@@ -50,7 +50,9 @@ const navItems: NavItem[] = [
   { to: '/historico', label: 'Histórico', icon: History, section: 'Sistema', hint: 'O que mudou' },
   { to: '/alarmes', label: 'Alarmes', icon: AlarmClock, section: 'Sistema', hint: 'Nativo no Android' },
   { to: '/dados', label: 'Dados & IA', icon: Database, section: 'Sistema', hint: 'Importar, exportar, backup' },
-  { to: '/configuracoes', label: 'Configurações', icon: Settings, section: 'Sistema', hint: 'Tema e preferências' },
+  { to: '/temas', label: 'Temas', icon: Palette, section: 'Sistema', hint: 'Galeria de temas e editor visual' },
+  { to: '/personalizar', label: 'Personalizar', icon: SlidersHorizontal, section: 'Sistema', hint: 'Aparência, painéis, perfis e assistente' },
+  { to: '/configuracoes', label: 'Configurações', icon: Settings, section: 'Sistema', hint: 'Preferências técnicas e dados' },
 ];
 
 export function AppLayout() {

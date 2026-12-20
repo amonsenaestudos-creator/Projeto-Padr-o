@@ -2,6 +2,7 @@
 import { createId, nowIso, todayISO } from '@/utils/date';
 import type { Subtask, Task, TaskWithSubtasks, TaskStatus } from '@/types';
 import { logActivity } from './history';
+import { findRecentDeletion, recordRecentDeletion, removeRecentDeletion } from './recentDeletions';
 import { findStaleRecurringTasks, nextOccurrenceAfter, nextOccurrenceDate } from './recurrence';
 
 export interface TaskInput {
@@ -260,7 +261,55 @@ export async function autoCompleteStaleRecurringTasks(
 }
 
 export async function deleteTask(id: string): Promise<void> {
+  const task = await getTask(id);
   await db.run('DELETE FROM tasks WHERE id = ?', [id]);
+  if (task) {
+    recordRecentDeletion({ kind: 'task', label: task.title, deletedAt: nowIso(), payload: task });
+  }
+}
+
+/**
+ * Restaura uma tarefa apagada recentemente (com subtarefas), a partir do
+ * registro da lixeira local. Se a tarefa ainda existir, apenas descarta o registro.
+ */
+export async function restoreDeletedTask(deletionId: string): Promise<TaskWithSubtasks> {
+  const entry = findRecentDeletion(deletionId);
+  if (!entry || entry.kind !== 'task') throw new Error('Exclusão recente não encontrada.');
+  const task = entry.payload as TaskWithSubtasks;
+  if (!task || typeof task.id !== 'string' || !task.title) throw new Error('Registro de exclusão inválido.');
+  const existing = await getTask(task.id);
+  if (!existing) {
+    const ts = nowIso();
+    const ops = [{
+      sql: `INSERT INTO tasks (id, title, description, due_date, due_time, priority, category, status, repeat_rule, repeat_days, reminder_minutes, estimated_minutes, preferred_time, available_days, flexibility, project_id, original_due_date, completed_at, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      params: [
+        task.id, task.title, task.description ?? '', task.dueDate, task.dueTime, task.priority, task.category, task.status,
+        task.repeatRule ?? 'none', task.repeatDays, task.reminderMinutes, task.estimatedMinutes, task.preferredTime,
+        task.availableDays ? JSON.stringify(task.availableDays) : null, task.flexibility ?? 'flexible', task.projectId ?? null,
+        task.originalDueDate ?? null, task.completedAt ?? null, task.createdAt || ts, task.updatedAt || ts,
+      ] as Array<string | number | null>,
+    }];
+    for (const [index, sub] of (task.subtasks ?? []).entries()) {
+      ops.push({
+        sql: 'INSERT INTO subtasks (id, task_id, title, completed, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        params: [sub.id, task.id, sub.title, sub.completed ? 1 : 0, sub.sortOrder ?? index, sub.createdAt || ts, sub.updatedAt || ts] as Array<string | number | null>,
+      });
+    }
+    try {
+      await db.batch(ops);
+    } catch (err) {
+      // Projeto vinculado pode ter sido apagado: restaura a tarefa sem o vínculo quebrado.
+      if (task.projectId) {
+        await db.batch(ops.map((op, i) => (i === 0 ? { ...op, params: op.params!.map((v, idx) => (idx === 15 ? null : v)) } : { ...op, sql: op.sql.replace('INSERT INTO subtasks', 'INSERT OR IGNORE INTO subtasks') })));
+      } else throw err;
+    }
+    await logActivity('task', task.id, 'created', `Tarefa restaurada: ${task.title}`);
+  }
+  removeRecentDeletion(deletionId);
+  const restored = await getTask(task.id);
+  if (!restored) throw new Error('Não foi possível restaurar a tarefa.');
+  return restored;
 }
 
 export async function setTaskStatus(id: string, status: TaskStatus): Promise<void> {
@@ -284,6 +333,76 @@ export async function toggleTaskCompleted(id: string): Promise<TaskWithSubtasks 
     await spawnNextOccurrence(task, nextOccurrenceAfter(task, task.dueDate ?? todayISO(), todayISO()));
   }
   return getTask(id);
+}
+
+export interface CompleteTaskOutcome {
+  task: TaskWithSubtasks;
+  previousStatus: TaskStatus;
+  /** Próxima ocorrência criada (tarefa recorrente), para poder desfazer junto. */
+  spawnedId: string | null;
+}
+
+/**
+ * Conclui uma tarefa devolvendo informação suficiente para desfazer a ação
+ * (inclusive removendo a próxima ocorrência criada em uma recorrente).
+ */
+export async function completeTaskWithUndoInfo(id: string): Promise<CompleteTaskOutcome> {
+  const task = await getTask(id);
+  if (!task) throw new Error('Tarefa não encontrada.');
+  if (task.status === 'completed') throw new Error('Essa tarefa já está concluída.');
+  const previousStatus = task.status;
+  await setTaskStatus(id, 'completed');
+  await logActivity('task', id, 'completed', `Tarefa concluída: ${task.title}`);
+  let spawnedId: string | null = null;
+  if (task.repeatRule !== 'none') {
+    spawnedId = await spawnNextOccurrence(task, nextOccurrenceAfter(task, task.dueDate ?? todayISO(), todayISO()));
+  }
+  const updated = await getTask(id);
+  if (!updated) throw new Error('Falha ao concluir tarefa.');
+  return { task: updated, previousStatus, spawnedId };
+}
+
+export async function undoTaskCompletion(id: string, previousStatus: TaskStatus, spawnedId: string | null): Promise<void> {
+  const task = await getTask(id);
+  if (!task) throw new Error('Tarefa não encontrada para desfazer.');
+  if (spawnedId) {
+    await db.run('DELETE FROM subtasks WHERE task_id = ?', [spawnedId]);
+    await db.run('DELETE FROM tasks WHERE id = ?', [spawnedId]);
+  }
+  const ts = nowIso();
+  await db.run(
+    'UPDATE tasks SET status = ?, completed_at = NULL, updated_at = ? WHERE id = ?',
+    [previousStatus, ts, id],
+  );
+  await logActivity('task', id, 'reopened', `Conclusão desfeita: ${task.title}`);
+}
+
+export interface PostponeSnapshot {
+  dueDate: string | null;
+  originalDueDate: string | null;
+  postponeCount: number;
+  status: TaskStatus;
+  completedAt: string | null;
+}
+
+/** Desfaz um adiamento, devolvendo prazo, contador e status anteriores. */
+export async function undoTaskPostpone(id: string, snapshot: PostponeSnapshot): Promise<TaskWithSubtasks> {
+  const task = await getTask(id);
+  if (!task) throw new Error('Tarefa não encontrada para desfazer.');
+  await db.run(
+    'UPDATE tasks SET due_date = ?, original_due_date = ?, postpone_count = ?, status = ?, completed_at = ?, updated_at = ? WHERE id = ?',
+    [snapshot.dueDate, snapshot.originalDueDate, snapshot.postponeCount, snapshot.status, snapshot.completedAt, nowIso(), id],
+  );
+  await logActivity('task', id, 'updated', `Adiamento desfeito: ${task.title} voltou para ${snapshot.dueDate ?? 'sem prazo'}`);
+  const updated = await getTask(id);
+  if (!updated) throw new Error('Falha ao desfazer adiamento.');
+  return updated;
+}
+
+/** Remove uma tarefa criada por engano (com subtarefas), usada pelo desfazer do assistente. */
+export async function deleteTaskCascade(id: string): Promise<void> {
+  await db.run('DELETE FROM subtasks WHERE task_id = ?', [id]);
+  await db.run('DELETE FROM tasks WHERE id = ?', [id]);
 }
 
 function addDaysTo(date: string, days: number): string {

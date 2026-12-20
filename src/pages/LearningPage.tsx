@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useState } from 'react';
 import { Check, Clock, Code2, Plus, Trash2 } from 'lucide-react';
 import {
   addLearningSession, addLearningStep, addSkill, createTrack, deleteLearningStep, deleteSkill,
@@ -6,7 +6,7 @@ import {
   type LearningTrack, type Skill, type TrackStatus,
 } from '@/services/life';
 import { cn, todayISO } from '@/utils/date';
-import { PageHeader } from '@/components/ui';
+import { ConfirmDialog, PageHeader } from '@/components/ui';
 
 const AREAS = ['Programação', 'Inglês', 'Matemática', 'Design', 'Outro'];
 const STATUS: TrackStatus[] = ['planned', 'active', 'done'];
@@ -107,6 +107,8 @@ export function LearningPage() {
 function TrackCard({ track, onChanged, onError }: { track: LearningTrack; onChanged: () => Promise<void>; onError: (m: string | null) => void }) {
   const [stepTitle, setStepTitle] = useState('');
   const [minutes, setMinutes] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const done = track.steps.filter((s) => s.completed).length;
   const pct = track.steps.length > 0 ? Math.round((done / track.steps.length) * 100) : 0;
   const hours = track.totalMinutes > 0 ? `${Math.floor(track.totalMinutes / 60)}h${track.totalMinutes % 60 ? ` ${track.totalMinutes % 60}min` : ''}` : '0h';
@@ -138,7 +140,7 @@ function TrackCard({ track, onChanged, onError }: { track: LearningTrack; onChan
           <select className="input !min-h-8 !w-auto !px-2 !py-1 text-xs" value={track.status} onChange={(e) => void setTrackStatus(track.id, e.target.value as TrackStatus).then(onChanged)} aria-label={`Status da trilha ${track.title}`}>
             {STATUS.map((s) => <option key={s} value={s}>{TRACK_STATUS_PT[s]}</option>)}
           </select>
-          <button className="icon-btn !h-8 !w-8 shrink-0" onClick={() => { if (window.confirm(`Excluir a trilha "${track.title}" e suas etapas?`)) void deleteTrack(track.id).then(onChanged); }} aria-label={`Excluir trilha ${track.title}`}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
+          <button className="icon-btn !h-9 !w-9 shrink-0" onClick={() => setConfirmDelete(true)} aria-label={`Excluir trilha ${track.title}`}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
         </div>
       </div>
 
@@ -176,6 +178,28 @@ function TrackCard({ track, onChanged, onError }: { track: LearningTrack; onChan
           <button type="submit" className="btn-secondary !min-h-9 shrink-0 text-xs" disabled={!minutes.trim()}>Registrar tempo</button>
         </form>
       </div>
+      <ConfirmDialog
+        open={confirmDelete}
+        tone="danger"
+        title="Excluir esta trilha?"
+        description={`“${track.title}” e suas ${track.steps.length} etapa(s) serão apagadas. As sessões de estudo registradas também saem do histórico desta trilha.`}
+        confirmLabel="Excluir trilha"
+        busy={deleting}
+        onCancel={() => { if (!deleting) setConfirmDelete(false); }}
+        onConfirm={async () => {
+          setDeleting(true);
+          onError(null);
+          try {
+            await deleteTrack(track.id);
+            setConfirmDelete(false);
+            await onChanged();
+          } catch (err) {
+            onError(err instanceof Error ? err.message : 'Não foi possível excluir a trilha.');
+          } finally {
+            setDeleting(false);
+          }
+        }}
+      />
     </article>
   );
 }

@@ -140,6 +140,8 @@ export function parseBackup(input: string | unknown): ParsedBackup {
     }
     const table = key as BackupTable;
     const validRows: Array<Record<string, unknown>> = [];
+    const pk = table === 'settings' ? 'key' : 'id';
+    const seenKeys = new Set<string>();
     value.forEach((row, i) => {
       if (!row || typeof row !== 'object' || Array.isArray(row)) {
         issues.push({ level: 'warning', message: `Linha inválida em ${key} (#${i + 1}) foi ignorada.` });
@@ -150,6 +152,17 @@ export function parseBackup(input: string | unknown): ParsedBackup {
         if (!/^[a-z_][a-z0-9_]*$/i.test(col)) continue;
         clean[col] = typeof val === 'boolean' ? (val ? 1 : 0) : val;
       }
+      const pkValue = clean[pk];
+      if ((typeof pkValue !== 'string' && typeof pkValue !== 'number') || String(pkValue).trim() === '') {
+        issues.push({ level: 'warning', message: `Linha sem "${pk}" em ${key} (#${i + 1}) foi ignorada.` });
+        return;
+      }
+      const identity = String(pkValue);
+      if (seenKeys.has(identity)) {
+        issues.push({ level: 'warning', message: `Registro duplicado (${pk}=${identity}) em ${key} (#${i + 1}) foi ignorado.` });
+        return;
+      }
+      seenKeys.add(identity);
       validRows.push(clean);
     });
     tables[table] = validRows;
@@ -165,21 +178,39 @@ export function parseBackup(input: string | unknown): ParsedBackup {
   };
 }
 
-export interface RestoreResult { restoredRows: number; tables: Record<string, number> }
+export interface RestoreResult {
+  restoredRows: number;
+  tables: Record<string, number>;
+  /** Colunas desconhecidas que foram descartadas para não quebrar o schema atual. */
+  warnings: string[];
+  /** Checagem referencial feita logo após a restauração. */
+  integrityOk: boolean;
+  orphanRefs: string[];
+}
 
 /**
  * Restaura um backup completo: limpa as tabelas do app e reinsere os dados do arquivo.
  * Só deve ser chamado após confirmação explícita do usuário.
+ * Tudo acontece em uma única transação: se qualquer INSERT falhar, nada é alterado.
  */
 export async function restoreBackup(parsed: ParsedBackup): Promise<RestoreResult> {
   if (!parsed.ok) throw new Error('Backup inválido.');
   const ops: DbOperation[] = [];
+  const warnings: string[] = [];
   for (const table of DELETE_ORDER) ops.push({ sql: `DELETE FROM ${table}` });
   for (const table of INSERT_ORDER) {
     const rows = parsed.tables[table];
     if (!rows || rows.length === 0) continue;
+    const info = await db.query<{ name: string }>(`PRAGMA table_info(${table})`);
+    const allowed = new Set(info.map((c) => String(c.name)));
+    if (allowed.size === 0) throw new Error(`Tabela "${table}" não existe neste banco.`);
+    const dropped = new Set<string>();
     for (const row of rows) {
-      const cols = Object.keys(row);
+      const cols = Object.keys(row).filter((c) => {
+        if (allowed.has(c)) return true;
+        dropped.add(c);
+        return false;
+      });
       if (cols.length === 0) continue;
       ops.push({
         sql: `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
@@ -192,12 +223,22 @@ export async function restoreBackup(parsed: ParsedBackup): Promise<RestoreResult
         }),
       });
     }
+    if (dropped.size > 0) {
+      warnings.push(`${table}: coluna(s) desconhecida(s) ignorada(s): ${[...dropped].join(', ')}.`);
+    }
   }
   await db.batch(ops);
   const tables: Record<string, number> = {};
   let total = 0;
   for (const [k, v] of Object.entries(parsed.counts)) { tables[k] = v; total += v; }
-  return { restoredRows: total, tables };
+  const integrity = await checkIntegrity();
+  return {
+    restoredRows: total,
+    tables,
+    warnings,
+    integrityOk: integrity.ok,
+    orphanRefs: integrity.orphanRefs,
+  };
 }
 
 /** Validação de integridade básica do banco local (contagens + checagem referencial). */

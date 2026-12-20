@@ -12,7 +12,8 @@ import {
 import type { RoutineActivityKind, RoutineWithActivities } from '@/types';
 import type { RoutineInput } from '@/services/routines';
 import { cn, formatDateBR, todayISO, weekdayName } from '@/utils/date';
-import { Modal, PageHeader } from '@/components/ui';
+import { Modal, ConfirmDialog, PageHeader } from '@/components/ui';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 
 const kindLabel: Record<RoutineActivityKind, string> = {
   focus: 'Foco', study: 'Estudo', meal: 'Refeição', exercise: 'Exercício', rest: 'Descanso', custom: 'Outro',
@@ -544,12 +545,30 @@ function RoutineFormModal({ routine, onClose, onSave }: {
   );
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [discardOpen, setDiscardOpen] = useState(false);
+
+  const initial = useMemo(() => JSON.stringify({
+    title: routine?.title ?? '',
+    description: routine?.description ?? '',
+    days: routine?.daysOfWeek ?? [1, 2, 3, 4, 5],
+    activities: routine && routine.activities.length > 0
+      ? routine.activities.map((a) => ({ title: a.title, startTime: a.startTime, endTime: a.endTime, kind: a.kind, notes: a.notes }))
+      : [{ title: '', startTime: '08:00', endTime: '08:30', kind: 'focus', notes: '' }],
+  }), [routine]);
+  const dirty = useMemo(() => JSON.stringify({ title, description, days, activities }) !== initial, [title, description, days, activities, initial]);
+  useUnsavedChanges(dirty && !saving);
+
+  const requestClose = () => {
+    if (saving || discardOpen) return;
+    if (dirty) setDiscardOpen(true);
+    else onClose();
+  };
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') requestClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  });
 
   const toggleDay = (d: number) => setDays((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d].sort((a, b) => a - b)));
   const updateActivity = (i: number, patch: Partial<ActivityDraft>) => setActivities((prev) => prev.map((a, idx) => (idx === i ? { ...a, ...patch } : a)));
@@ -581,13 +600,14 @@ function RoutineFormModal({ routine, onClose, onSave }: {
   };
 
   return (
+    <>
     <Modal
       open
-      onClose={onClose}
+      onClose={requestClose}
       title={routine ? 'Editar rotina' : 'Nova rotina'}
       description="Defina os dias e as atividades. Horários sobrepostos são avisados no painel do dia."
       wide
-      dismissible={!saving}
+      dismissible={!saving && !discardOpen}
     >
         <div className="space-y-4">
           <div>
@@ -659,9 +679,20 @@ function RoutineFormModal({ routine, onClose, onSave }: {
             <button type="button" className="btn-primary" onClick={() => void submit()} disabled={saving}>
               <Save className="h-4 w-4" aria-hidden="true" /> {saving ? 'Salvando...' : routine ? 'Salvar alterações' : 'Criar rotina'}
             </button>
-            <button type="button" className="btn-secondary" onClick={onClose} disabled={saving}>Cancelar</button>
+            <button type="button" className="btn-secondary" onClick={requestClose} disabled={saving}>Cancelar</button>
           </div>
         </div>
     </Modal>
+    <ConfirmDialog
+      open={discardOpen}
+      tone="danger"
+      title="Descartar alterações não salvas?"
+      description="As mudanças nesta rotina ainda não foram salvas. Se fechar agora, elas serão perdidas."
+      confirmLabel="Descartar e fechar"
+      cancelLabel="Continuar editando"
+      onCancel={() => setDiscardOpen(false)}
+      onConfirm={() => { setDiscardOpen(false); onClose(); }}
+    />
+    </>
   );
 }

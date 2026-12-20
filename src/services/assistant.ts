@@ -6,6 +6,7 @@ import { isTaskOverdue, isTaskPending } from '@/services/priorities';
 import { isScheduledOn } from '@/services/habits';
 import { addDaysISO } from '@/services/smartPlanner';
 import { formatDateBR, todayISO } from '@/utils/date';
+import { categoryLabel } from '@/utils/labels';
 
 /**
  * Cérebro do assistente e do captador rápido.
@@ -180,7 +181,9 @@ export function parseTaskText(raw: string, today = todayISO()): ParsedTask {
     if (day < 1 || day > 31 || month < 1 || month > 12) return;
     const yearRaw = m[3] ? Number(m[3]) : dateFromISO(today).getFullYear();
     const year = yearRaw < 100 ? 2000 + yearRaw : yearRaw;
-    setDate(isoFromDate(new Date(year, month - 1, day)));
+    const candidate = new Date(year, month - 1, day);
+    if (candidate.getFullYear() !== year || candidate.getMonth() !== month - 1 || candidate.getDate() !== day) return;
+    setDate(isoFromDate(candidate));
   });
 
   // Dia do mês: "dia 24"
@@ -188,8 +191,14 @@ export function parseTaskText(raw: string, today = todayISO()): ParsedTask {
     const day = Number(m[1]);
     if (day < 1 || day > 31) return;
     const base = dateFromISO(today);
-    let iso = isoFromDate(new Date(base.getFullYear(), base.getMonth(), day));
-    if (iso < today) iso = isoFromDate(new Date(base.getFullYear(), base.getMonth() + 1, day));
+    const candidate = new Date(base.getFullYear(), base.getMonth(), day);
+    if (candidate.getDate() !== day) return;
+    let iso = isoFromDate(candidate);
+    if (iso < today) {
+      const nextMonth = new Date(base.getFullYear(), base.getMonth() + 1, day);
+      if (nextMonth.getDate() !== day) return;
+      iso = isoFromDate(nextMonth);
+    }
     setDate(iso);
   });
 
@@ -284,9 +293,9 @@ export function describeParsed(parsed: ParsedTask, today = todayISO()): string {
 
 /* ========================= Detecção de intenção ========================= */
 
-const ACTION_CREATE = /^(?:nova\s+tarefa|criar\s+tarefa|criar|adicionar\s+tarefa|adicionar|adiciona|anota(?:r)?|lembrar\s+de|lembra\s+de|me\s+lembra\s+de|lembrete)\b/i;
-const ACTION_COMPLETE = /^(?:concluir|conclui|finalizar|finaliza|feito|marcar\s+como\s+(?:feita|concluida)|terminei)\s+/i;
-const ACTION_POSTPONE = /^(?:adiar|adia|empurrar|empurra|deixa\s+(?:pra|para))\s+/i;
+const ACTION_CREATE = /^(?:nova\s+tarefa|criar\s+tarefa|criar|adicionar\s+tarefa|adicionar|adiciona|anota(?:r)?|lembrar\s+de|lembra\s+de|me\s+lembra\s+de|lembrete)(?:\s+|$)/i;
+const ACTION_COMPLETE = /^(?:concluir|conclui|finalizar|finaliza|feito|terminei|marcar\s+como\s+(?:feita|concluida))(?:\s+|$)/i;
+const ACTION_POSTPONE = /^(?:adiar|adia|empurrar|empurra|deixa\s+(?:pra|para))(?:\s+|$)/i;
 
 export function detectIntent(raw: string): AssistantIntent {
   const q = normalize(raw);
@@ -321,20 +330,193 @@ export function actionTarget(raw: string): string {
     .replace(ACTION_COMPLETE, '')
     .replace(ACTION_POSTPONE, '')
     .replace(PREFIX, '')
+    .trim()
+    .replace(/[?!.]+$/, '')
     .trim();
 }
 
-/** Procura a tarefa pendente que melhor casa com o que foi dito. */
-export function findTask(tasks: TaskWithSubtasks[], query: string): TaskWithSubtasks | null {
-  const words = normalize(query).split(/[^a-z0-9]+/).filter((w) => w.length > 2);
-  if (words.length === 0) return null;
+export interface TaskResolution {
+  status: 'found' | 'ambiguous' | 'not_found' | 'empty_query';
+  task: TaskWithSubtasks | null;
+  /** Quando ambíguo, as tarefas que empataram; quando encontrado, a escolhida. */
+  candidates: TaskWithSubtasks[];
+}
+
+/**
+ * Resolve qual tarefa pendente o usuário quis dizer.
+ * - Correspondência exata de título vence sempre.
+ * - Empate entre duas ou mais tarefas parecidas = ambíguo (nunca escolhe no chute).
+ * - Palavra que aparece em várias tarefas também é ambígua.
+ */
+export function resolveTaskTarget(tasks: TaskWithSubtasks[], query: string): TaskResolution {
+  const q = normalize(query);
+  const words = q.split(/[^a-z0-9]+/).filter((w) => w.length > 2 || /^\d+$/.test(w));
+  if (words.length === 0) return { status: 'empty_query', task: null, candidates: [] };
+
   const pending = tasks.filter(isTaskPending);
+  const exact = pending.filter((task) => normalize(task.title) === q);
+  if (exact.length === 1) return { status: 'found', task: exact[0]!, candidates: exact };
+  if (exact.length > 1) return { status: 'ambiguous', task: null, candidates: exact };
+
   const scored = pending.map((task) => {
     const title = normalize(task.title);
-    const score = words.reduce((sum, w) => sum + (title.includes(w) ? (w.length > 4 ? 2 : 1) : 0), 0);
-    return { task, score };
-  }).filter((s) => s.score > 0).sort((a, b) => b.score - a.score || (a.task.dueDate ?? '9999').localeCompare(b.task.dueDate ?? '9999'));
-  return scored[0]?.task ?? null;
+    const titleWords = title.split(/[^a-z0-9]+/).filter(Boolean);
+    let score = 0;
+    let matchedWords = 0;
+    for (const w of words) {
+      if (!title.includes(w)) continue;
+      matchedWords++;
+      score += w.length > 4 ? 2 : 1;
+      // Bônus quando a palavra inteira coincide com uma palavra do título.
+      if (titleWords.includes(w)) score += 0.5;
+    }
+    // Bônus de frase contida (ex.: "resumo de biologia" dentro do título).
+    if (title.includes(q)) score += 1;
+    return { task, score, matchedWords };
+  }).filter((s) => s.score > 0).sort((a, b) =>
+    b.score - a.score ||
+    (a.task.dueDate ?? '9999').localeCompare(b.task.dueDate ?? '9999'),
+  );
+
+  if (scored.length === 0) return { status: 'not_found', task: null, candidates: [] };
+  const best = scored[0]!;
+  const tied = scored.filter((s) => s.score === best.score);
+  if (tied.length > 1) return { status: 'ambiguous', task: null, candidates: tied.map((s) => s.task) };
+  // Consulta curta (uma palavra) que casa com várias tarefas diferentes: melhor perguntar.
+  if (words.length === 1 && scored.length > 1 && best.matchedWords === 1) {
+    const sameWord = scored.filter((s) => normalize(s.task.title).includes(words[0]!));
+    if (sameWord.length > 1) return { status: 'ambiguous', task: null, candidates: sameWord.map((s) => s.task) };
+  }
+  return { status: 'found', task: best.task, candidates: [best.task] };
+}
+
+/** Procura a tarefa pendente que melhor casa com o que foi dito (nula se ambígua). */
+export function findTask(tasks: TaskWithSubtasks[], query: string): TaskWithSubtasks | null {
+  const res = resolveTaskTarget(tasks, query);
+  return res.status === 'found' ? res.task : null;
+}
+
+/* ==================== Prévia e confirmação de ações ===================== */
+
+export type AssistantActionIntent = 'create_task' | 'complete_task' | 'postpone_task';
+
+export interface AssistantConfirmPlan {
+  kind: 'confirm';
+  intent: AssistantActionIntent;
+  /** Texto claro do que vai acontecer, mostrado antes de executar. */
+  preview: string;
+  detail?: string;
+  parsed?: ParsedTask;
+  task?: TaskWithSubtasks;
+  days?: number;
+}
+
+export interface AssistantClarifyPlan {
+  kind: 'clarify';
+  intent: AssistantActionIntent;
+  message: string;
+  /** Opções para o usuário escolher quando há mais de uma tarefa parecida. */
+  options: TaskWithSubtasks[];
+}
+
+export interface AssistantAnswerPlan {
+  kind: 'answer';
+  reply: AssistantReply;
+}
+
+export type AssistantTurnPlan = AssistantConfirmPlan | AssistantClarifyPlan | AssistantAnswerPlan;
+
+/**
+ * Planeja a resposta a uma frase: para ações, devolve uma prévia que precisa
+ * de confirmação; em ambiguidade, pede esclarecimento em vez de adivinhar.
+ * Não altera nenhum dado.
+ */
+export function planAssistantTurn(raw: string, snapshot: AssistantSnapshot): AssistantTurnPlan {
+  const clean = raw.trim();
+  const today = snapshot.today ?? todayISO();
+  const intent = detectIntent(clean);
+  if (intent !== 'create_task' && intent !== 'complete_task' && intent !== 'postpone_task') {
+    return { kind: 'answer', reply: answerQuestion(clean, snapshot) };
+  }
+
+  const target = actionTarget(clean);
+  if (!target) {
+    if (intent === 'create_task') {
+      return {
+        kind: 'clarify', intent, options: [],
+        message: 'O que você quer adicionar? Exemplo: “adicionar pagar boleto amanhã às 9h”.',
+      };
+    }
+    const pending = snapshot.tasks.filter(isTaskPending);
+    return {
+      kind: 'clarify', intent,
+      message: intent === 'complete_task'
+        ? 'Qual tarefa você quer concluir? Diga o nome dela. Exemplo: “concluir lavar louça”.'
+        : 'Qual tarefa você quer adiar? Diga o nome dela. Exemplo: “adiar resumo de biologia”.',
+      options: pending.slice(0, 5),
+    };
+  }
+
+  if (intent === 'create_task') {
+    const parsed = parseTaskText(target, today);
+    if (parsed.title === 'Nova tarefa' && !parsed.dueDate && !parsed.dueTime) {
+      return {
+        kind: 'clarify', intent, options: [],
+        message: 'Escreva o que precisa ser feito. Exemplo: “adicionar estudar matemática amanhã às 15h”.',
+      };
+    }
+    const when = describeParsed(parsed, today);
+    return {
+      kind: 'confirm', intent, parsed,
+      preview: `Criar a tarefa “${parsed.title}”`,
+      detail: [when, parsed.category ? `categoria ${categoryLabel(parsed.category)}` : ''].filter(Boolean).join(' · ')
+        || 'Sem prazo definido — entra em Tarefas para hoje.',
+    };
+  }
+
+  const res = resolveTaskTarget(snapshot.tasks, target);
+  if (res.status === 'empty_query') {
+    return {
+      kind: 'clarify', intent, options: snapshot.tasks.filter(isTaskPending).slice(0, 5),
+      message: `Diga o nome da tarefa que você quer ${intent === 'complete_task' ? 'concluir' : 'adiar'}.`,
+    };
+  }
+  if (res.status === 'not_found') {
+    const pending = snapshot.tasks.filter(isTaskPending);
+    return {
+      kind: 'clarify', intent, options: pending.slice(0, 5),
+      message: pending.length
+        ? `Não achei “${target}” nas tarefas pendentes. Você tem: ${pending.slice(0, 5).map((t) => t.title).join(' • ')}.`
+        : `Não achei “${target}” e não há tarefas pendentes agora.`,
+    };
+  }
+  if (res.status === 'ambiguous') {
+    return {
+      kind: 'clarify', intent, options: res.candidates.slice(0, 6),
+      message: `Mais de uma tarefa combina com “${target}”. Qual delas?`,
+    };
+  }
+
+  const task = res.task!;
+  if (intent === 'complete_task') {
+    return {
+      kind: 'confirm', intent, task,
+      preview: `Concluir a tarefa “${task.title}”`,
+      detail: [
+        task.dueDate ? `Prazo ${formatDateBR(task.dueDate)}${task.dueTime ? ` às ${task.dueTime.slice(0, 5)}` : ''}` : 'Sem prazo',
+        task.repeatRule !== 'none' ? 'É recorrente: a próxima ocorrência será criada' : '',
+      ].filter(Boolean).join(' · '),
+    };
+  }
+  const nextDate = addDaysISO(today, 1);
+  return {
+    kind: 'confirm', intent, task, days: 1,
+    preview: `Adiar a tarefa “${task.title}” para amanhã (${formatDateBR(nextDate)})`,
+    detail: [
+      task.dueDate ? `Prazo atual ${formatDateBR(task.dueDate)}` : 'Sem prazo atual',
+      task.priority === 'urgent' || task.priority === 'high' ? `prioridade ${task.priority === 'urgent' ? 'urgente' : 'alta'}` : '',
+    ].filter(Boolean).join(' · '),
+  };
 }
 
 /* ============================ Respostas ================================= */

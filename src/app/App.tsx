@@ -26,7 +26,10 @@ const FinancePage = lazy(() => import('@/pages/FinancePage').then((m) => ({ defa
 const LearningPage = lazy(() => import('@/pages/LearningPage').then((m) => ({ default: m.LearningPage })));
 const LeisurePage = lazy(() => import('@/pages/LeisurePage').then((m) => ({ default: m.LeisurePage })));
 const JournalPage = lazy(() => import('@/pages/JournalPage').then((m) => ({ default: m.JournalPage })));
+const CustomizePage = lazy(() => import('@/pages/CustomizePage').then((m) => ({ default: m.CustomizePage })));
+const ThemesPage = lazy(() => import('@/pages/ThemesPage').then((m) => ({ default: m.ThemesPage })));
 import { db, STORAGE_WARNING_EVENT } from '@/database/database';
+import { applyCustomization, parseCustomization } from '@/services/customization';
 import { useAppStore } from '@/stores/appStore';
 import { applyAccent } from '@/utils/accent';
 import { applyBackground, applyDensity, applyUiStyle, parseIdentity } from '@/services/identity';
@@ -50,6 +53,8 @@ export function App() {
   const background = useSettingsStore((s) => s.values.ui_bg);
   const density = useSettingsStore((s) => s.values.ui_density);
   const uiStyle = useSettingsStore((s) => s.values.ui_style);
+  const customizationRaw = useSettingsStore((s) => s.values.customization);
+  const settingsValues = useSettingsStore((s) => s.values);
   const [slowInit, setSlowInit] = useState(false);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
 
@@ -75,6 +80,11 @@ export function App() {
   useEffect(() => {
     applyBackground(parseIdentity({ ui_bg: background }).background);
   }, [background]);
+
+  useEffect(() => {
+    // Personalização avançada + tema ativo (inclui overrides de aparência).
+    applyCustomization(parseCustomization(customizationRaw, settingsValues));
+  }, [customizationRaw, settingsValues]);
 
   useEffect(() => {
     useAppStore.getState().setTheme(theme);
@@ -223,6 +233,8 @@ export function App() {
         <Route path="/planejamento" element={<PlanningPage />} />
         <Route path="/dados" element={<DataPage />} />
         <Route path="/configuracoes" element={<SettingsPage />} />
+        <Route path="/personalizar" element={<CustomizePage />} />
+        <Route path="/temas" element={<ThemesPage />} />
         <Route path="/habitos" element={<HabitsPage />} />
         <Route path="/treinos" element={<WorkoutsPage />} />
         <Route path="/anotacoes" element={<NotesPage />} />

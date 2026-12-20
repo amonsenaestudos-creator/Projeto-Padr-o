@@ -16,6 +16,7 @@ interface EventState {
   create: (input: EventInput) => Promise<void>;
   update: (id: string, input: EventInput) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  restoreDeleted: (deletionId: string) => Promise<void>;
 }
 
 export const useEventStore = create<EventState>((set, get) => ({
@@ -47,6 +48,12 @@ export const useEventStore = create<EventState>((set, get) => ({
   remove: async (id) => {
     await eventService.deleteEvent(id);
     set((s) => ({ events: s.events.filter((e) => e.id !== id) }));
+  },
+  restoreDeleted: async (deletionId) => {
+    const event = await eventService.restoreDeletedEvent(deletionId);
+    const ev = get().events;
+    const dates = ev.map((e) => e.startDate).concat(event.startDate).sort();
+    await get().loadRange(dates[0] ?? event.startDate, dates[dates.length - 1] ?? event.startDate);
   },
 }));
 

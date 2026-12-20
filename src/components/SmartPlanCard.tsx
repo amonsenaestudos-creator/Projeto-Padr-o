@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarRange, Check, Eraser, Sparkles, Trash2 } from 'lucide-react';
+import { CalendarRange, Check, Eraser, ListTree, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import { useTaskStore } from '@/stores/taskStore';
 import { useEventStore } from '@/stores/eventStore';
 import { useAssignmentStore } from '@/stores/assignmentStore';
@@ -12,8 +12,9 @@ import { useFixedBlockStore } from '@/stores/fixedBlockStore';
 import { withFixedBlocks } from '@/services/fixedBlocks';
 import { generateSmartPlan } from '@/services/smartPlanner';
 import type { PlanKind, PlanSuggestion } from '@/services/smartPlanner';
+import { suggestReplan, type ReorgAction } from '@/services/organization';
 import { evaluateDayLoad } from '@/services/routineEngine';
-import { cn, todayISO } from '@/utils/date';
+import { cn, formatDateBR, todayISO } from '@/utils/date';
 
 const kindMeta: Record<PlanKind, { label: string; badge: string }> = {
   task: { label: 'Tarefa', badge: 'badge-info' },
@@ -51,6 +52,8 @@ export function SmartPlanCard() {
 
   const [suggestions, setSuggestions] = useState<PlanSuggestion[] | null>(null);
   const [leftover, setLeftover] = useState(0);
+  const [loadSummary, setLoadSummary] = useState<{ demandMinutes: number; availableMinutes: number; overflowMinutes: number; leftover: number } | null>(null);
+  const [reorg, setReorg] = useState<ReorgAction[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const today = todayISO();
@@ -81,7 +84,22 @@ export function SmartPlanCard() {
     });
     setSuggestions(result.blocks);
     setLeftover(result.leftover);
+    setLoadSummary({
+      demandMinutes: result.demandMinutes, availableMinutes: result.availableMinutes,
+      overflowMinutes: result.overflowMinutes, leftover: result.leftover,
+    });
+    setReorg(null);
     setConfirmClear(false);
+  };
+
+  const computeReorg = () => {
+    const dayStart = values.day_start || '06:00';
+    const sleepTime = values.sleep_time || '22:30';
+    const result = suggestReplan({
+      today, now: new Date(), tasks, events: busyEvents, fixedBlocks, assignments, habits,
+      routines, routineLogs: routineDate === today ? routineLogs : [], dayStart, sleepTime,
+    });
+    setReorg(result.actions.slice(0, 6));
   };
 
   const loadSnapshot = useMemo(
@@ -182,6 +200,41 @@ export function SmartPlanCard() {
                   {leftover} {leftover === 1 ? 'item importante ficou' : 'itens importantes ficaram'} fora do plano de hoje. Sem culpa — o essencial já está priorizado, e você pode reagendar o resto.
                 </p>
               )}
+
+              {loadSummary && (loadSummary.overflowMinutes > 0 || loadSummary.leftover > 0) && (
+                <div className="mt-3">
+                  {reorg === null ? (
+                    <button type="button" className="btn-secondary !min-h-9 text-xs" onClick={computeReorg}>
+                      <ListTree className="h-3.5 w-3.5" aria-hidden="true" /> Ver sugestões de reorganização
+                    </button>
+                  ) : (
+                    <div className="rounded-[14px] border border-[var(--border)] bg-[var(--bg-muted)] p-3.5">
+                      <p className="text-xs font-semibold">Sugestões para o que não coube</p>
+                      <p className="mt-0.5 text-[11.5px] leading-4 text-[var(--text-muted)]">Apenas sugestões: prazos e tarefas continuam como estavam. Ajuste em Tarefas o que fizer sentido.</p>
+                      {reorg.length === 0 ? (
+                        <p className="mt-2 text-xs text-[var(--text-muted)]">As prioridades de hoje já estão encaixadas no plano.</p>
+                      ) : (
+                        <ul className="mt-2 space-y-1.5">
+                          {reorg.map((action) => (
+                            <li key={action.id} className="rounded-[10px] border border-[var(--border)] bg-[var(--bg-elev)] px-2.5 py-2 text-xs leading-5">
+                              <span className="font-semibold">
+                                {action.kind === 'schedule'
+                                  ? `Encaixar hoje às ${action.startTime}`
+                                  : action.kind === 'postpone'
+                                    ? `Adiar para ${formatDateBR(action.proposedDate ?? today)}`
+                                    : 'Deixar na lista para os próximos dias'}
+                              </span>
+                              {' · '}{action.title}
+                              <span className="mt-0.5 block text-[11px] text-[var(--text-muted)]">{action.rationale}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="mt-4 flex flex-wrap gap-2">
                 <button className="btn-primary" onClick={() => void apply()} disabled={busy}>
                   {busy ? 'Salvando...' : fixedOnly(suggestions) ? 'Salvar rotina no plano' : 'Usar este plano'}
@@ -265,4 +318,12 @@ export function SmartPlanCard() {
 
 function fixedOnly(items: PlanSuggestion[]): boolean {
   return items.length > 0 && items.every((b) => b.kind === 'routine');
+}
+
+function minutesLabel(total: number): string {
+  const clamped = Math.max(0, Math.round(total));
+  if (clamped < 60) return `${clamped} min`;
+  const h = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, '0')}`;
 }

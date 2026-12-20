@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bot, Loader2, Send, Sparkles, X } from 'lucide-react';
+import { Bot, Check, Loader2, Send, Sparkles, Undo2, X } from 'lucide-react';
 import { useTaskStore } from '@/stores/taskStore';
 import { useEventStore } from '@/stores/eventStore';
 import { useAcademicsStore } from '@/stores/academicsStore';
@@ -10,9 +10,10 @@ import { useNoteStore } from '@/stores/noteStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import {
-  actionTarget, answerQuestion, describeParsed, detectIntent, findTask, parseTaskText, suggestionsFor,
-  type AssistantSnapshot,
+  planAssistantTurn, suggestionsFor,
+  type AssistantClarifyPlan, type AssistantConfirmPlan, type AssistantSnapshot, type AssistantTurnPlan,
 } from '@/services/assistant';
+import { executeAssistantPlan } from '@/services/assistantRunner';
 import { addDaysISO } from '@/services/smartPlanner';
 import { formatDateBR, todayISO } from '@/utils/date';
 import {
@@ -20,14 +21,14 @@ import {
   type FinanceGoal, type FinanceTx, type JournalEntry, type LearningTrack, type LeisureItem, type Skill,
 } from '@/services/life';
 
-interface Message { id: number; role: 'user' | 'bot'; text: string }
+interface Message { id: number; role: 'user' | 'bot'; text: string; undo?: () => Promise<string> }
 
 let messageId = 0;
 const nextId = () => ++messageId;
 
 /**
  * Assistente local: lê os dados salvos neste aparelho e também age —
- * cria, conclui e adia tarefas a partir de frases naturais.
+ * criar, concluir e adiar tarefas sempre com prévia, confirmação e desfazer.
  *
  * A lógica fica em `services/assistant.ts`; aqui é só conversa e interface.
  */
@@ -35,8 +36,10 @@ export function AssistantChat() {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
+  const [pending, setPending] = useState<AssistantConfirmPlan | AssistantClarifyPlan | null>(null);
+  const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<Message[]>(() => [
-    { id: nextId(), role: 'bot', text: 'Oi! Sou seu assistente local. Posso responder sobre tarefas, compromissos, notas, trabalhos, hábitos, projetos e finanças — e criar, concluir ou adiar tarefas se você pedir.' },
+    { id: nextId(), role: 'bot', text: 'Oi! Sou seu assistente local. Posso responder sobre tarefas, compromissos, notas, trabalhos, hábitos, projetos e finanças — e criar, concluir ou adiar tarefas com prévia antes de executar.' },
   ]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -48,7 +51,6 @@ export function AssistantChat() {
   const notes = useNoteStore((s) => s.notes);
   const projects = useProjectStore((s) => s.projects);
   const assistantName = useSettingsStore((s) => s.values.assistant_name || 'Assistente');
-  const userName = useSettingsStore((s) => s.values.user_name || '');
   const [finance, setFinance] = useState<FinanceTx[]>([]);
   const [goals, setGoals] = useState<FinanceGoal[]>([]);
   const [tracks, setTracks] = useState<LearningTrack[]>([]);
@@ -78,7 +80,7 @@ export function AssistantChat() {
 
   useEffect(() => {
     if (open) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages, open, thinking]);
+  }, [messages, pending, open, thinking]);
 
   // A barra superior do desktop abre o assistente por aqui.
   useEffect(() => {
@@ -94,71 +96,82 @@ export function AssistantChat() {
 
   const chips = useMemo(() => suggestionsFor(snapshot), [snapshot]);
 
-  const pushBot = (text: string) => setMessages((m) => [...m, { id: nextId(), role: 'bot', text }]);
-
-  const runAction = async (text: string, intent: 'create_task' | 'complete_task' | 'postpone_task'): Promise<string> => {
-    const target = actionTarget(text);
-    if (!target) {
-      return intent === 'create_task'
-        ? 'Escreva o que precisa ser feito. Exemplo: “adicionar pagar boleto amanhã às 9h”.'
-        : 'Diga qual tarefa. Exemplo: “concluir lavar louça” ou “adiar resumo de biologia”.';
-    }
-
-    if (intent === 'create_task') {
-      const parsed = parseTaskText(target);
-      await useTaskStore.getState().create({
-        title: parsed.title,
-        dueDate: parsed.dueDate,
-        dueTime: parsed.dueTime,
-        priority: parsed.priority,
-        category: parsed.category,
-        estimatedMinutes: parsed.estimatedMinutes,
-        status: 'pending',
-      });
-      const when = describeParsed(parsed);
-      return `Anotado: “${parsed.title}”${when ? ` — ${when}` : ' — sem prazo, aparece em Tarefas'}. ${parsed.dueDate ? '' : 'Diga “adiar” ou ajuste a data em Tarefas se precisar.'}`.trim();
-    }
-
-    const match = findTask(useTaskStore.getState().tasks, target);
-    if (!match) {
-      const pending = useTaskStore.getState().tasks.filter((t) => t.status === 'pending' || t.status === 'in_progress');
-      const near = pending.slice(0, 3).map((t) => t.title);
-      return near.length
-        ? `Não achei “${target}” nas pendentes. Você tem: ${near.join(' • ')}.`
-        : `Não achei “${target}” e não há tarefas pendentes agora.`;
-    }
-
-    if (intent === 'complete_task') {
-      await useTaskStore.getState().toggle(match.id);
-      return `Concluí “${match.title}”. ${userName ? `${userName.split(/\s+/)[0]}, ` : ''}uma a menos. Quer ver o que ficou para hoje?`;
-    }
-
-    await useTaskStore.getState().postpone(match.id, 1);
-    const nextDate = addDaysISO(todayISO(), 1);
-    return `Adiei “${match.title}” para amanhã (${formatDateBR(nextDate)}). Se preferir outro dia, ajuste em Tarefas.`;
-  };
+  const pushBot = (text: string, undo?: () => Promise<string>) =>
+    setMessages((m) => [...m, { id: nextId(), role: 'bot', text, undo }]);
 
   const send = async (text: string) => {
     const clean = text.trim();
-    if (!clean || thinking) return;
+    if (!clean || thinking || busy) return;
     setInput('');
     setMessages((m) => [...m, { id: nextId(), role: 'user', text: clean }]);
+    setPending(null);
     setThinking(true);
-    const intent = detectIntent(clean);
-    let replyText: string;
+    let plan: AssistantTurnPlan;
     try {
-      if (intent === 'create_task' || intent === 'complete_task' || intent === 'postpone_task') {
-        replyText = await runAction(clean, intent);
-      } else {
-        replyText = answerQuestion(clean, snapshot).text;
-      }
+      plan = planAssistantTurn(clean, snapshot);
     } catch (err) {
-      replyText = err instanceof Error ? `Não consegui concluir: ${err.message}` : 'Não consegui concluir isso agora. Tente de novo.';
-    } finally {
       setThinking(false);
+      pushBot(err instanceof Error ? `Não consegui entender: ${err.message}` : 'Não consegui entender isso agora. Tente de novo.');
+      return;
     }
-    // Pequena pausa para a resposta não aparecer "colada" na pergunta.
-    window.setTimeout(() => pushBot(replyText), 220);
+    setThinking(false);
+    if (plan.kind === 'answer') {
+      pushBot(plan.reply.text);
+      return;
+    }
+    if (plan.kind === 'clarify') {
+      if (plan.options.length === 0) {
+        pushBot(plan.message);
+        return;
+      }
+      pushBot(plan.message);
+      setPending(plan);
+      return;
+    }
+    pushBot(`Prévia: ${plan.preview}. Nada foi alterado ainda — confirme abaixo.`);
+    setPending(plan);
+  };
+
+  const confirmPending = async () => {
+    if (!pending || pending.kind !== 'confirm' || busy) return;
+    setBusy(true);
+    try {
+      const result = await executeAssistantPlan(pending);
+      await useTaskStore.getState().load();
+      setPending(null);
+      pushBot(result.message, result.undo);
+    } catch (err) {
+      setPending(null);
+      pushBot(err instanceof Error ? `Não consegui concluir: ${err.message}` : 'Não consegui concluir isso agora. Tente de novo.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pickClarifyOption = (title: string) => {
+    if (!pending || pending.kind !== 'clarify') return;
+    const verb = pending.intent === 'complete_task' ? 'concluir' : pending.intent === 'postpone_task' ? 'adiar' : 'adicionar';
+    void send(`${verb} ${title}`);
+  };
+
+  const cancelPending = () => {
+    setPending(null);
+    pushBot('Tudo bem, nada foi alterado.');
+  };
+
+  const runUndo = async (message: Message) => {
+    if (!message.undo || busy) return;
+    setBusy(true);
+    try {
+      const result = await message.undo();
+      await useTaskStore.getState().load();
+      setMessages((list) => list.map((m) => (m.id === message.id ? { ...m, undo: undefined } : m)));
+      pushBot(result);
+    } catch (err) {
+      pushBot(err instanceof Error ? `Não consegui desfazer: ${err.message}` : 'Não consegui desfazer isso agora.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -187,10 +200,22 @@ export function AssistantChat() {
             <button className="icon-btn !h-8 !w-8" onClick={() => setOpen(false)} aria-label="Fechar assistente"><X className="h-4 w-4" aria-hidden="true" /></button>
           </header>
 
-          <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-3.5">
+          <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-3.5" aria-live="polite">
             {messages.map((m) => (
               <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
-                <p className={`max-w-[88%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[13px] leading-5 ${m.role === 'user' ? 'rounded-br-md bg-[var(--accent)] text-[var(--accent-contrast)]' : 'rounded-bl-md bg-[var(--bg-muted)] text-[var(--text)]'}`}>{m.text}</p>
+                <div className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-5 ${m.role === 'user' ? 'rounded-br-md bg-[var(--accent)] text-[var(--accent-contrast)]' : 'rounded-bl-md bg-[var(--bg-muted)] text-[var(--text)]'}`}>
+                  <p className="whitespace-pre-wrap break-words">{m.text}</p>
+                  {m.undo && (
+                    <button
+                      type="button"
+                      className="mt-1.5 inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elev)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--accent)] disabled:opacity-60"
+                      onClick={() => void runUndo(m)}
+                      disabled={busy}
+                    >
+                      <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Desfazer
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
             {thinking && (
@@ -202,10 +227,48 @@ export function AssistantChat() {
             )}
           </div>
 
+          {pending && (
+            <div className="border-t border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2.5" role="group" aria-label={pending.kind === 'confirm' ? 'Confirmar ação do assistente' : 'Escolher tarefa'}>
+              {pending.kind === 'confirm' ? (
+                <>
+                  <p className="text-[12.5px] font-semibold">{pending.preview}</p>
+                  {pending.detail && <p className="mt-0.5 text-[11.5px] leading-4 text-[var(--text-muted)]">{pending.detail}</p>}
+                  <div className="mt-2 flex gap-2">
+                    <button type="button" className="btn-primary !min-h-9 flex-1 text-xs" onClick={() => void confirmPending()} disabled={busy}>
+                      {busy ? 'Executando…' : 'Confirmar'}
+                    </button>
+                    <button type="button" className="btn-secondary !min-h-9 text-xs" onClick={cancelPending} disabled={busy}>Cancelar</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex flex-wrap gap-1.5">
+                    {pending.options.map((task) => (
+                      <button
+                        key={task.id}
+                        type="button"
+                        className="chip !min-h-9 max-w-full !justify-start !text-[11.5px]"
+                        onClick={() => pickClarifyOption(task.title)}
+                        disabled={busy}
+                        title={task.title}
+                      >
+                        <span className="truncate">{task.title}</span>
+                        {task.dueDate && <span className="shrink-0 text-[10px] text-[var(--text-soft)]">{formatDateBR(task.dueDate)}</span>}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-2 flex gap-2">
+                    <button type="button" className="btn-ghost !min-h-8 text-xs" onClick={cancelPending} disabled={busy}>Cancelar</button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           <div className="border-t border-[var(--border)] p-2.5">
             <div className="mb-2 flex flex-wrap gap-1.5">
               {chips.map((s) => (
-                <button key={s} className="chip !min-h-7 !px-2.5 !text-[11px]" onClick={() => void send(s)} disabled={thinking}>{s}</button>
+                <button key={s} className="chip !min-h-7 !px-2.5 !text-[11px]" onClick={() => void send(s)} disabled={thinking || busy}>{s}</button>
               ))}
             </div>
             <form onSubmit={(e) => { e.preventDefault(); void send(input); }} className="flex gap-2">
@@ -216,12 +279,13 @@ export function AssistantChat() {
                 onChange={(e) => setInput(e.target.value)}
                 aria-label="Pergunta para o assistente"
               />
-              <button type="submit" className="btn-primary !min-h-10 !px-3" disabled={!input.trim() || thinking} aria-label="Enviar pergunta">
+              <button type="submit" className="btn-primary !min-h-10 !px-3" disabled={!input.trim() || thinking || busy} aria-label="Enviar pergunta">
                 <Send className="h-4 w-4" aria-hidden="true" />
               </button>
             </form>
             <p className="mt-1.5 text-center text-[10px] text-[var(--text-soft)]">
-              Cria, conclui e adia tarefas. Não substitui o SUAP.{' '}
+              <Check className="mr-0.5 inline h-3 w-3" aria-hidden="true" />
+              Mostra a prévia antes de agir e permite desfazer. Não substitui o SUAP.{' '}
               <Link to="/dados" className="underline" onClick={() => setOpen(false)}>Dados e backup</Link>
             </p>
           </div>

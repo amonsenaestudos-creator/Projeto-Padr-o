@@ -67,5 +67,34 @@ describe('smartPlanner', () => {
       tasks: [baseTask({ dueDate: '2026-06-09' })], events: [], assignments: [], habits: [],
     });
     expect(result.blocks).toHaveLength(0);
+    expect(result.availableMinutes).toBe(0);
+    expect(result.overflowMinutes).toBeGreaterThan(0); // demanda pendente maior que 0 min livres
+  });
+
+  it('calcula demanda x tempo livre e acusa sobrecarga sem estourar o plano', () => {
+    const tasks = Array.from({ length: 6 }, (_, i) => baseTask({
+      id: `p${i}`, title: `Tarefa pesada ${i}`, dueDate: '2026-06-10', priority: 'high', estimatedMinutes: 60,
+    }));
+    const result = generateSmartPlan({
+      today: '2026-06-10', now: new Date(2026, 5, 10, 20, 0), dayStart: '06:00', sleepTime: '22:00',
+      tasks, events: [], assignments: [], habits: [],
+    });
+    // 20:00 → 22:00 = 120 min livres, demanda 360 min.
+    expect(result.availableMinutes).toBe(120);
+    expect(result.demandMinutes).toBe(360);
+    expect(result.overflowMinutes).toBe(240);
+    const plannedMinutes = result.blocks.reduce((sum, b) => sum + (parseClock(b.endTime, 0) - parseClock(b.startTime, 0)), 0);
+    expect(plannedMinutes).toBeLessThanOrEqual(result.availableMinutes);
+  });
+
+  it('não acusa sobrecarga quando a demanda cabe no tempo livre', () => {
+    const result = generateSmartPlan({
+      today: '2026-06-10', now: new Date(2026, 5, 10, 9, 0), dayStart: '06:00', sleepTime: '22:00',
+      tasks: [baseTask({ id: 'unica', dueDate: '2026-06-10', priority: 'medium', estimatedMinutes: 30 })],
+      events: [], assignments: [], habits: [],
+    });
+    expect(result.demandMinutes).toBe(30);
+    expect(result.availableMinutes).toBeGreaterThan(600);
+    expect(result.overflowMinutes).toBe(0);
   });
 });

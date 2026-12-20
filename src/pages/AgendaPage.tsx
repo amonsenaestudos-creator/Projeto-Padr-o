@@ -4,11 +4,13 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEventStore, addDays } from '@/stores/eventStore';
 import type { EventItem } from '@/types';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
-import { EmptyState, Field, PageHeader, Segmented, SkeletonList } from '@/components/ui';
+import { ConfirmDialog, EmptyState, Field, PageHeader, Segmented, SkeletonList } from '@/components/ui';
 import { useSaveStatus } from '@/hooks/useSaveStatus';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { StatusMessage } from '@/components/ui';
+import { listRecentDeletionsOf, removeRecentDeletion, type RecentDeletion } from '@/services/recentDeletions';
 
 const typeMeta: Record<EventItem['type'], { label: string; dot: string; badge: string }> = {
   class: { label: 'Aula', dot: 'bg-[var(--ev-class)]', badge: 'badge-info' },
@@ -38,12 +40,61 @@ export function AgendaPage() {
   const create = useEventStore((s) => s.create);
   const update = useEventStore((s) => s.update);
   const remove = useEventStore((s) => s.remove);
+  const restoreDeleted = useEventStore((s) => s.restoreDeleted);
 
   const [selected, setSelected] = useState(todayISO());
   const [view, setView] = useState<'day' | 'week'>('day');
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<EventItem | null>(null);
+  const [formDirty, setFormDirty] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<EventItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [recent, setRecent] = useState<RecentDeletion<'event'>[]>([]);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
   const save = useSaveStatus();
+
+  useEffect(() => { setRecent(listRecentDeletionsOf('event')); }, [events]);
+  useUnsavedChanges(formDirty && formOpen);
+
+  const closeForm = () => {
+    setFormOpen(false);
+    setEditing(null);
+    setFormDirty(false);
+  };
+
+  const requestClose = () => {
+    if (formDirty) setDiscardOpen(true);
+    else closeForm();
+  };
+
+  const restoreRecent = async (deletionId: string, label: string) => {
+    setRestoringId(deletionId);
+    try {
+      await restoreDeleted(deletionId);
+      setRecent(listRecentDeletionsOf('event'));
+      save.show(`“${label}” restaurado.`, 'ok');
+    } catch (err) {
+      save.error(err, 'Não foi possível restaurar o evento.');
+    } finally {
+      setRestoringId(null);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const label = deleteTarget.title;
+      await remove(deleteTarget.id);
+      setDeleteTarget(null);
+      save.show(`“${label}” excluído. Dá para restaurar em Exclusões recentes.`, 'ok');
+    } catch (err) {
+      save.error(err, 'Não foi possível excluir o evento.');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const weekStart = useMemo(() => {
     const d = new Date(selected + 'T00:00:00');
@@ -73,7 +124,7 @@ export function AgendaPage() {
         title="Agenda"
         description="Compromissos, aulas e prazos em uma linha do tempo clara."
         actions={(
-          <button type="button" className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true); }} aria-expanded={formOpen || !!editing}>
+          <button type="button" className="btn-primary" onClick={() => { setFormDirty(false); setEditing(null); setFormOpen(true); }} aria-expanded={formOpen || !!editing}>
             Novo evento
           </button>
         )}
@@ -111,16 +162,45 @@ export function AgendaPage() {
         </div>
       </div>
 
+      {recent.length > 0 && (
+        <section className="card border-[color-mix(in_srgb,var(--accent)_22%,var(--border))] p-3.5" aria-label="Exclusões recentes de eventos">
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent-muted)] text-[var(--accent)]">
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">Exclusões recentes</p>
+              <p className="mt-0.5 text-xs leading-5 text-[var(--text-muted)]">Restam por pouco tempo: restaure um evento apagado por engano.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {recent.slice(0, 3).map((entry) => (
+                  <span key={entry.id} className="inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] py-1 pl-3 pr-1">
+                    <span className="max-w-[180px] truncate text-xs font-medium">{entry.label}</span>
+                    <button type="button" className="btn-secondary !min-h-8 !px-2.5 !text-[11.5px]" onClick={() => void restoreRecent(entry.id, entry.label)} disabled={restoringId !== null}>
+                      {restoringId === entry.id ? 'Restaurando…' : 'Restaurar'}
+                    </button>
+                    <button type="button" className="icon-btn !h-8 !w-8" onClick={() => { removeRecentDeletion(entry.id); setRecent(listRecentDeletionsOf('event')); }} aria-label={`Dispensar exclusão de ${entry.label}`} disabled={restoringId !== null}>
+                      <span aria-hidden="true">×</span>
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       {(formOpen || editing) && (
         <div className="card p-5 md:p-6">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">{editing ? 'Editar evento' : 'Novo evento'}</h2>
-            <button className="btn-ghost text-xs" onClick={() => { setFormOpen(false); setEditing(null); }}>Fechar</button>
+            <button className="btn-ghost text-xs" onClick={requestClose}>Fechar</button>
           </div>
           <EventForm
+            key={editing?.id ?? 'novo'}
             initial={editing}
             defaultDate={selected}
-            onCancel={() => { setFormOpen(false); setEditing(null); }}
+            onDirtyChange={setFormDirty}
+            onCancel={requestClose}
             onSubmit={async (values) => {
               const payload = {
                 title: values.title,
@@ -132,11 +212,11 @@ export function AgendaPage() {
                 description: values.description,
               };
               try {
-                if (editing) await update(editing.id, payload);
+                const wasEditing = editing;
+                if (wasEditing) await update(wasEditing.id, payload);
                 else await create(payload);
-                setFormOpen(false);
-                setEditing(null);
-                save.show(editing ? 'Evento atualizado.' : 'Evento criado.', 'ok');
+                closeForm();
+                save.show(wasEditing ? 'Evento atualizado.' : 'Evento criado.', 'ok');
               } catch (err) {
                 save.error(err, 'Não foi possível salvar o evento. Tente de novo.');
               }
@@ -144,6 +224,28 @@ export function AgendaPage() {
           />
         </div>
       )}
+
+      <ConfirmDialog
+        open={discardOpen}
+        tone="danger"
+        title="Descartar alterações não salvas?"
+        description="As alterações feitas neste evento ainda não foram salvas. Se fechar agora, elas serão perdidas."
+        confirmLabel="Descartar e fechar"
+        cancelLabel="Continuar editando"
+        onCancel={() => setDiscardOpen(false)}
+        onConfirm={() => { setDiscardOpen(false); closeForm(); }}
+      />
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        tone="danger"
+        title="Excluir este evento?"
+        description={deleteTarget ? `“${deleteTarget.title}” sairá da agenda. Ele fica disponível em Exclusões recentes para restaurar.` : undefined}
+        confirmLabel="Excluir evento"
+        busy={deleting}
+        onCancel={() => { if (!deleting) setDeleteTarget(null); }}
+        onConfirm={() => void confirmDelete()}
+      />
 
       {view === 'day' ? (
         <div className="card p-5 md:p-6">
@@ -188,9 +290,9 @@ export function AgendaPage() {
                       {ev.description && <p className="mt-2 text-sm text-[var(--text-muted)]">{ev.description}</p>}
                     </div>
                     <div className="flex items-center gap-1">
-                      <button className="btn-ghost px-2 py-1 text-xs" onClick={() => { setEditing(ev); setFormOpen(true); }}>Editar</button>
+                      <button className="btn-ghost px-2 py-1 text-xs" onClick={() => { setFormDirty(false); setEditing(ev); setFormOpen(true); }}>Editar</button>
                       <button className="btn-ghost px-2 py-1 text-xs text-[var(--danger)] hover:text-[var(--danger)]"
-                        onClick={async () => { if (confirm(`Excluir "${ev.title}"?`)) await remove(ev.id); }}>Excluir</button>
+                        onClick={() => setDeleteTarget(ev)}>Excluir</button>
                     </div>
                   </div>
                 </div>
@@ -199,26 +301,49 @@ export function AgendaPage() {
           </div>
         </div>
       ) : (
-        <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:px-0 md:grid-cols-7">
+        <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:px-0 md:grid-cols-4 xl:grid-cols-7">
           {weekDays.map((d) => {
             const list = events.filter((e) => e.startDate === d).sort((a, b) => (a.startTime ?? '99').localeCompare(b.startTime ?? '99'));
             const isToday = d === todayISO();
+            const dayName = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' }).format(new Date(d + 'T00:00:00')).replace('.', '');
             return (
-              <div key={d} className={cn('card-flat w-[152px] shrink-0 snap-start p-3 sm:w-auto', isToday && 'border-[color-mix(in_srgb,var(--accent)_35%,transparent)]')}>
-                <button className="w-full text-left" onClick={() => { setSelected(d); setView('day'); }}>
-                  <p className={cn('text-xs font-semibold uppercase tracking-wide', isToday ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]')}>
-                    {new Intl.DateTimeFormat('pt-BR', { weekday: 'short' }).format(new Date(d + 'T00:00:00')).replace('.', '')}
-                  </p>
-                  <p className={cn('mt-1 text-lg font-semibold', isToday && 'text-[var(--accent)]')}>{d.slice(8, 10)}</p>
+              <div key={d} className={cn('card-flat flex w-[172px] shrink-0 snap-start flex-col p-3 sm:w-auto', isToday && 'border-[color-mix(in_srgb,var(--accent)_35%,transparent)]')}>
+                <button
+                  type="button"
+                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+                  onClick={() => { setSelected(d); setView('day'); }}
+                  aria-label={`Ver ${list.length} ${list.length === 1 ? 'evento' : 'eventos'} de ${formatDateBR(d)}`}
+                >
+                  <span>
+                    <span className={cn('block text-xs font-semibold uppercase tracking-wide', isToday ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]')}>
+                      {dayName}
+                    </span>
+                    <span className={cn('mt-0.5 block text-lg font-semibold leading-tight', isToday && 'text-[var(--accent)]')}>{d.slice(8, 10)}</span>
+                  </span>
+                  <span className="text-[11px] font-medium text-[var(--accent)]">Ver dia</span>
                 </button>
-                <div className="mt-2 space-y-1.5">
-                  {list.length === 0 && <p className="text-[11px] text-[var(--text-soft)]">Livre</p>}
+                <div className="mt-2 flex-1 space-y-1.5">
+                  {list.length === 0 && <p className="rounded-lg border border-dashed border-[var(--border)] px-2 py-1.5 text-[11.5px] text-[var(--text-soft)]">Dia livre</p>}
                   {list.slice(0, 4).map((ev) => (
-                    <div key={ev.id} className="rounded-lg border border-[var(--border)] bg-[var(--bg-muted)] px-2 py-1.5">
-                      <p className="truncate text-[11px] font-medium">{ev.startTime ? `${ev.startTime.slice(0, 5)} ` : ''}{ev.title}</p>
-                    </div>
+                    <button
+                      key={ev.id}
+                      type="button"
+                      className="flex w-full items-start gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-muted)] px-2 py-1.5 text-left transition-colors hover:border-[var(--border-strong)]"
+                      onClick={() => { setSelected(d); setView('day'); }}
+                      title={ev.title}
+                    >
+                      <span className={cn('mt-1 h-1.5 w-1.5 shrink-0 rounded-full', typeMeta[ev.type].dot)} aria-hidden="true" />
+                      <span className="min-w-0 text-[12px] leading-4">
+                        {ev.startTime && <span className="font-semibold tabular">{ev.startTime.slice(0, 5)} </span>}
+                        <span className="font-medium">{ev.title}</span>
+                      </span>
+                    </button>
                   ))}
-                  {list.length > 4 && <p className="text-[11px] text-[var(--text-soft)]">+{list.length - 4} mais</p>}
+                  {list.length > 4 && (
+                    <button type="button" className="min-h-8 w-full rounded-lg px-2 text-left text-[11.5px] font-medium text-[var(--accent)]" onClick={() => { setSelected(d); setView('day'); }}>
+                      +{list.length - 4} mais
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -229,14 +354,15 @@ export function AgendaPage() {
   );
 }
 
-function EventForm({ initial, defaultDate, onCancel, onSubmit }: {
+function EventForm({ initial, defaultDate, onCancel, onSubmit, onDirtyChange }: {
   initial: EventItem | null;
   defaultDate: string;
   onCancel: () => void;
   onSubmit: (v: FormValues) => Promise<void>;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [submitting, setSubmitting] = useState(false);
-  const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, formState: { errors, isDirty } } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: initial ? {
       title: initial.title, type: initial.type, startDate: initial.startDate,
@@ -244,6 +370,8 @@ function EventForm({ initial, defaultDate, onCancel, onSubmit }: {
       location: initial.location, description: initial.description,
     } : { title: '', type: 'appointment', startDate: defaultDate, startTime: '', endTime: '', location: '', description: '' },
   });
+
+  useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
 
   return (
     <form className="space-y-4" onSubmit={handleSubmit(async (v) => { setSubmitting(true); try { await onSubmit(v); } finally { setSubmitting(false); } })}>

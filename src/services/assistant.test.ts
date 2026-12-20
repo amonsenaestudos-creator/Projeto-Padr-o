@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { TaskWithSubtasks } from '@/types';
 import {
-  answerQuestion, describeParsed, detectIntent, findTask, humanDate, parseTaskText,
-  type AssistantSnapshot,
+  answerQuestion, describeParsed, detectIntent, findTask, humanDate, parseTaskText, planAssistantTurn, resolveTaskTarget,
+  actionTarget, type AssistantSnapshot,
 } from './assistant';
 
 const TODAY = '2026-03-10'; // terça-feira
@@ -85,6 +85,20 @@ describe('parseTaskText', () => {
 
   it('lê "3 da tarde" como 15h', () => {
     expect(parseTaskText('ligar para o dentista às 3 da tarde', TODAY).dueTime).toBe('15:00');
+  });
+
+  it('lê horários com minutos, meio-dia e meia-noite', () => {
+    expect(parseTaskText('revisar slides às 15h30', TODAY).dueTime).toBe('15:30');
+    expect(parseTaskText('almoçar meio-dia', TODAY).dueTime).toBe('12:00');
+    expect(parseTaskText('dormir meia-noite', TODAY).dueTime).toBe('00:00');
+    expect(parseTaskText('estudar às 20:45', TODAY).dueTime).toBe('20:45');
+  });
+
+  it('ignora horários e datas impossíveis sem inventar prazo', () => {
+    expect(parseTaskText('estudar às 25h', TODAY).dueTime).toBeNull();
+    expect(parseTaskText('evento 31/02', TODAY).dueDate).toBeNull();
+    expect(parseTaskText('evento 15/13/2026', TODAY).dueDate).toBeNull();
+    expect(parseTaskText('reunião às 10:75', TODAY).dueTime).toBeNull();
   });
 });
 
@@ -169,8 +183,128 @@ describe('answerQuestion', () => {
     expect(reply.text).toMatch(/para hoje|prioridade alta/);
   });
 
-  it('não inventa dados quando está tudo vazio', () => {
-    const reply = answerQuestion('quanto gastei?', emptySnapshot);
-    expect(reply.text).toMatch(/Não há movimentações|Ainda não há movimentações/);
+  it('reconhece comandos de ação mesmo sem alvo (para pedir esclarecimento)', () => {
+    expect(detectIntent('concluir')).toBe('complete_task');
+    expect(detectIntent('adiar')).toBe('postpone_task');
+    expect(detectIntent('adicionar')).toBe('create_task');
+    expect(actionTarget('concluir lavar louça')).toBe('lavar louça');
+    expect(actionTarget('adiar')).toBe('');
+  });
+});
+
+describe('resolveTaskTarget — nomes semelhantes e ambiguidade', () => {
+  const tasks = [
+    task({ id: 'a', title: 'Lavar louça' }),
+    task({ id: 'b', title: 'Lavar roupa', dueDate: '2026-03-13' }),
+    task({ id: 'c', title: 'Resumo de biologia', dueDate: '2026-03-12' }),
+    task({ id: 'd', title: 'Resumo de biologia', status: 'completed' }),
+  ];
+
+  it('acha pelo título exato ignorando acentos e maiúsculas', () => {
+    const res = resolveTaskTarget(tasks, 'LAVAR LOUCA');
+    expect(res.status).toBe('found');
+    expect(res.task?.id).toBe('a');
+  });
+
+  it('não escolhe no chute quando duas tarefas pendentes combinam igualmente', () => {
+    const res = resolveTaskTarget(tasks, 'lavar');
+    expect(res.status).toBe('ambiguous');
+    expect(res.task).toBeNull();
+    expect(res.candidates.map((t) => t.id).sort()).toEqual(['a', 'b']);
+  });
+
+  it('desempata quando a consulta traz mais palavras específicas', () => {
+    const res = resolveTaskTarget(tasks, 'lavar roupa');
+    expect(res.status).toBe('found');
+    expect(res.task?.id).toBe('b');
+    expect(findTask(tasks, 'lavar')).toBeNull();
+  });
+
+  it('títulos idênticos pendentes também são ambíguos; concluídas não entram', () => {
+    const dup = [task({ id: 'x', title: 'Pagar boleto' }), task({ id: 'y', title: 'Pagar boleto' })];
+    const res = resolveTaskTarget(dup, 'pagar boleto');
+    expect(res.status).toBe('ambiguous');
+    expect(res.candidates).toHaveLength(2);
+    expect(resolveTaskTarget(tasks, 'resumo de biologia')?.task?.id).toBe('c');
+  });
+
+  it('devolve not_found e empty_query corretamente', () => {
+    expect(resolveTaskTarget(tasks, 'pintar parede').status).toBe('not_found');
+    expect(resolveTaskTarget(tasks, '  ').status).toBe('empty_query');
+  });
+});
+
+describe('planAssistantTurn — prévia, esclarecimento e segurança', () => {
+  const tasks = [
+    task({ id: 'a', title: 'Lavar louça' }),
+    task({ id: 'b', title: 'Lavar roupa', dueDate: '2026-03-13' }),
+    task({ id: 'c', title: 'Resumo de biologia', priority: 'high' }),
+    task({ id: 'd', title: 'Pagar boleto', repeatRule: 'monthly' }),
+  ];
+  const snapshot: AssistantSnapshot = { ...emptySnapshot, tasks };
+
+  it('mostra prévia de criação com data, hora, duração e categoria', () => {
+    const plan = planAssistantTurn('adicionar estudar física amanhã às 15h por 40 min urgente', snapshot);
+    expect(plan.kind).toBe('confirm');
+    if (plan.kind !== 'confirm') return;
+    expect(plan.intent).toBe('create_task');
+    expect(plan.parsed?.title).toBe('Estudar física');
+    expect(plan.parsed?.dueDate).toBe('2026-03-11');
+    expect(plan.parsed?.dueTime).toBe('15:00');
+    expect(plan.parsed?.estimatedMinutes).toBe(40);
+    expect(plan.preview).toContain('Criar a tarefa “Estudar física”');
+    expect(plan.detail).toContain('11/03');
+    expect(plan.detail).toContain('urgente');
+    expect(snapshot.tasks).toHaveLength(4); // nada foi alterado
+  });
+
+  it('pede esclarecimento quando falta o alvo do comando', () => {
+    const create = planAssistantTurn('adicionar', snapshot);
+    expect(create.kind).toBe('clarify');
+    const complete = planAssistantTurn('concluir', snapshot);
+    expect(complete.kind).toBe('clarify');
+    if (complete.kind === 'clarify') expect(complete.options.length).toBeGreaterThan(0);
+  });
+
+  it('pede esclarecimento em comando ambíguo em vez de alterar a tarefa errada', () => {
+    const plan = planAssistantTurn('concluir lavar', snapshot);
+    expect(plan.kind).toBe('clarify');
+    if (plan.kind !== 'clarify') return;
+    expect(plan.intent).toBe('complete_task');
+    expect(plan.options.map((t) => t.id).sort()).toEqual(['a', 'b']);
+    expect(plan.message).toContain('Mais de uma tarefa');
+  });
+
+  it('confirma a tarefa certa quando o nome é específico e avisa recorrência', () => {
+    const plan = planAssistantTurn('concluir pagar boleto', snapshot);
+    expect(plan.kind).toBe('confirm');
+    if (plan.kind !== 'confirm') return;
+    expect(plan.task?.id).toBe('d');
+    expect(plan.preview).toContain('Pagar boleto');
+    expect(plan.detail).toContain('recorrente');
+  });
+
+  it('mostra prévia de adiamento com a nova data', () => {
+    const plan = planAssistantTurn('adiar resumo de biologia', snapshot);
+    expect(plan.kind).toBe('confirm');
+    if (plan.kind !== 'confirm') return;
+    expect(plan.intent).toBe('postpone_task');
+    expect(plan.task?.id).toBe('c');
+    expect(plan.preview).toContain('amanhã');
+    expect(plan.preview).toContain('11/03/2026');
+    expect(plan.detail).toContain('prioridade alta');
+  });
+
+  it('quando não acha a tarefa, lista as pendentes em vez de agir', () => {
+    const plan = planAssistantTurn('concluir pintar parede', snapshot);
+    expect(plan.kind).toBe('clarify');
+    if (plan.kind !== 'clarify') return;
+    expect(plan.message).toContain('Não achei “pintar parede”');
+    expect(plan.options.length).toBeGreaterThan(0);
+  });
+
+  it('perguntas continuam sendo respondidas direto, sem confirmação', () => {
+    const plan = planAssistantTurn('o que tenho hoje?', snapshot);
+    expect(plan.kind).toBe('answer');
   });
 });

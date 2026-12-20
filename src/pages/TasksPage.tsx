@@ -1,13 +1,15 @@
-﻿import { useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { useTaskStore } from '@/stores/taskStore';
 import { TaskForm, TaskItem } from '@/features/tasks/TaskComponents';
 import type { TaskWithSubtasks } from '@/types';
 import { isTaskOverdue, isTaskPending } from '@/services/priorities';
 import { describeParsed, parseTaskText } from '@/services/assistant';
-import { Check, ListChecks, Search, X } from 'lucide-react';
+import { Check, ListChecks, RotateCcw, Search, X } from 'lucide-react';
 import { cn, todayISO } from '@/utils/date';
-import { EmptyState, PageHeader, SkeletonList, StatusMessage } from '@/components/ui';
+import { ConfirmDialog, EmptyState, PageHeader, SkeletonList, StatusMessage } from '@/components/ui';
 import { useSaveStatus } from '@/hooks/useSaveStatus';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { listRecentDeletionsOf, removeRecentDeletion, type RecentDeletion } from '@/services/recentDeletions';
 
 type Filter = 'all' | 'today' | 'pending' | 'completed' | 'overdue';
 
@@ -19,9 +21,15 @@ export function TasksPage() {
   const addSubtask = useTaskStore((s) => s.addSubtask);
   const toggleSubtask = useTaskStore((s) => s.toggleSubtask);
   const deleteSubtask = useTaskStore((s) => s.deleteSubtask);
+  const restoreDeleted = useTaskStore((s) => s.restoreDeleted);
 
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<TaskWithSubtasks | null>(null);
+  const [formDirty, setFormDirty] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [pendingEdit, setPendingEdit] = useState<TaskWithSubtasks | null>(null);
+  const [recent, setRecent] = useState<RecentDeletion<'task'>[]>([]);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const [newSubtask, setNewSubtask] = useState('');
@@ -31,6 +39,51 @@ export function TasksPage() {
   const save = useSaveStatus();
 
   const today = todayISO();
+  const formOpen = showForm || !!editing;
+
+  useEffect(() => { setRecent(listRecentDeletionsOf('task')); }, [tasks]);
+  useUnsavedChanges(formDirty && formOpen);
+
+  const closeForm = () => {
+    setShowForm(false);
+    setEditing(null);
+    setFormDirty(false);
+  };
+
+  const requestClose = () => {
+    if (formDirty) { setPendingEdit(null); setDiscardOpen(true); }
+    else closeForm();
+  };
+
+  const requestEdit = (task: TaskWithSubtasks) => {
+    if (formOpen && formDirty && editing?.id !== task.id) {
+      setPendingEdit(task);
+      setDiscardOpen(true);
+      return;
+    }
+    setEditing(task);
+    setFormDirty(false);
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const restoreRecent = async (deletionId: string, label: string) => {
+    setRestoringId(deletionId);
+    try {
+      await restoreDeleted(deletionId);
+      setRecent(listRecentDeletionsOf('task'));
+      save.show(`“${label}” restaurada.`, 'ok');
+    } catch (err) {
+      save.error(err, 'Não foi possível restaurar a tarefa.');
+    } finally {
+      setRestoringId(null);
+    }
+  };
+
+  const dismissRecent = (deletionId: string) => {
+    removeRecentDeletion(deletionId);
+    setRecent(listRecentDeletionsOf('task'));
+  };
 
   const submitQuick = async () => {
     const raw = quickTitle.trim();
@@ -93,8 +146,8 @@ export function TasksPage() {
           <button
             type="button"
             className="btn-primary"
-            aria-expanded={showForm || !!editing}
-            onClick={() => { setEditing(null); setShowForm((v) => !v); }}
+            aria-expanded={formOpen}
+            onClick={() => { if (formOpen) requestClose(); else { setEditing(null); setFormDirty(false); setShowForm(true); } }}
           >
             {showForm && !editing ? 'Fechar formulário' : 'Nova tarefa'}
           </button>
@@ -124,21 +177,59 @@ export function TasksPage() {
         <StatusMessage className="mt-2" message={save.message} tone={save.tone} />
       </form>
 
-      {(showForm || editing) && (
+      {recent.length > 0 && (
+        <section className="card border-[color-mix(in_srgb,var(--accent)_22%,var(--border))] p-3.5" aria-label="Exclusões recentes de tarefas">
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent-muted)] text-[var(--accent)]">
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">Exclusões recentes</p>
+              <p className="mt-0.5 text-xs leading-5 text-[var(--text-muted)]">Apagou por engano? Restaure a tarefa com subtarefas enquanto ela estiver aqui.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {recent.slice(0, 3).map((entry) => (
+                  <span key={entry.id} className="inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] py-1 pl-3 pr-1">
+                    <span className="max-w-[180px] truncate text-xs font-medium">{entry.label}</span>
+                    <button
+                      type="button"
+                      className="btn-secondary !min-h-8 !px-2.5 !text-[11.5px]"
+                      onClick={() => void restoreRecent(entry.id, entry.label)}
+                      disabled={restoringId !== null}
+                    >
+                      {restoringId === entry.id ? 'Restaurando…' : 'Restaurar'}
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn !h-8 !w-8"
+                      onClick={() => dismissRecent(entry.id)}
+                      aria-label={`Dispensar exclusão de ${entry.label}`}
+                      disabled={restoringId !== null}
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {formOpen && (
         <div className="card p-5 md:p-6">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <p className="section-title">{editing ? 'Edição' : 'Nova tarefa'}</p>
               <h2 className="mt-2 text-lg font-semibold">{editing ? 'Editar tarefa' : 'Criar tarefa'}</h2>
             </div>
-            {editing && (
-              <button className="btn-ghost text-xs" onClick={() => { setEditing(null); setShowForm(false); }}>Fechar</button>
-            )}
+            <button className="btn-ghost text-xs" onClick={requestClose}>Fechar</button>
           </div>
           <TaskForm
+            key={editing?.id ?? 'nova'}
             initial={editing}
             submitLabel={editing ? 'Salvar alterações' : 'Criar tarefa'}
-            onCancel={() => { setEditing(null); setShowForm(false); }}
+            onDirtyChange={setFormDirty}
+            onCancel={requestClose}
             onSubmit={async (values) => {
               const minutesRaw = (values.estimatedMinutes ?? '').trim();
               const minutes = minutesRaw === '' ? null : Math.max(1, Math.min(1440, Math.round(Number(minutesRaw.replace(',', '.')))));
@@ -160,11 +251,10 @@ export function TasksPage() {
               };
               if (editing) {
                 await update(editing.id, payload);
-                setEditing(null);
-                setShowForm(false);
+                closeForm();
               } else {
                 await create(payload);
-                setShowForm(false);
+                closeForm();
               }
             }}
           />
@@ -313,14 +403,31 @@ export function TasksPage() {
           <TaskItem
             key={task.id}
             task={task}
-            onEdit={(t) => {
-              setEditing(t);
-              setShowForm(true);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            onEdit={requestEdit}
           />
         ))}
       </div>
+
+      <ConfirmDialog
+        open={discardOpen}
+        tone="danger"
+        title="Descartar alterações não salvas?"
+        description={pendingEdit
+          ? `Você tem alterações em “${editing?.title ?? 'tarefa'}” que ainda não foram salvas. Abrir “${pendingEdit.title}” descarta essas mudanças.`
+          : 'As alterações feitas neste formulário ainda não foram salvas. Se fechar agora, elas serão perdidas.'}
+        confirmLabel="Descartar e fechar"
+        cancelLabel="Continuar editando"
+        onCancel={() => { setDiscardOpen(false); setPendingEdit(null); }}
+        onConfirm={() => {
+          setDiscardOpen(false);
+          if (pendingEdit) {
+            setEditing(pendingEdit);
+            setPendingEdit(null);
+            setFormDirty(false);
+            setShowForm(true);
+          } else closeForm();
+        }}
+      />
     </div>
   );
 }

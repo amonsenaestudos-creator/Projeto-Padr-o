@@ -10,3 +10,5 @@ export { Field } from './Field';
 export { Segmented } from './Segmented';
 export type { SegmentedOption } from './Segmented';
 export { Modal } from './Modal';
+export { ConfirmDialog } from './ConfirmDialog';
+export type { ConfirmDialogProps } from './ConfirmDialog';

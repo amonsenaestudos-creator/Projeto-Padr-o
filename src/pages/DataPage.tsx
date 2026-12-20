@@ -622,7 +622,12 @@ function BackupPanel() {
     setRestored(res);
     setConfirming(false); setUnderstood(false);
     await refreshStores();
-    setMessage({ tone: 'ok', text: `Backup restaurado: ${res.restoredRows} registro(s) recarregados no banco local.` });
+    setMessage({
+      tone: res.integrityOk ? 'ok' : 'info',
+      text: res.integrityOk
+        ? `Backup restaurado: ${res.restoredRows} registro(s) recarregados no banco local.`
+        : `Backup restaurado (${res.restoredRows} registros), mas ficaram referências órfãs: ${res.orphanRefs.join('; ')}. Revise os módulos afetados.`,
+    });
   });
 
   const verify = () => run('verify', async () => {
@@ -739,6 +744,14 @@ function BackupPanel() {
                         <button className="btn-danger" onClick={() => void restore()} disabled={busy !== null || !understood}>
                           {busy === 'restore' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-4 w-4" aria-hidden="true" />} Restaurar e substituir tudo
                         </button>
+                        <button className="btn-secondary" onClick={() => void run('safety', async () => {
+                          const current = await exportBackup();
+                          const rows = Object.values(current.data.tables).reduce((s, arr) => s + (arr?.length ?? 0), 0);
+                          downloadTextFile(`central-rotina-backup-antes-de-restaurar-${stamp()}.json`, JSON.stringify(current, null, 2), 'application/json');
+                          setMessage({ tone: 'ok', text: `Backup do estado atual baixado (${rows} registros). Guarde o arquivo para voltar atrás se precisar.` });
+                        })} disabled={busy !== null}>
+                          {busy === 'safety' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <HardDriveDownload className="h-4 w-4" aria-hidden="true" />} Baixar backup atual antes
+                        </button>
                         <button className="btn-secondary" onClick={() => { setConfirming(false); setUnderstood(false); }} disabled={busy !== null}>Cancelar</button>
                       </div>
                     </div>
@@ -753,6 +766,11 @@ function BackupPanel() {
           <div className="callout callout-accent mt-4" role="status">
             <p className="font-medium">Backup restaurado com sucesso</p>
             <p className="mt-1 text-sm text-[var(--text-muted)]">{restored.restoredRows} registro(s) recarregados. As telas já exibem os dados restaurados.</p>
+            {restored.warnings.length > 0 && (
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-[var(--text-muted)]">
+                {restored.warnings.slice(0, 8).map((w, i) => <li key={i}>{w}</li>)}
+              </ul>
+            )}
           </div>
         )}
         {!parsed && message && (

@@ -42,7 +42,7 @@ const DASH_WIDGETS: Array<{ id: DashWidgetId; label: string; hint: string }> = [
   { id: 'focus', label: 'Foco agora + captura rápida', hint: 'Prioridade do momento e adicionar tarefa' },
   { id: 'plan', label: 'Plano sugerido do dia', hint: 'Blocos livres com bloqueios fixos respeitados' },
   { id: 'timeline', label: 'Agenda e rotina de hoje', hint: 'Linha do tempo e próximas prioridades' },
-  { id: 'balance', label: 'Equilíbrio das áreas', hint: 'Estudo, projetos, treino, autocuidado e casa — o que ficou de lado' },
+  { id: 'balance', label: 'Equilíbrio das áreas', hint: 'Estudo, projetos, treino, autocuidado e casa — onde você passou mais ou menos tempo' },
   { id: 'quick', label: 'Visão rápida', hint: 'Projetos, saldo do mês e lazer' },
   { id: 'deadlines', label: 'Próximos prazos e atalhos', hint: 'Trabalhos, atalhos do modo e menu' },
 ];
@@ -74,7 +74,7 @@ function parseDashLayout(raw: string | undefined): { order: DashWidgetId[]; hidd
 const balanceBadgeClass: Record<AreaStatus, string> = {
   ok: 'badge-ok',
   atencao: 'badge-warn',
-  negligenciada: 'badge-danger',
+  negligenciada: 'badge-warn',
   'sem-dados': 'badge-neutral',
 };
 
@@ -773,7 +773,7 @@ export function DashboardPage() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Equilíbrio das áreas</h2>
-                    <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">Últimos 7 dias. Só para perceber o que ficou de lado.</p>
+                    <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">Últimos 7 dias. Só para perceber onde você passou mais ou menos tempo.</p>
                   </div>
                   <Link to="/relatorios" className="btn-ghost !min-h-8 text-xs">
                     Relatórios <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

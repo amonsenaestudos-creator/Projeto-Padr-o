@@ -140,6 +140,10 @@ export interface ReplanResult {
   dayFreeMinutes: number;
   plannedTaskIds: string[];
   ranked: RankedTask[];
+  /** Minutos de pendências relevantes para hoje e sobra sobre o tempo livre. */
+  demandMinutes: number;
+  availableMinutes: number;
+  overflowMinutes: number;
 }
 
 /** Próximo dia (a partir de amanhã) em que a data não é domingo; heurística simples para adiamento sugerido. */
@@ -216,7 +220,10 @@ export function suggestReplan(input: ReplanInput): ReplanResult {
     });
   }
 
-  return { actions, freeMinutesToday, dayFreeMinutes, plannedTaskIds: [...plannedIds], ranked };
+  return {
+    actions, freeMinutesToday, dayFreeMinutes, plannedTaskIds: [...plannedIds], ranked,
+    demandMinutes: plan.demandMinutes, availableMinutes: plan.availableMinutes, overflowMinutes: plan.overflowMinutes,
+  };
 }
 
 function computeElapsedFreeMinutes(

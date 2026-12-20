@@ -110,7 +110,7 @@ export function computeAreaBalance(input: BalanceInput): AreaBalance[] {
   });
 }
 
-/** Áreas que merecem atenção agora (negligenciadas primeiro). */
+/** Áreas que pedem atenção agora (as com mais dias sem registro vêm primeiro). */
 export function areasNeedingAttention(balance: AreaBalance[]): AreaBalance[] {
   const weight: Record<AreaStatus, number> = { negligenciada: 0, atencao: 1, ok: 2, 'sem-dados': 3 };
   return balance
@@ -122,7 +122,8 @@ export function areaStatusLabel(status: AreaStatus): string {
   switch (status) {
     case 'ok': return 'Em dia';
     case 'atencao': return 'Pedindo atenção';
-    case 'negligenciada': return 'Negligenciada';
+    // Rótulo neutro: dias sem registro não significam descuido.
+    case 'negligenciada': return 'Há dias sem registro';
     default: return 'Sem registros';
   }
 }

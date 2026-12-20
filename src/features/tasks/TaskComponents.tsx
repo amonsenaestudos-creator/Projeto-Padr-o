@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,6 +8,7 @@ import { cn, formatDateBR, todayISO } from '@/utils/date';
 import { categoryLabel, priorityBadgeClass, priorityLabel, statusBadgeClass, statusLabel } from '@/utils/labels';
 import { isTaskOverdue, isTaskPending } from '@/services/priorities';
 import { formatRepeat, parseRepeatDays, REPEAT_RULE_LABEL, WEEKDAY_SHORT } from '@/services/recurrence';
+import { ConfirmDialog } from '@/components/ui';
 
 const schema = z.object({
   title: z.string().min(1, 'Informe um título.').max(120, 'Título muito longo.'),
@@ -46,14 +47,17 @@ export function TaskForm({
   onCancel,
   onSubmit,
   submitLabel,
+  onDirtyChange,
 }: {
   initial?: TaskWithSubtasks | null;
   onCancel?: () => void;
   onSubmit: (values: FormValues) => Promise<void>;
   submitLabel: string;
+  /** Avisa o pai quando há alterações não salvas, para bloquear o fechamento acidental. */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [submitting, setSubmitting] = useState(false);
-  const { register, handleSubmit, formState: { errors }, reset, watch, setValue } = useForm<FormValues>({
+  const { register, handleSubmit, formState: { errors, isDirty }, reset, watch, setValue } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: initial
       ? {
@@ -72,6 +76,8 @@ export function TaskForm({
         }
       : defaultValues,
   });
+  useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
+
   const repeatRule = watch('repeatRule') ?? 'none';
   const repeatDays = watch('repeatDays') ?? [];
   const toggleRepeatDay = (day: number) => {
@@ -305,33 +311,35 @@ export function TaskItem({
                   Editar
                 </button>
               )}
-              {!confirmDelete ? (
-                <button
-                  className="btn-ghost px-2 py-1.5 text-xs text-[var(--danger)] hover:bg-[color-mix(in_srgb,var(--danger)_9%,transparent)] hover:text-[var(--danger)]"
-                  onClick={() => setConfirmDelete(true)}
-                  disabled={busy}
-                >
-                  Excluir
-                </button>
-              ) : (
-                <div className="flex items-center gap-2 rounded-lg border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_7%,transparent)] px-2 py-1">
-                  <span className="text-xs text-[var(--danger)]">Excluir tarefa?</span>
-                  <button
-                    className="text-xs font-medium text-[var(--danger)] hover:underline"
-                    onClick={async () => {
-                      setBusy(true);
-                      try { await remove(task.id); } finally { setBusy(false); setConfirmDelete(false); }
-                    }}
-                  >
-                    Confirmar
-                  </button>
-                  <button className="text-xs text-[var(--text-muted)] hover:underline" onClick={() => setConfirmDelete(false)}>Cancelar</button>
-                </div>
-              )}
+              <button
+                className="btn-ghost px-2 py-1.5 text-xs text-[var(--danger)] hover:bg-[color-mix(in_srgb,var(--danger)_9%,transparent)] hover:text-[var(--danger)]"
+                onClick={() => setConfirmDelete(true)}
+                disabled={busy}
+              >
+                Excluir
+              </button>
             </div>
           )}
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmDelete}
+        tone="danger"
+        title="Excluir esta tarefa?"
+        description={`“${task.title}”${task.subtasks.length > 0 ? ` e ${task.subtasks.length} subtarefa(s)` : ''} serão movidas para a lixeira recente. Você poderá restaurar na tela Tarefas.`}
+        confirmLabel="Excluir tarefa"
+        busy={busy}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={async () => {
+          setBusy(true);
+          try {
+            await remove(task.id);
+            setConfirmDelete(false);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
     </div>
   );
 }
