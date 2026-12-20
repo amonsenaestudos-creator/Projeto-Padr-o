@@ -1,6 +1,7 @@
-import { EyeOff, Share2, Vibrate } from 'lucide-react';
+import { EyeOff, Share2, Vibrate, Volume2 } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { hapticsSupported, vibrate } from '@/utils/haptics';
+import { playSound, soundSupported, soundsEnabled } from '@/services/sound';
 
 /**
  * Conforto e discrição.
@@ -14,6 +15,14 @@ export function ComfortSection() {
   const discreet = values.discreet_mode === 'true';
   const haptics = values.haptics_enabled !== 'false';
   const supportsHaptics = hapticsSupported();
+  const sound = soundsEnabled(values);
+  const supportsSound = soundSupported();
+
+  const toggleSound = async () => {
+    const next = !sound;
+    await setSetting('sound_enabled', next ? 'true' : 'false');
+    if (next && supportsSound) playSound('tap', true);
+  };
 
   const toggleDiscreet = async () => {
     if (discreet) {
@@ -59,6 +68,28 @@ export function ComfortSection() {
             className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${discreet ? 'bg-[var(--accent)]' : 'bg-[var(--bg-muted)]'}`}
           >
             <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${discreet ? 'left-[22px]' : 'left-0.5'}`} />
+          </button>
+        </div>
+
+        <div className="flex items-start justify-between gap-3 rounded-[13px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-[12.5px] font-medium"><Volume2 className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" /> Sons da interface</p>
+            <p className="mt-0.5 text-[11px] leading-4 text-[var(--text-muted)]">
+              {supportsSound
+                ? 'Tons curtos ao capturar, concluir e encerrar o foco. Só tocam depois de um toque seu; se o navegador bloquear áudio, ficam em silêncio.'
+                : 'Este navegador não expõe Web Audio, então os tons ficam em silêncio.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={sound}
+            aria-label="Ativar sons da interface"
+            disabled={!supportsSound}
+            onClick={() => void toggleSound()}
+            className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-40 ${sound ? 'bg-[var(--accent)]' : 'bg-[var(--bg-muted)]'}`}
+          >
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${sound ? 'left-[22px]' : 'left-0.5'}`} />
           </button>
         </div>
 

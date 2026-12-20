@@ -15,6 +15,7 @@ import {
 } from '@/services/assistant';
 import { executeAssistantPlan } from '@/services/assistantRunner';
 import { expandCustomCommand, parseCustomization } from '@/services/customization';
+import { uiFeedback } from '@/services/sound';
 import { addDaysISO } from '@/services/smartPlanner';
 import { formatDateBR, todayISO } from '@/utils/date';
 import {
@@ -40,9 +41,10 @@ export function AssistantChat({ initialOpen = false }: { initialOpen?: boolean }
   const [pending, setPending] = useState<AssistantConfirmPlan | AssistantClarifyPlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<Message[]>(() => [
-    { id: nextId(), role: 'bot', text: 'Oi! Sou seu assistente local. Posso responder sobre tarefas, compromissos, notas, trabalhos, hábitos, projetos e finanças, e criar, concluir ou adiar tarefas com prévia antes de executar.' },
+    { id: nextId(), role: 'bot', text: 'Oi! Sou seu assistente local. Leio tarefas, compromissos, notas, trabalhos, hábitos, projetos e finanças deste aparelho. Posso organizar o seu dia em sugestões e criar, concluir ou adiar tarefas com prévia antes de executar.' },
   ]);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const sendRef = useRef<(text: string) => void>(() => undefined);
 
   const tasks = useTaskStore((s) => s.tasks);
   const events = useEventStore((s) => s.events);
@@ -51,7 +53,8 @@ export function AssistantChat({ initialOpen = false }: { initialOpen?: boolean }
   const habits = useHabitStore((s) => s.habits);
   const notes = useNoteStore((s) => s.notes);
   const projects = useProjectStore((s) => s.projects);
-  const assistantName = useSettingsStore((s) => s.values.assistant_name || 'Assistente');
+  const settingsValues = useSettingsStore((s) => s.values);
+  const assistantName = useMemo(() => parseCustomization(settingsValues.customization, settingsValues).assistant.name || 'Assistente', [settingsValues]);
   const [finance, setFinance] = useState<FinanceTx[]>([]);
   const [goals, setGoals] = useState<FinanceGoal[]>([]);
   const [tracks, setTracks] = useState<LearningTrack[]>([]);
@@ -88,6 +91,19 @@ export function AssistantChat({ initialOpen = false }: { initialOpen?: boolean }
     const openAssistant = () => setOpen(true);
     window.addEventListener('assistant:open', openAssistant);
     return () => window.removeEventListener('assistant:open', openAssistant);
+  }, []);
+
+  // Botões "Pedir" do painel: abrem o chat e já enviam a frase sugerida.
+  useEffect(() => {
+    const onAsk = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      const text = typeof detail === 'string' ? detail.trim() : '';
+      if (!text) return;
+      setOpen(true);
+      window.setTimeout(() => sendRef.current(text), 180);
+    };
+    window.addEventListener('assistant:ask', onAsk);
+    return () => window.removeEventListener('assistant:ask', onAsk);
   }, []);
 
   const snapshot: AssistantSnapshot = useMemo(() => ({
@@ -134,6 +150,7 @@ export function AssistantChat({ initialOpen = false }: { initialOpen?: boolean }
     pushBot(`Prévia: ${plan.preview}. Nada foi alterado ainda, confirme abaixo.`);
     setPending(plan);
   };
+  sendRef.current = (text: string) => { void send(text); };
 
   const confirmPending = async () => {
     if (!pending || pending.kind !== 'confirm' || busy) return;
@@ -142,9 +159,11 @@ export function AssistantChat({ initialOpen = false }: { initialOpen?: boolean }
       const result = await executeAssistantPlan(pending);
       await useTaskStore.getState().load();
       setPending(null);
+      uiFeedback('success', useSettingsStore.getState().values);
       pushBot(result.message, result.undo);
     } catch (err) {
       setPending(null);
+      uiFeedback('error', useSettingsStore.getState().values);
       pushBot(err instanceof Error ? `Não consegui concluir: ${err.message}` : 'Não consegui concluir isso agora. Tente de novo.');
     } finally {
       setBusy(false);
@@ -169,6 +188,7 @@ export function AssistantChat({ initialOpen = false }: { initialOpen?: boolean }
       const result = await message.undo();
       await useTaskStore.getState().load();
       setMessages((list) => list.map((m) => (m.id === message.id ? { ...m, undo: undefined } : m)));
+      uiFeedback('success', useSettingsStore.getState().values);
       pushBot(result);
     } catch (err) {
       pushBot(err instanceof Error ? `Não consegui desfazer: ${err.message}` : 'Não consegui desfazer isso agora.');

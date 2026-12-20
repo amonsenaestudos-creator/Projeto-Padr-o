@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Pause, Play, RotateCcw, Timer } from 'lucide-react';
 import { listFocusSessions, saveFocusSession, summarizeFocus, type FocusSession } from '@/services/focus';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { vibrate } from '@/utils/haptics';
+import { uiFeedback } from '@/services/sound';
 import { cn, todayISO } from '@/utils/date';
 
 const PRESETS = [15, 25, 50];
@@ -20,7 +20,6 @@ function clock(seconds: number): string {
  * Ao terminar, registra a sessão (minutos reais), e nada mais.
  */
 export function FocusTimer({ playlistId }: { playlistId?: string | null }) {
-  const hapticsEnabled = useSettingsStore((s) => s.values.haptics_enabled !== 'false');
   const [minutes, setMinutes] = useState(25);
   const [remaining, setRemaining] = useState(25 * 60);
   const [running, setRunning] = useState(false);
@@ -68,7 +67,7 @@ export function FocusTimer({ playlistId }: { playlistId?: string | null }) {
     if (!startedAtRef.current) startedAtRef.current = new Date().toISOString();
     setRunning(true);
     setFeedback(null);
-    vibrate(10, hapticsEnabled);
+    uiFeedback('start', useSettingsStore.getState().values);
   };
 
   const finish = async (save: boolean) => {
@@ -81,8 +80,9 @@ export function FocusTimer({ playlistId }: { playlistId?: string | null }) {
       await saveFocusSession({ minutes: elapsedMinutes, startedAt: started, playlistId: playlistId ?? null });
       setSessions(await listFocusSessions(20));
       setFeedback(`Sessão de ${elapsedMinutes} min registrada.`);
-      vibrate([20, 40, 20], hapticsEnabled);
+      uiFeedback('success', useSettingsStore.getState().values);
     } catch (err) {
+      uiFeedback('error', useSettingsStore.getState().values);
       setFeedback(err instanceof Error ? err.message : 'Não foi possível registrar a sessão.');
     } finally {
       setSaving(false);
@@ -124,7 +124,7 @@ export function FocusTimer({ playlistId }: { playlistId?: string | null }) {
 
       <div className="mt-3 flex flex-wrap justify-center gap-1.5">
         {running ? (
-          <button className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={() => setRunning(false)}>
+          <button className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={() => { setRunning(false); uiFeedback('pause', useSettingsStore.getState().values); }}>
             <Pause className="h-3.5 w-3.5" aria-hidden="true" /> Pausar
           </button>
         ) : (

@@ -70,7 +70,10 @@ export function MySpacePage() {
   const saveNickname = async () => {
     setBusy(true);
     try {
-      await persist(PROFILE_KEYS.nickname, nickname.trim().slice(0, NICKNAME_LIMIT));
+      const clean = nickname.replace(/\s+/g, ' ').trim().slice(0, NICKNAME_LIMIT);
+      await persist(PROFILE_KEYS.nickname, clean);
+      // O apelido do perfil também é o nome usado na saudação do painel.
+      if (clean) await persist('user_name', clean);
       save.show('Apelido salvo.', 'ok');
     } catch (err) { save.error(err, 'Não foi possível salvar o apelido.'); } finally { setBusy(false); }
   };
@@ -196,6 +199,9 @@ export function MySpacePage() {
     setBusy(true);
     try {
       await persist(PROFILE_KEYS.nickname, importPreview.nickname);
+      if (importPreview.name || importPreview.nickname) {
+        await persist('user_name', importPreview.name || importPreview.nickname);
+      }
       await persist(PROFILE_KEYS.bio, importPreview.bio);
       await persist(PROFILE_KEYS.goals, serializeGoals(importPreview.goals));
       await persist(PROFILE_KEYS.privacy, JSON.stringify(importPreview.privacy));
@@ -211,7 +217,7 @@ export function MySpacePage() {
 
   const completedGoals = profile.goals.filter((goal) => goal.done).length;
   const firstName = identity.name.split(/\s+/)[0] || '';
-  const displayName = profile.nickname || firstName || 'Seu espaço';
+  const displayName = firstName || profile.nickname || 'Seu espaço';
 
   return (
     <div className="space-y-4 md:space-y-5">
@@ -243,9 +249,9 @@ export function MySpacePage() {
           {profile.coverThumb ? (
             <img src={profile.coverThumb} alt="" className="h-full w-full object-cover" />
           ) : (
-            <div className="h-full w-full bg-[linear-gradient(120deg,color-mix(in_srgb,var(--accent)_28%,var(--bg-elev)),color-mix(in_srgb,var(--info)_10%,var(--bg-elev))_60%,var(--bg-elev))]" />
+            <div className="h-full w-full bg-[color-mix(in_srgb,var(--accent)_16%,var(--bg-subtle))]" aria-hidden="true" />
           )}
-          <div className="absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.35),transparent_60%)]" aria-hidden="true" />
+          <div className="absolute inset-0 bg-[rgba(0,0,0,0.16)]" aria-hidden="true" />
           <div className="absolute right-3 top-3 flex gap-1.5">
             <button type="button" className="icon-btn !h-9 !w-9 bg-[color-mix(in_srgb,var(--bg-elev)_88%,transparent)]" onClick={() => coverInput.current?.click()} aria-label="Trocar capa" title="Trocar capa">
               <ImagePlus className="h-4 w-4" aria-hidden="true" />
@@ -310,11 +316,12 @@ export function MySpacePage() {
               <label className="block">
                 <span className="label">Apelido</span>
                 <input className="input" maxLength={NICKNAME_LIMIT} value={nickname} placeholder="Como quer ser chamado" onChange={(e) => setNickname(e.target.value)} onBlur={() => void saveNickname()} />
+                <span className="mt-1 block text-[11px] text-[var(--text-soft)]">Também atualiza o nome usado na saudação do Meu dia.</span>
               </label>
               <label className="block sm:col-span-2">
                 <span className="label">Descrição pessoal</span>
                 <textarea className="input min-h-[84px] resize-y" maxLength={BIO_LIMIT} value={bio} placeholder="Uma frase ou um parágrafo sobre você, seus objetivos, seu ritmo…" onChange={(e) => setBio(e.target.value)} onBlur={() => void saveBio()} />
-                <span className="mt-1 block text-[11px] text-[var(--text-soft)]">{bio.length}/{BIO_LIMIT} · aparece no seu perfil e no Meu dia.</span>
+                <span className="mt-1 block text-[11px] text-[var(--text-soft)]">{bio.length}/{BIO_LIMIT} · aparece no seu perfil.</span>
               </label>
               <div className="sm:col-span-2">
                 <span className="label">Avatar (sem foto)</span>

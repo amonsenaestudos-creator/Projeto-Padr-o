@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Check, Eye, EyeOff, Plus, RotateCcw, Save, Trash2, 
 import { ConfirmDialog, EmptyState, PageHeader, StatusMessage } from '@/components/ui';
 import { ThemePreview } from '@/components/ThemePreview';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { applyCustomization } from '@/services/customization';
+import { accentContrastHint, applyCustomization } from '@/services/customization';
 import {
   ASSISTANT_PERMISSION_LABELS,
   DASH_WIDGET_LABELS, FONTS, MODULE_LABELS, NOTIFICATION_CATEGORY_LABELS, PALETTES, THEME_BY_ID,
@@ -84,6 +84,13 @@ export function CustomizePage() {
   const activePanel = draft.panels.find((p) => p.id === draft.activePanelId) ?? draft.panels[0]!;
   const activeProfile = draft.profiles.find((p) => p.id === draft.activeProfileId) ?? draft.profiles[0]!;
   const activeTheme = THEME_BY_ID(draft.activeThemeId, draft.customThemes);
+  const accentUsed = draft.appearance.overrideThemeStyle
+    ? draft.appearance.accentColor
+    : (activeTheme.tokens.accent ?? draft.appearance.accentColor);
+  const contrastHint = accentContrastHint(
+    accentUsed,
+    activeTheme.tokens.elev ?? activeTheme.tokens.bg ?? (activeTheme.mode === 'light' ? '#ffffff' : '#090b0e'),
+  );
   const suggestion = useMemo(() => suggestProfile(draft), [draft]);
 
   const updatePanel = (id: string, fn: (p: Customization['panels'][number]) => Customization['panels'][number]) =>
@@ -156,9 +163,11 @@ export function CustomizePage() {
 
   const resetDraft = () => {
     if (confirmReset === 'appearance') {
+      // Mantém o tema ativo: os ajustes próprios são desligados e a aparência
+      // volta ao padrão do próprio tema (Aurora, Vibrante, Sereno etc.).
       setDraft((d) => ({
-        ...d, activeThemeId: 'aurora',
-        appearance: { ...defaultCustomization().appearance, accentColor: '#1f8a67' },
+        ...d,
+        appearance: { ...defaultCustomization().appearance },
       }));
       setHexText('#1f8a67');
     } else if (confirmReset === 'all') {
@@ -231,6 +240,27 @@ export function CustomizePage() {
                     <button type="button" className="btn-secondary !min-h-11 shrink-0 px-3 text-xs" onClick={() => applyHex(hexText)}>Usar HEX</button>
                   </div>
                   <p className="mt-1 text-[11.5px] leading-5 text-[var(--text-muted)]">O texto sobre o destaque é ajustado sozinho para manter contraste. Em temas com cor própria, ligar um destes ajustes ativa “Meus ajustes por cima do tema” abaixo.</p>
+                  {contrastHint && (
+                    <p className="mt-1.5 rounded-[10px] border border-[color-mix(in_srgb,var(--warn)_30%,transparent)] bg-[color-mix(in_srgb,var(--warn)_9%,transparent)] px-2.5 py-1.5 text-[11.5px] leading-4 text-[var(--warn)]" role="status">
+                      {contrastHint}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className="label" htmlFor="cust-secondary">Cor secundária</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="cust-secondary"
+                      type="color"
+                      className="h-11 w-14 shrink-0 cursor-pointer rounded-[10px] border border-[var(--border)] bg-[var(--bg-subtle)] p-1"
+                      value={draft.appearance.secondaryColor}
+                      onChange={(e) => patchAppearance({ secondaryColor: e.target.value, overrideThemeStyle: true })}
+                      aria-label="Seletor de cor secundária"
+                    />
+                    <span className="text-[11.5px] leading-5 text-[var(--text-muted)]">
+                      Usada em detalhes e marcações de apoio quando os ajustes próprios estão ligados. {draft.appearance.secondaryColor.toUpperCase()}
+                    </span>
+                  </div>
                 </div>
                 <div>
                   <span className="label">Atalhos do app</span>
@@ -299,13 +329,37 @@ export function CustomizePage() {
                     <option value="aurora">Papel (padrão)</option><option value="plain">Liso</option><option value="grid">Grade</option>
                   </select>
                 </div>
+                <div>
+                  <label className="label" htmlFor="cust-cards">Aparência dos cartões</label>
+                  <select id="cust-cards" className="input" value={draft.appearance.cardStyle} onChange={(e) => patchAppearance({ cardStyle: e.target.value as Customization['appearance']['cardStyle'], overrideThemeStyle: true })}>
+                    <option value="soft">Macios (padrão)</option>
+                    <option value="flat">Planos</option>
+                    <option value="glass">Vidro translúcido</option>
+                    <option value="outline">Só contorno</option>
+                    <option value="sharp">Retos</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="label" htmlFor="cust-opacity">Opacidade das superfícies: {Math.round(draft.appearance.surfaceOpacity * 100)}%</label>
+                  <input
+                    id="cust-opacity"
+                    type="range"
+                    min={60}
+                    max={100}
+                    step={5}
+                    value={Math.round(draft.appearance.surfaceOpacity * 100)}
+                    onChange={(e) => patchAppearance({ surfaceOpacity: Number(e.target.value) / 100, overrideThemeStyle: true })}
+                    className="w-full accent-[var(--accent)]"
+                  />
+                  <p className="mt-1 text-[11px] leading-4 text-[var(--text-soft)]">Abaixo de 100% os cartões deixam o fundo aparecer; use junto com “Vidro translúcido”.</p>
+                </div>
               </div>
               <label className="mt-4 flex min-h-11 cursor-pointer items-start gap-2.5 rounded-[12px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3 text-sm">
                 <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={draft.appearance.overrideThemeStyle} onChange={(e) => patchAppearance({ overrideThemeStyle: e.target.checked })} />
-                <span><span className="block font-medium">Usar meus ajustes de aparência por cima do tema ativo</span><span className="mt-0.5 block text-[11.5px] leading-5 text-[var(--text-muted)]">Ligado: cor de destaque, arredondamento, fonte, sombras e animações daqui vencem o tema. Desligado: vale a identidade do tema (ex.: Kawaii, Cyberpunk). Tamanho de fonte, densidade e bordas continuam valendo sempre.</span></span>
+                <span><span className="block font-medium">Usar meus ajustes de aparência por cima do tema ativo</span><span className="mt-0.5 block text-[11.5px] leading-5 text-[var(--text-muted)]">Ligado: cor de destaque, cor secundária, cartões, transparência, arredondamento, fonte, sombras e animações daqui vencem o tema. Desligado: vale a identidade do tema (ex.: Sereno, Kawaii, Cyberpunk, Vibrante). Tamanho de fonte, densidade e bordas continuam valendo sempre.</span></span>
               </label>
               <div className="mt-4 flex flex-wrap gap-2">
-                <button type="button" className="btn-secondary text-xs" onClick={() => setConfirmReset('appearance')}><RotateCcw className="h-4 w-4" aria-hidden="true" /> Restaurar aparência padrão</button>
+                <button type="button" className="btn-secondary text-xs" onClick={() => setConfirmReset('appearance')}><RotateCcw className="h-4 w-4" aria-hidden="true" /> Restaurar padrão do tema</button>
                 <button type="button" className="btn-ghost text-xs" onClick={() => setSection('aparencia')}>Ver tema ativo: {activeTheme.name}</button>
               </div>
             </section>
@@ -318,7 +372,7 @@ export function CustomizePage() {
                 <span className="badge badge-neutral">{activeTheme.name}</span>
               </div>
               <div className="mt-3"><ThemePreview theme={activeTheme} customization={draft} /></div>
-              <p className="mt-2 text-[11.5px] leading-5 text-[var(--text-muted)]">Quer trocar de identidade visual? Abra a galeria em Temas, há 12 temas prontos e um editor.</p>
+              <p className="mt-2 text-[11.5px] leading-5 text-[var(--text-muted)]">Quer trocar de identidade visual? Abra a galeria em Temas, há 13 temas prontos e um editor.</p>
             </section>
           </aside>
         </div>
@@ -830,9 +884,9 @@ export function CustomizePage() {
       <ConfirmDialog
         open={!!confirmReset}
         tone="danger"
-        title={confirmReset === 'appearance' ? 'Restaurar aparência padrão?' : 'Restaurar todas as personalizações?'}
+        title={confirmReset === 'appearance' ? `Restaurar a aparência padrão de ${activeTheme.name}?` : 'Restaurar todas as personalizações?'}
         description={confirmReset === 'appearance'
-          ? 'O tema Aurora volta e cor, densidade, fonte, forma e animações são redefinidos. Painéis, perfis, assistente e módulos continuam como estão.'
+          ? `Seus ajustes próprios são desligados e cor, cartões, superfícies, densidade, fonte, forma e animações voltam ao padrão do tema ${activeTheme.name}. O tema ativo e o restante (painéis, perfis, assistente, módulos) continuam como estão.`
           : 'Aparência, painéis, navegação, comportamento, assistente, notificações, módulos e perfis voltam ao padrão. Seus temas próprios e favoritos são mantidos. Nada é salvo até você aplicar.'}
         confirmLabel="Restaurar padrões"
         onCancel={() => setConfirmReset(null)}

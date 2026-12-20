@@ -73,6 +73,7 @@ describe('exportar/importar perfil', () => {
     const parsed = parseProfileExport(exported);
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
+      expect(parsed.data.name).toBe('Ana');
       expect(parsed.data.nickname).toBe('Aninha');
       expect(parsed.data.workspaceName).toBe('Meu canto');
       expect(parsed.data.privacy.showActivity).toBe(false);

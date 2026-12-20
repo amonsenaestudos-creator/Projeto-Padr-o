@@ -5,6 +5,7 @@ import {
   BACKGROUNDS, DENSITIES, GREETING_TONES, UI_STYLES, applyBackground, applyDensity, applyUiStyle, greetingFor, parseIdentity,
   type BgStyle, type Density, type GreetingTone, type UiStyle,
 } from '@/services/identity';
+import { parseCustomization, serializeCustomization } from '@/services/customization';
 import { AVATAR_ICONS, AVATAR_KEYS, AVATAR_LABEL } from '@/components/AvatarMark';
 import { UserAvatar } from '@/components/UserAvatar';
 import { AvatarPicker } from './AvatarPicker';
@@ -34,15 +35,17 @@ export function IdentityCard({ variant = 'settings' }: Props) {
   const [assistantName, setAssistantName] = useState(identity.assistantName);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const nameTimer = useRef<number | null>(null);
-  const workspaceTimer = useRef<number | null>(null);
-  const assistantTimer = useRef<number | null>(null);
-  const taglineTimer = useRef<number | null>(null);
+  type Field = 'name' | 'tagline' | 'workspace' | 'assistant';
+  const timers = useRef<Record<Field, number | null>>({ name: null, tagline: null, workspace: null, assistant: null });
+  const dirty = useRef<Record<Field, boolean>>({ name: false, tagline: false, workspace: false, assistant: false });
+  // Valores mais recentes digitados: usados ao sair do campo ou fechar a tela.
+  const pending = useRef<Record<Field, string>>({ name: identity.name, tagline: identity.tagline, workspace: identity.workspaceName, assistant: identity.assistantName });
 
-  useEffect(() => { setName(identity.name); }, [identity.name]);
-  useEffect(() => { setTagline(identity.tagline); }, [identity.tagline]);
-  useEffect(() => { setWorkspace(identity.workspaceName); }, [identity.workspaceName]);
-  useEffect(() => { setAssistantName(identity.assistantName); }, [identity.assistantName]);
+  // Só sincroniza quando o campo não está sendo editado (evita apagar o que acabou de ser digitado).
+  useEffect(() => { if (!dirty.current.name) setName(identity.name); }, [identity.name]);
+  useEffect(() => { if (!dirty.current.tagline) setTagline(identity.tagline); }, [identity.tagline]);
+  useEffect(() => { if (!dirty.current.workspace) setWorkspace(identity.workspaceName); }, [identity.workspaceName]);
+  useEffect(() => { if (!dirty.current.assistant) setAssistantName(identity.assistantName); }, [identity.assistantName]);
 
   const flash = () => {
     setSavedAt(Date.now());
@@ -53,6 +56,12 @@ export function IdentityCard({ variant = 'settings' }: Props) {
     setBusy(true);
     try {
       await setSetting(key, value);
+      // O nome do assistente também vive na personalização avançada: mantém os dois iguais.
+      if (key === 'assistant_name') {
+        const current = useSettingsStore.getState().values;
+        const parsed = parseCustomization(current.customization, current);
+        await setSetting('customization', serializeCustomization({ ...parsed, assistant: { ...parsed.assistant, name: value } }));
+      }
       await setSetting('profile_onboarded', 'true');
       flash();
     } finally {
@@ -60,29 +69,62 @@ export function IdentityCard({ variant = 'settings' }: Props) {
     }
   };
 
-  const saveNameDebounced = (value: string) => {
-    setName(value);
-    if (nameTimer.current) window.clearTimeout(nameTimer.current);
-    nameTimer.current = window.setTimeout(() => { void save('user_name', value.trim().slice(0, 60)); }, 600);
+  const FIELD_SPEC: Record<Field, { label: string; max: number }> = {
+    name: { label: 'user_name', max: 60 },
+    tagline: { label: 'user_tagline', max: 80 },
+    workspace: { label: 'workspace_name', max: 40 },
+    assistant: { label: 'assistant_name', max: 24 },
   };
 
-  const saveTaglineDebounced = (value: string) => {
-    setTagline(value);
-    if (taglineTimer.current) window.clearTimeout(taglineTimer.current);
-    taglineTimer.current = window.setTimeout(() => { void save('user_tagline', value.trim().slice(0, 80)); }, 600);
+  const flushField = (field: Field) => {
+    if (timers.current[field] !== null) {
+      window.clearTimeout(timers.current[field]!);
+      timers.current[field] = null;
+    }
+    if (!dirty.current[field]) return;
+    dirty.current[field] = false;
+    const { label, max } = FIELD_SPEC[field];
+    const value = pending.current[field].replace(/\s+/g, ' ').trim().slice(0, max);
+    pending.current[field] = value;
+    if (field === 'name') setName(value);
+    if (field === 'tagline') setTagline(value);
+    if (field === 'workspace') setWorkspace(value);
+    if (field === 'assistant') setAssistantName(value);
+    void save(label, value);
   };
 
-  const saveWorkspaceDebounced = (value: string) => {
-    setWorkspace(value);
-    if (workspaceTimer.current) window.clearTimeout(workspaceTimer.current);
-    workspaceTimer.current = window.setTimeout(() => { void save('workspace_name', value.trim().slice(0, 40)); }, 600);
+  const queueField = (field: Field, value: string, setter: (v: string) => void) => {
+    setter(value);
+    pending.current[field] = value;
+    dirty.current[field] = true;
+    if (timers.current[field] !== null) window.clearTimeout(timers.current[field]!);
+    timers.current[field] = window.setTimeout(() => flushField(field), 600);
   };
 
-  const saveAssistantDebounced = (value: string) => {
-    setAssistantName(value);
-    if (assistantTimer.current) window.clearTimeout(assistantTimer.current);
-    assistantTimer.current = window.setTimeout(() => { void save('assistant_name', value.trim().slice(0, 24)); }, 600);
-  };
+  // Ao sair da tela, salva o que estava esperando o intervalo do debounce.
+  useEffect(() => () => {
+    (Object.keys(timers.current) as Field[]).forEach((field) => {
+      if (timers.current[field] !== null) window.clearTimeout(timers.current[field]!);
+      timers.current[field] = null;
+      if (!dirty.current[field]) return;
+      dirty.current[field] = false;
+      const { label, max } = FIELD_SPEC[field];
+      const value = pending.current[field].replace(/\s+/g, ' ').trim().slice(0, max);
+      void useSettingsStore.getState().setSetting(label, value).then(async () => {
+        if (label !== 'assistant_name') return;
+        const current = useSettingsStore.getState().values;
+        const parsed = parseCustomization(current.customization, current);
+        await useSettingsStore.getState().setSetting('customization', serializeCustomization({ ...parsed, assistant: { ...parsed.assistant, name: value } }));
+      }).catch(() => undefined);
+      void useSettingsStore.getState().setSetting('profile_onboarded', 'true');
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const saveNameDebounced = (value: string) => queueField('name', value, setName);
+  const saveTaglineDebounced = (value: string) => queueField('tagline', value, setTagline);
+  const saveWorkspaceDebounced = (value: string) => queueField('workspace', value, setWorkspace);
+  const saveAssistantDebounced = (value: string) => queueField('assistant', value, setAssistantName);
 
   const changeTone = async (tone: GreetingTone) => { await save('greeting_tone', tone); };
   const changeBackground = async (bg: BgStyle) => { applyBackground(bg); await save('ui_bg', bg); };
@@ -92,8 +134,9 @@ export function IdentityCard({ variant = 'settings' }: Props) {
 
   const preview = useMemo(() => {
     const base = greetingFor(identity.tone);
-    return identity.name ? `${base}, ${identity.name.split(/\s+/)[0]}` : base;
-  }, [identity.tone, identity.name]);
+    const typed = name.replace(/\s+/g, ' ').trim().split(/\s+/)[0] ?? '';
+    return typed ? `${base}, ${typed}` : base;
+  }, [identity.tone, name]);
 
   const dismiss = async () => { await save('profile_onboarded', 'true'); };
   const [avatarOpen, setAvatarOpen] = useState(false);
@@ -131,7 +174,7 @@ export function IdentityCard({ variant = 'settings' }: Props) {
           <span className="label">Como quer ser chamado?</span>
           <input
             className="input" maxLength={60} placeholder="Ex.: seu primeiro nome"
-            value={name} onChange={(e) => saveNameDebounced(e.target.value)}
+            value={name} onChange={(e) => saveNameDebounced(e.target.value)} onBlur={() => flushField('name')}
           />
           <span className="mt-1 block text-[11px] text-[var(--text-soft)]">Usado na saudação e na barra lateral.</span>
         </label>
@@ -141,7 +184,7 @@ export function IdentityCard({ variant = 'settings' }: Props) {
             <span className="label">Sua frase (opcional)</span>
             <input
               className="input" maxLength={80} placeholder="Ex.: um bloco por vez"
-              value={tagline} onChange={(e) => saveTaglineDebounced(e.target.value)}
+              value={tagline} onChange={(e) => saveTaglineDebounced(e.target.value)} onBlur={() => flushField('tagline')}
             />
             <span className="mt-1 block text-[11px] text-[var(--text-soft)]">Aparece pequena no painel, logo abaixo da data.</span>
           </label>
@@ -152,7 +195,7 @@ export function IdentityCard({ variant = 'settings' }: Props) {
             <span className="label">Nome do seu espaço</span>
             <input
               className="input" maxLength={40} placeholder="Central de Rotina"
-              value={workspace} onChange={(e) => saveWorkspaceDebounced(e.target.value)}
+              value={workspace} onChange={(e) => saveWorkspaceDebounced(e.target.value)} onBlur={() => flushField('workspace')}
             />
             <span className="mt-1 block text-[11px] text-[var(--text-soft)]">
               Troca o nome na barra lateral e no título da aba. Em branco volta a “Central de Rotina”.
@@ -274,7 +317,7 @@ export function IdentityCard({ variant = 'settings' }: Props) {
             <span className="label">Nome do assistente (opcional)</span>
             <input
               className="input" maxLength={24} placeholder="Assistente"
-              value={assistantName} onChange={(e) => saveAssistantDebounced(e.target.value)}
+              value={assistantName} onChange={(e) => saveAssistantDebounced(e.target.value)} onBlur={() => flushField('assistant')}
             />
             <span className="mt-1 block text-[11px] text-[var(--text-soft)]">
               Do seu jeito: “Aurora”, “Bia”, “Copiloto”. Aparece no chat e nas dicas.

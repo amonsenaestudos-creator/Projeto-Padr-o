@@ -15,14 +15,9 @@ export function BrandMark({ size = 'md', className }: { size?: BrandSize; classN
   const px = SIZES[size];
   return (
     <span
-      className={cn('relative flex shrink-0 items-center justify-center overflow-hidden', className)}
-      style={{
-        width: px,
-        height: px,
-        borderRadius: Math.round(px * 0.29),
-        background: '#0d1411',
-        boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent)',
-      }}
+      className={cn('brand-mark inline-flex shrink-0 items-center justify-center', className)}
+      data-brand-size={size}
+      style={{ width: px, height: px }}
       aria-hidden="true"
     >
       <svg viewBox="0 0 40 40" width={px} height={px} fill="none">
@@ -43,7 +38,8 @@ export function BrandMark({ size = 'md', className }: { size?: BrandSize; classN
           strokeWidth="3"
           strokeLinecap="round"
         />
-        <circle cx="20" cy="21" r="2.5" fill="#f1f7f4" />
+        {/* Ponto central na tinta do texto: legível sobre qualquer fundo, sem placa. */}
+        <circle cx="20" cy="21" r="2.5" fill="var(--text)" />
         <circle cx="28.1" cy="12.9" r="2.5" fill="var(--accent)" />
       </svg>
     </span>
@@ -62,17 +58,14 @@ interface BrandLogoProps {
 /** Marca + assinatura, usada na barra lateral, no topo do celular e na abertura. */
 export function BrandLogo({ name = 'Central de Rotina', subtitle = 'Organização pessoal', size = 'md', showText = true, className }: BrandLogoProps) {
   return (
-    <div className={cn('flex min-w-0 items-center gap-2.5', className)}>
+    <div className={cn('brand-logo flex min-w-0 items-center gap-2.5', className)}>
       <BrandMark size={size} />
       {showText && (
         <div className="min-w-0">
-          <p
-            className="truncate font-semibold leading-tight text-[var(--text)]"
-            style={{ fontFamily: 'var(--font-display)', fontSize: 15.5, letterSpacing: '-0.01em' }}
-          >
+          <p className="brand-name truncate font-semibold leading-tight text-[var(--text)]">
             {name || 'Central de Rotina'}
           </p>
-          <p className="mt-0.5 truncate text-[9.5px] font-medium uppercase tracking-[0.13em] text-[var(--text-soft)]">{subtitle}</p>
+          <p className="brand-subtitle mt-0.5 truncate text-[9.5px] font-medium uppercase tracking-[0.13em] text-[var(--text-soft)]">{subtitle}</p>
         </div>
       )}
     </div>

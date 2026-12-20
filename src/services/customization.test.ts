@@ -1,20 +1,46 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BUILTIN_THEMES, DASH_WIDGET_IDS, THEME_BY_ID, applyProfile, defaultCustomization, expandCustomCommand,
+  BUILTIN_THEMES, DASH_WIDGET_IDS, THEME_BY_ID, accentContrastHint, applyProfile, contrastRatio, defaultCustomization, expandCustomCommand,
   exportThemesJSON, importThemesFromJSON, isHexColor, makeCustomTheme, panelToDashLayout, parseCustomization,
   previewStyleVars, sanitizeTheme, sanitizeThemeStyle, serializeCustomization, suggestProfile, validateCustomization,
 } from '@/services/customization';
 
 describe('temas oficiais', () => {
-  it('traz os 12 temas com identidades próprias e ids únicos', () => {
-    const ids = ['kawaii', 'dark', 'light', 'glass', 'liquid', 'cyberpunk', 'cozy', 'lavender', 'amoled', 'fluent', 'aurora', 'minimal'];
-    expect(BUILTIN_THEMES).toHaveLength(12);
-    expect(new Set(BUILTIN_THEMES.map((t) => t.id)).size).toBe(12);
+  it('traz os 13 temas com identidades próprias e ids únicos', () => {
+    const ids = ['kawaii', 'dark', 'light', 'glass', 'liquid', 'cyberpunk', 'cozy', 'lavender', 'amoled', 'fluent', 'aurora', 'minimal', 'vibrante'];
+    expect(BUILTIN_THEMES).toHaveLength(13);
+    expect(new Set(BUILTIN_THEMES.map((t) => t.id)).size).toBe(13);
     for (const id of ids) expect(THEME_BY_ID(id).id).toBe(id);
+    expect(THEME_BY_ID('minimal').name).toBe('Sereno');
+    expect(THEME_BY_ID('vibrante').style.buttons).toBe('pill');
     // Não são só cores: estilos e fontes variam entre temas.
     expect(new Set(BUILTIN_THEMES.map((t) => t.style.cards)).size).toBeGreaterThan(1);
     expect(new Set(BUILTIN_THEMES.map((t) => t.style.font)).size).toBeGreaterThan(1);
     expect(new Set(BUILTIN_THEMES.map((t) => t.style.buttons)).size).toBeGreaterThan(1);
+  });
+
+  it('aplica cor secundária, estilo de cartão e opacidade nos ajustes próprios', () => {
+    const theme = THEME_BY_ID('aurora');
+    const c = defaultCustomization();
+    c.appearance.overrideThemeStyle = true;
+    c.appearance.secondaryColor = '#0f8f9e';
+    c.appearance.cardStyle = 'glass';
+    c.appearance.surfaceOpacity = 0.8;
+    const vars = previewStyleVars(theme, c);
+    expect(vars['--accent-2']).toBe('#0f8f9e');
+    expect(vars['--card-blur']).toContain('blur(');
+    expect(vars['--card-bg']).toContain('80%');
+    // Sem override, vale a identidade do tema (não os ajustes próprios).
+    c.appearance.overrideThemeStyle = false;
+    const themed = previewStyleVars(THEME_BY_ID('glass'), c);
+    expect(themed['--card-bg']).not.toContain('80%');
+  });
+
+  it('calcula contraste e avisa quando o destaque fica fraco sobre o fundo', () => {
+    expect(contrastRatio('#000000', '#ffffff')).toBe(21);
+    expect(contrastRatio('não-é-cor', '#ffffff')).toBeNull();
+    expect(accentContrastHint('#e11d74', '#ffffff')).toBeNull();
+    expect(accentContrastHint('#fff7f2', '#ffffff')).toContain('Contraste');
   });
 
   it('gera variáveis CSS sem aplicar no documento e respeita override de destaque', () => {

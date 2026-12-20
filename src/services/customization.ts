@@ -90,6 +90,8 @@ export interface Customization {
   customThemes: ThemeDef[];
   appearance: {
     accentColor: string;
+    /** Cor de apoio (usada em destaques secundários quando os ajustes próprios estão ligados). */
+    secondaryColor: string;
     palettes: string | null;
     density: Density;
     fontSize: FontSize;
@@ -99,6 +101,10 @@ export interface Customization {
     shadow: ShadowStyle;
     borders: 'subtle' | 'normal' | 'strong';
     font: FontKey;
+    /** Estilo dos cartões quando "usar meus ajustes por cima do tema" está ligado. */
+    cardStyle: CardStyle;
+    /** 0.6–1: opacidade das superfícies dos cartões nos ajustes próprios. */
+    surfaceOpacity: number;
     /** Usar os ajustes de Aparência por cima do estilo do tema ativo. */
     overrideThemeStyle: boolean;
     animSpeed: AnimSpeed;
@@ -363,9 +369,23 @@ export const BUILTIN_THEMES: ThemeDef[] = [
     }),
   },
   {
-    id: 'minimal', name: 'Minimalista', description: 'Quase tudo branco/preto com a sua cor, linhas finas, cantos retos e zero sombra.',
+    id: 'minimal', name: 'Sereno', description: 'Minimalista e calmo: superfícies discretas, linhas finas, cantos retos e zero sombra.',
     mode: 'auto', tokens: {},
     style: style({ gradient: 'none', radius: 6, cards: 'flat', buttons: 'outline', icons: 'line', shadow: 'none', anim: 'normal' }),
+  },
+  {
+    id: 'vibrante', name: 'Vibrante', description: 'Paleta viva e expressiva: rosa-magenta, pêssego e violeta sobre papel quente, botões e títulos com personalidade.',
+    mode: 'light',
+    tokens: {
+      bg: '#fff7f2', elev: '#ffffff', elev2: '#fffcfa', muted: '#ffe7dc', subtle: '#fff3ec', inset: '#ffdccd',
+      text: '#2a1230', textMuted: '#6a4a6a', textSoft: '#8f6f8c', border: 'rgba(180, 52, 112, 0.18)', borderStrong: 'rgba(180, 52, 112, 0.36)',
+      accent: '#e11d74', accentContrast: '#ffffff', ok: '#0e9f7a', warn: '#c06a00', danger: '#cf2d4f', info: '#6d4bd8',
+    },
+    style: style({
+      font: 'rounded', headingFont: 'serif',
+      gradient: 'radial-gradient(680px 340px at 100% -10%, rgba(255, 159, 28, 0.22), transparent 62%), radial-gradient(520px 320px at 0% 0%, rgba(225, 29, 116, 0.14), transparent 60%), linear-gradient(180deg, #fff9f4, #fff1ea)',
+      radius: 20, cards: 'soft', buttons: 'pill', icons: 'bold', shadow: 'strong', anim: 'normal', transparency: 0.9, blur: 0,
+    }),
   },
 ];
 
@@ -462,9 +482,9 @@ export function defaultCustomization(): Customization {
   return {
     v: 1, activeThemeId: 'aurora', favoriteThemes: [], customThemes: [],
     appearance: {
-      accentColor: ACCENTS[0]!.hex, palettes: 'sage', density: 'comfortable', fontSize: 'normal',
+      accentColor: ACCENTS[0]!.hex, secondaryColor: '#3b6ea5', palettes: 'sage', density: 'comfortable', fontSize: 'normal',
       background: 'aurora', uiStyle: 'aurora', cornerRadius: 20, shadow: 'soft', borders: 'normal', font: 'inter',
-      overrideThemeStyle: false, animSpeed: 'normal',
+      cardStyle: 'soft', surfaceOpacity: 1, overrideThemeStyle: false, animSpeed: 'normal',
     },
     panels: DEFAULT_PANELS.map((p) => ({ ...p, order: [...p.order], hidden: [...p.hidden], sizes: {} })),
     activePanelId: 'padrao',
@@ -603,6 +623,9 @@ export function parseCustomization(raw: string | undefined | null, legacy: Recor
   ap.shadow = oneOf(a.shadow, ['none', 'soft', 'strong'] as const, ap.shadow);
   ap.borders = oneOf(a.borders, ['subtle', 'normal', 'strong'] as const, ap.borders);
   ap.font = oneOf(a.font, ['inter', 'rounded', 'serif', 'mono', 'humanist'] as const, ap.font);
+  if (isHexColor(a.secondaryColor)) ap.secondaryColor = normalizeAccent(String(a.secondaryColor));
+  ap.cardStyle = oneOf(a.cardStyle, ['soft', 'flat', 'glass', 'outline', 'sharp'] as const, ap.cardStyle);
+  ap.surfaceOpacity = typeof a.surfaceOpacity === 'number' && Number.isFinite(a.surfaceOpacity) ? Math.min(1, Math.max(0.6, a.surfaceOpacity)) : ap.surfaceOpacity;
   ap.overrideThemeStyle = bool(a.overrideThemeStyle, ap.overrideThemeStyle);
   ap.animSpeed = oneOf(a.animSpeed, ['off', 'slow', 'normal', 'fast'] as const, ap.animSpeed);
 
@@ -872,7 +895,7 @@ const DERIVED_VARS = [
   '--bg-elev-2', '--bg-muted', '--bg-subtle', '--bg-inset', '--text-soft', '--border', '--border-strong', '--ok', '--warn', '--danger', '--info',
   '--ev-class', '--ev-exam', '--ev-assignment', '--ev-appointment', '--ev-workout', '--ev-personal', '--chart-grid', '--glass-bg', '--glass-border', '--glass-shadow', '--hero-grad', '--ring-track',
   '--radius-card', '--radius-btn', '--radius-input', '--radius-modal', '--font-app', '--font-heading', '--shadow-xs', '--shadow', '--shadow-lg',
-  '--card-bg', '--card-border', '--card-shadow', '--card-blur', '--card-saturation', '--page-bg', '--page-wallpaper', '--page-gradient', '--input-bg', '--motion-speed', '--icon-stroke',
+  '--card-bg', '--card-border', '--card-shadow', '--card-blur', '--card-saturation', '--page-bg', '--page-wallpaper', '--page-gradient', '--input-bg', '--motion-speed', '--icon-stroke', '--accent-2',
 ];
 const clearBaseVars = ['--bg', '--bg-elev', '--bg-elev-2', '--bg-muted', '--bg-subtle', '--bg-inset', '--text', '--text-muted', '--text-soft', '--border', '--border-strong', '--accent-contrast', '--ok', '--warn', '--danger', '--info', '--ev-class', '--ev-exam', '--ev-assignment', '--ev-appointment', '--ev-workout', '--ev-personal', '--chart-grid'];
 
@@ -921,9 +944,10 @@ export function themeCssVars(theme: ThemeDef, c?: Customization): Record<string,
   const radius = override ? a!.cornerRadius : s.radius;
   const shadow = override ? a!.shadow : s.shadow;
   const font = override ? a!.font : s.font;
-  const cards = s.cards;
+  const cards = override ? (a!.cardStyle ?? s.cards) : s.cards;
   const anim = c?.behavior.reduceMotion ? 'off' : override && a!.animSpeed !== 'normal' ? a!.animSpeed : s.anim;
   const glass = cards === 'glass' || (hasTokens && s.blur > 0 && s.transparency < 0.8);
+  const blurPx = cards === 'glass' ? Math.max(10, s.blur) : s.blur;
   const elev = theme.tokens.elev ?? 'var(--bg-elev)';
   const radiusPx = cards === 'sharp' ? Math.min(radius, 8) : radius;
   vars['--radius-card'] = `${radiusPx}px`;
@@ -948,14 +972,44 @@ export function themeCssVars(theme: ThemeDef, c?: Customization): Record<string,
     vars['--card-border'] = theme.tokens.borderStrong ?? 'var(--border)';
     vars['--card-shadow'] = shadow === 'none' ? 'none' : shadowStrong;
   }
-  if (glass && s.blur > 0) {
-    vars['--card-blur'] = `blur(${Math.max(0, Math.min(24, s.blur))}px)`;
+  if (glass && blurPx > 0) {
+    vars['--card-blur'] = `blur(${Math.max(0, Math.min(24, blurPx))}px)`;
     vars['--card-saturation'] = '140%';
   }
+  if (override && a!.surfaceOpacity < 1) {
+    const base = vars['--card-bg'] ?? elev;
+    vars['--card-bg'] = `color-mix(in srgb, ${base} ${Math.round(a!.surfaceOpacity * 100)}%, transparent)`;
+  }
+  vars['--accent-2'] = override ? (a!.secondaryColor || '#3b6ea5') : (theme.tokens.info ?? a?.secondaryColor ?? '#3b6ea5');
   vars['--page-bg'] = theme.tokens.bg ?? 'var(--bg)';
   vars['--page-gradient'] = s.gradient && s.gradient !== 'aurora' ? s.gradient : 'none';
   vars['--page-wallpaper'] = s.wallpaper ? `url("${s.wallpaper}")` : 'none';
   return vars;
+}
+
+/** Razão de contraste WCAG entre duas cores HEX (null se alguma não for HEX). */
+export function contrastRatio(hexA: string, hexB: string): number | null {
+  if (!isHexColor(hexA) || !isHexColor(hexB)) return null;
+  const lum = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16);
+    const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const a = lum(hexA);
+  const b = lum(hexB);
+  const hi = Math.max(a, b);
+  const lo = Math.min(a, b);
+  return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
+}
+
+/** Aviso amigável quando o destaque fica fraco sobre o fundo do tema (não bloqueia). */
+export function accentContrastHint(accent: string, background: string): string | null {
+  const ratio = contrastRatio(accent, background);
+  if (ratio === null || ratio >= 3) return null;
+  return `Contraste ${ratio.toFixed(1)}:1 entre o destaque e o fundo — prefira um tom mais escuro/claro para textos e links ficarem legíveis (recomendado ≥ 3:1).`;
 }
 
 function pickContrast(hex: string): string {
@@ -1044,6 +1098,8 @@ export function assistantPermissionForCategory(category: string | undefined): st
 export function validateCustomization(c: Customization): string[] {
   const errors: string[] = [];
   if (!isHexColor(c.appearance.accentColor)) errors.push('A cor de destaque precisa estar no formato #RRGGBB.');
+  if (!isHexColor(c.appearance.secondaryColor)) errors.push('A cor secundária precisa estar no formato #RRGGBB.');
+  if (c.appearance.surfaceOpacity < 0.6 || c.appearance.surfaceOpacity > 1) errors.push('A opacidade das superfícies deve ficar entre 60% e 100%.');
   if (!THEME_BY_ID(c.activeThemeId, c.customThemes)) errors.push('Tema ativo inválido.');
   if (c.panels.length === 0) errors.push('Mantenha pelo menos um painel.');
   if (!c.panels.some((p) => p.id === c.activePanelId)) errors.push('Painel ativo inválido.');

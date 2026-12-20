@@ -11,6 +11,19 @@ describe('BrandMark', () => {
     expect(container.querySelector('svg')).toBeTruthy();
   });
 
+  it('não usa placa de fundo: símbolo transparente e ponto central adaptável ao tema', () => {
+    const { container } = render(<BrandMark />);
+    const mark = container.firstElementChild as HTMLElement;
+    // Sem quadrado escuro, raio ou sombra embutidos: o símbolo fica solto.
+    expect(mark.style.background).toBe('');
+    expect(mark.style.borderRadius).toBe('');
+    expect(mark.style.boxShadow).toBe('');
+    expect(mark.className).not.toContain('overflow-hidden');
+    expect(mark.querySelector('[fill="#0d1411"]')).toBeNull();
+    const circles = container.querySelectorAll('svg circle');
+    expect(circles[1]).toHaveAttribute('fill', 'var(--text)');
+  });
+
   it('mostra nome e assinatura quando há texto', () => {
     render(<BrandLogo name="Central de Rotina" subtitle="Organização pessoal" />);
     expect(screen.getByText('Central de Rotina')).toBeInTheDocument();

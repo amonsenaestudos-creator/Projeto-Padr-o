@@ -25,9 +25,23 @@ export function BootScreen({ stage = 0, slow = false }: { stage?: number; slow?:
       <div className="boot-inner">
         <BrandLogo size="md" subtitle="Organização pessoal" />
 
-        <p className="dash-overline mt-7">{dateLine}</p>
-        <h1 className="boot-title">Abrindo o seu dia</h1>
-        <p className="boot-status" role="status" aria-live="polite">{STATUS[current]}</p>
+        <div className="boot-heading">
+          <p className="dash-overline mt-7">{dateLine}</p>
+          <h1 className="boot-title">Abrindo o seu dia</h1>
+          <p className="boot-status" role="status" aria-live="polite">{STATUS[current]}</p>
+        </div>
+
+        <div
+          className="boot-progress"
+          role="progressbar"
+          aria-label="Etapa da abertura"
+          aria-valuemin={1}
+          aria-valuemax={STEPS.length}
+          aria-valuenow={current + 1}
+        >
+          <span style={{ width: `${((current + 1) / STEPS.length) * 100}%` }} />
+        </div>
+        <p className="boot-progress-label">Etapa {current + 1} de {STEPS.length} · só mostra o que já carregou</p>
 
         <ol className="boot-steps" aria-label="Etapas de abertura">
           {STEPS.map((step, index) => {

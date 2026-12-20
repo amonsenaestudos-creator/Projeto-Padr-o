@@ -45,9 +45,9 @@ export function AppLayout() {
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const location = useLocation();
   const isDashboard = location.pathname === '/';
-  const userName = useSettingsStore((s) => s.values.user_name || '');
-  const workspaceName = useSettingsStore((s) => s.values.workspace_name || 'Central de Rotina');
   const identity = parseIdentity(useSettingsStore((s) => s.values));
+  const userName = identity.name;
+  const workspaceName = identity.workspaceName || 'Central de Rotina';
   const hiddenRaw = useSettingsStore((s) => s.values.nav_hidden);
   const setSetting = useSettingsStore((s) => s.setSetting);
   const hiddenNav = parseHiddenNav(hiddenRaw);

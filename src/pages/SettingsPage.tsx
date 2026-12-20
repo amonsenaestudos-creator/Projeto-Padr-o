@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppStore, type ThemePreference } from '@/stores/appStore';
 import { ACCENTS, normalizeAccent } from '@/utils/accent';
@@ -12,6 +12,7 @@ import { ConnectionsSection } from '@/features/settings/ConnectionsSection';
 import { ComfortSection } from '@/features/settings/ComfortSection';
 import { IdentityCard } from '@/features/profile/IdentityCard';
 import { StorageMeter } from '@/components/StorageMeter';
+import { cleanName } from '@/services/identity';
 
 interface PrefForm {
   userName: string;
@@ -49,10 +50,15 @@ export function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Nome digitado aqui não pode ser apagado quando outra preferência (tema, identidade) é salva.
+  const nameDirty = useRef(false);
 
-  useEffect(() => { setForm(fromValues(values)); }, [values]);
+  useEffect(() => {
+    setForm((prev) => ({ ...fromValues(values), userName: nameDirty.current ? prev.userName : (values.user_name ?? '') }));
+  }, [values]);
 
   const update = <K extends keyof PrefForm>(key: K, value: PrefForm[K]) => {
+    if (key === 'userName') nameDirty.current = true;
     setForm((prev) => ({ ...prev, [key]: value }));
     setSaved(false);
     setError(null);
@@ -88,7 +94,9 @@ export function SettingsPage() {
     if (!Number.isFinite(autoDoneMinutes) || autoDoneMinutes < 0 || autoDoneMinutes > 1440) { setError('O tempo para conclusão automática deve estar entre 0 e 1440 minutos (24h).'); return; }
     setError(null); setSaving(true);
     try {
-      await setSetting('user_name', form.userName.trim().slice(0, 60));
+      await setSetting('user_name', cleanName(form.userName, 60));
+      await setSetting('profile_onboarded', 'true');
+      nameDirty.current = false;
       await setSetting('day_start', form.dayStart);
       await setSetting('sleep_time', form.sleepTime);
       await setSetting('academic_min_grade', String(grade));

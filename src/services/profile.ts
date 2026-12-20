@@ -196,6 +196,7 @@ export function exportProfile(input: {
 }
 
 export interface ParsedProfileExport {
+  name: string;
   nickname: string;
   bio: string;
   avatar: string;
@@ -223,6 +224,7 @@ export function parseProfileExport(raw: string): { ok: true; data: ParsedProfile
   return {
     ok: true,
     data: {
+      name: str(identity.name, 60),
       nickname: str(identity.nickname, NICKNAME_LIMIT),
       bio: str(identity.bio, BIO_LIMIT),
       avatar: str(identity.avatar, 24),

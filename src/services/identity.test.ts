@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyBackground, applyDensity, applyUiStyle, firstName, greetingFor, greetingLine, initialsFrom, normalizeAvatar, parseIdentity,
+  applyBackground, applyDensity, applyUiStyle, cleanName, firstName, greetingFor, greetingLine, initialsFrom, normalizeAvatar, parseIdentity,
 } from './identity';
 
 const morning = new Date(2026, 11, 19, 8, 0, 0);
@@ -48,6 +48,16 @@ describe('identidade · leitura das preferências', () => {
   it('cai no fundo aurora quando o valor é desconhecido', () => {
     expect(parseIdentity({ ui_bg: 'neon' }).background).toBe('aurora');
     expect(parseIdentity({}).workspaceName).toBe('');
+  });
+
+  it('limpa espaços repetidos e limita o tamanho dos nomes', () => {
+    expect(cleanName('  Ana   Paula  ')).toBe('Ana Paula');
+    expect(cleanName('x'.repeat(80), 60)).toHaveLength(60);
+    const identity = parseIdentity({ user_name: '  Ana   Paula  ', workspace_name: '   ', assistant_name: '  Bia  ' });
+    expect(identity.name).toBe('Ana Paula');
+    expect(identity.workspaceName).toBe('');
+    expect(identity.assistantName).toBe('Bia');
+    expect(greetingLine(identity, morning)).toBe('Bom dia, Ana');
   });
 
   it('aplica o fundo no elemento raiz', () => {

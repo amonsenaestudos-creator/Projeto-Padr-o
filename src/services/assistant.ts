@@ -7,6 +7,7 @@ import { isScheduledOn } from '@/services/habits';
 import { addDaysISO } from '@/services/smartPlanner';
 import { formatDateBR, todayISO } from '@/utils/date';
 import { categoryLabel } from '@/utils/labels';
+import { buildOrganizerBrief } from '@/services/organizer';
 
 /**
  * Cérebro do assistente e do captador rápido.
@@ -24,6 +25,7 @@ import { categoryLabel } from '@/utils/labels';
 export type AssistantIntent =
   | 'greeting'
   | 'priorities'
+  | 'organize'
   | 'overdue'
   | 'today'
   | 'tomorrow'
@@ -303,6 +305,7 @@ export function detectIntent(raw: string): AssistantIntent {
   if (ACTION_COMPLETE.test(q)) return 'complete_task';
   if (ACTION_POSTPONE.test(q)) return 'postpone_task';
   if (ACTION_CREATE.test(q)) return 'create_task';
+  if (/\b(?:organizar|organiza|arrumar|arruma|triagem|montar\s+o\s+dia|planejar)\b/.test(q)) return 'organize';
   if (/\b(?:como\s+(?:faco|usar|funciona)|o\s+que\s+voce\s+(?:faz|sabe)|ajuda|help|comandos)\b/.test(q)) return 'help';
   if (/\b(?:atrasad|vencid|esquec)/.test(q)) return 'overdue';
   if (/\b(?:nota|media|boletim|suap|unidade|avaliac)/.test(q) && !/trabalho/.test(q)) return 'grades';
@@ -694,6 +697,16 @@ export function answerQuestion(raw: string, snapshot: AssistantSnapshot): Assist
     case 'glowup':
       return reply('A área Glow Up organiza cortes de cabelo, formato do rosto, rotina de pele e próximos cuidados. Toque em Glow Up no menu para montar seu plano.');
 
+    case 'organize': {
+      const brief = buildOrganizerBrief(snapshot);
+      if (brief.suggestions.length === 0) {
+        return reply(`${brief.headline} Quando surgir algo novo, capture em “Capturar” ou peça “adicionar …”.`);
+      }
+      const lines = brief.suggestions.slice(0, 4).map((s, i) =>
+        `${i + 1}) ${s.title}: ${s.reason}${s.ask ? ` Se quiser, diga “${s.ask}”.` : ''}`);
+      return reply(`${brief.headline} ${lines.join(' ')} Nada foi alterado ainda: eu só ajo depois da sua confirmação.`);
+    }
+
     case 'priorities': {
       const ranked = pending
         .filter((t) => t.dueDate && t.dueDate <= addDaysISO(today, 1))
@@ -720,17 +733,48 @@ export function answerQuestion(raw: string, snapshot: AssistantSnapshot): Assist
     }
 
     case 'help':
-      return reply('Pergunte do seu jeito, eu leio só os dados deste aparelho. Exemplos: “o que tenho hoje?”, “e amanhã?”, “tarefas atrasadas”, “como estão minhas notas?”, “quanto gastei este mês?”. E dá para agir: “adicionar estudar matemática amanhã às 15h”, “concluir lavar louça”, “adiar resumo de biologia”.');
+      return reply('Pergunte do seu jeito, eu leio só os dados deste aparelho. Exemplos: “o que tenho hoje?”, “e amanhã?”, “organizar meu dia”, “tarefas atrasadas”, “como estão minhas notas?”, “quanto gastei este mês?”. E dá para agir: “adicionar estudar matemática amanhã às 15h”, “concluir lavar louça”, “adiar resumo de biologia”.');
 
     default: {
-      // Sem intenção clara: tenta encontrar uma tarefa parecida antes de desistir.
+      // Sem intenção clara: tenta achar uma tarefa parecida e depois procura no resto do acervo local.
       const guess = findTask(tasks, raw);
       if (guess) {
         return reply(`Não entendi se é pergunta ou ação. Se for sobre “${guess.title}” (${guess.dueDate ? formatDateBR(guess.dueDate) : 'sem prazo'}), posso concluir ou adiar. Se for uma tarefa nova, diga “adicionar ${raw.trim()}”.`, 'unknown');
       }
-      return reply('Ainda não peguei essa. Tente algo como “o que tenho hoje?”, “tarefas atrasadas”, “como estão minhas notas?” ou “adicionar pagar boleto amanhã”.', 'unknown');
+      const found = searchEverything(raw, snapshot);
+      if (found.length > 0) {
+        return reply(`Achei relacionado a isso: ${listOf(found, 5)} Para agir, diga “adicionar …”, “concluir …” ou “organizar meu dia”.`, 'unknown');
+      }
+      return reply('Ainda não peguei essa. Tente algo como “o que tenho hoje?”, “organizar meu dia”, “tarefas atrasadas”, “como estão minhas notas?” ou “adicionar pagar boleto amanhã”.', 'unknown');
     }
   }
+}
+
+/** Procura o assunto em tarefas, notas, projetos, trabalhos, disciplinas e eventos (só leitura). */
+export function searchEverything(raw: string, snapshot: AssistantSnapshot): string[] {
+  const STOP = new Set(['para', 'com', 'sem', 'uma', 'umas', 'uns', 'dos', 'das', 'que', 'por', 'sobre', 'meu', 'minha', 'meus', 'minhas', 'onde', 'esta', 'estao', 'tem', 'tenho']);
+  const tokens = normalize(raw).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w));
+  if (tokens.length === 0) return [];
+  const { tasks, notes, projects, assignments, subjects, events } = snapshot;
+  const candidates: Array<{ label: string; text: string; haystack: string }> = [
+    ...tasks.filter(isTaskPending).map((t) => ({ label: 'Tarefa', text: t.title, haystack: normalize(t.title) + ' ' + normalize((t as TaskWithSubtasks & { description?: string }).description ?? '') })),
+    ...notes.map((n) => ({ label: 'Nota', text: n.title || 'Sem título', haystack: normalize(`${n.title} ${n.content}`) })),
+    ...projects.filter((p) => p.status === 'active').map((p) => ({ label: 'Projeto', text: p.name, haystack: normalize(`${p.name} ${p.description ?? ''}`) })),
+    ...assignments.filter((a) => !isAssignmentDone(a)).map((a) => ({ label: 'Trabalho', text: a.title, haystack: normalize(a.title) })),
+    ...subjects.filter((s) => s.status !== 'archived').map((s) => ({ label: 'Disciplina', text: s.name, haystack: normalize(s.name) })),
+    ...events.map((e) => ({ label: 'Evento', text: e.title, haystack: normalize(`${e.title} ${e.location ?? ''}`) })),
+  ];
+  return candidates
+    .map((c) => {
+      const hits = tokens.filter((w) => c.haystack.includes(w));
+      const strong = hits.some((w) => w.length >= 4);
+      const exact = c.haystack.includes(tokens.join(' '));
+      return { c, score: hits.length + (strong ? 2 : 0) + (exact ? 2 : 0), hits: hits.length };
+    })
+    .filter((x) => x.hits > 0 && x.score >= 3)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5)
+    .map((x) => `${x.c.label}: “${x.c.text}”`);
 }
 
 /** Sugestões iniciais que mudam conforme o momento do usuário. */
@@ -738,9 +782,11 @@ export function suggestionsFor(snapshot: AssistantSnapshot): string[] {
   const today = snapshot.today ?? todayISO();
   const pending = snapshot.tasks.filter(isTaskPending);
   const overdue = pending.filter((t) => isTaskOverdue(t, today));
+  const brief = buildOrganizerBrief(snapshot);
   const base = ['O que tenho hoje?', 'E amanhã?', 'Como estão minhas notas?'];
   if (overdue.length > 0) base.unshift('Tarefas atrasadas');
+  if (brief.suggestions.length > 0) base.unshift('Organizar meu dia');
   if (pending.length > 0) base.push('O que priorizar agora?');
   base.push('Como está meu saldo?');
-  return base.slice(0, 5);
+  return [...new Set(base)].slice(0, 5);
 }

@@ -1,8 +1,8 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowDown, ArrowRight, ArrowUp, BellRing, BookHeart, BookOpen, BriefcaseBusiness, CalendarDays, Check, CircleAlert, Clock, CloudRain, CloudSun, Code2, Dumbbell,
-  ChevronDown, Compass, Eye, EyeOff, Flame, FolderKanban, Gamepad2, HeartPulse, Layers, ListChecks, Pencil, Plus, RotateCcw, Scissors, Target, TriangleAlert, Wallet,
+  ChevronDown, Compass, Eye, EyeOff, Flame, FolderKanban, Gamepad2, HeartPulse, Layers, ListChecks, Pencil, Plus, RotateCcw, Scissors, Sparkles, Target, TriangleAlert, Wallet,
 } from 'lucide-react';
 import { useTaskStore } from '@/stores/taskStore';
 import { useEventStore, addDays } from '@/stores/eventStore';
@@ -16,6 +16,8 @@ import { getBackupAge, type BackupAge } from '@/services/backup';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { listLeisure, listTransactions } from '@/services/life';
 import { describeParsed, parseTaskText } from '@/services/assistant';
+import { buildOrganizerBrief } from '@/services/organizer';
+import { uiFeedback } from '@/services/sound';
 import { SmartPlanCard } from '@/components/SmartPlanCard';
 import { getDashboardTasks } from '@/services/priorities';
 import { isAssignmentDone, isAssignmentOverdue } from '@/services/assignments';
@@ -35,6 +37,8 @@ import { LIFE_MODE_LABEL, parseLifeMode, type LifeMode } from '@/utils/menuPrefs
 import { parseCustomization, serializeCustomization } from '@/services/customization';
 import { categoryLabel } from '@/utils/labels';
 import type { TaskWithSubtasks } from '@/types';
+
+const CAPTURE_EXAMPLES = ['estudar matemática amanhã 15h', 'pagar boleto hoje', 'reunião sexta 10h'] as const;
 
 const eventTypeLabel: Record<string, string> = {
   class: 'Aula', exam: 'Prova', assignment: 'Trabalho', appointment: 'Compromisso', workout: 'Treino', personal: 'Pessoal', other: 'Evento',
@@ -190,6 +194,7 @@ export function DashboardPage() {
   const widgetStyle = (id: DashWidgetId): React.CSSProperties => ({ order: 2 + dashLayout.order.indexOf(id) });
   const widgetVisible = (id: DashWidgetId) => !dashLayout.hidden.includes(id);
   const [quickTitle, setQuickTitle] = useState('');
+  const captureInputRef = useRef<HTMLInputElement>(null);
   const [savingQuick, setSavingQuick] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
   const [habitBusy, setHabitBusy] = useState<string | null>(null);
@@ -201,6 +206,25 @@ export function DashboardPage() {
   const [backupAge, setBackupAge] = useState<BackupAge | null>(null);
 
   useEffect(() => { void getBackupAge().then(setBackupAge).catch(() => undefined); }, []);
+
+  // Atalho de teclado para focar a captura rápida da página (tecla C), sem
+  // atrapalhar quem está digitando. Ctrl+K continua sendo a paleta de comandos.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.toLowerCase() !== 'c') return;
+      const target = e.target as HTMLElement | null;
+      const typing = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
+      if (typing) return;
+      const el = captureInputRef.current;
+      if (!el) return;
+      e.preventDefault();
+      el.scrollIntoView({ block: 'center' });
+      el.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     const month = todayISO().slice(0, 7);
@@ -330,6 +354,10 @@ export function DashboardPage() {
         why: overdue.dueDate ? `Atrasada desde ${formatDateBR(overdue.dueDate)}. Concluir ou reagendar hoje tira isso da frente.` : 'Ficou para trás. Concluir ou reagendar hoje.',
         to: '/tarefas',
         tone: 'danger' as const,
+        kind: 'Tarefa atrasada',
+        meta: [overdue.dueTime ? `até ${overdue.dueTime.slice(0, 5)}` : '', overdue.estimatedMinutes ? `~${overdue.estimatedMinutes} min` : ''].filter(Boolean),
+        priority: overdue.priority,
+        task: overdue,
       };
     }
     const timed = dashboard.todayTasks
@@ -341,16 +369,27 @@ export function DashboardPage() {
         why: `Marcada para hoje às ${timed.dueTime?.slice(0, 5)}.${timed.estimatedMinutes ? ` Cerca de ${timed.estimatedMinutes} min.` : ''}`,
         to: '/tarefas',
         tone: 'warn' as const,
+        kind: 'Tarefa de hoje',
+        meta: [`hoje às ${timed.dueTime?.slice(0, 5)}`, timed.estimatedMinutes ? `~${timed.estimatedMinutes} min` : ''].filter(Boolean),
+        priority: timed.priority,
+        task: timed,
       };
     }
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const nextEvent = todayEvents.find((event) => event.startTime && toMin(event.startTime) >= nowMin);
     if (nextEvent) {
+      const startMin = toMin(nextEvent.startTime ?? '');
+      const endMin = nextEvent.endTime ? toMin(nextEvent.endTime) : null;
+      const minutes = endMin && endMin > startMin ? endMin - startMin : null;
       return {
         title: nextEvent.title,
         why: `Compromisso às ${nextEvent.startTime?.slice(0, 5)}${nextEvent.location ? `, em ${nextEvent.location}` : ''}.`,
         to: '/agenda',
         tone: 'info' as const,
+        kind: 'Compromisso',
+        meta: [nextEvent.startTime ? `às ${nextEvent.startTime.slice(0, 5)}` : '', minutes ? `~${minutes} min` : ''].filter(Boolean),
+        priority: undefined as string | undefined,
+        task: undefined as TaskWithSubtasks | undefined,
       };
     }
     const soon = assignments
@@ -362,6 +401,10 @@ export function DashboardPage() {
         why: `Entrega em ${formatDateBR(soon.dueDate!)}. Vale começar pela próxima etapa.`,
         to: '/trabalhos',
         tone: 'warn' as const,
+        kind: 'Entrega próxima',
+        meta: [`prazo ${formatDateBR(soon.dueDate!)}`, soon.priority === 'urgent' ? 'urgente' : soon.priority === 'high' ? 'prioridade alta' : ''].filter(Boolean),
+        priority: soon.priority,
+        task: undefined as TaskWithSubtasks | undefined,
       };
     }
     const pendingHabit = habits.filter((habit) => habit.active && isScheduledOn(habit, today))
@@ -372,6 +415,10 @@ export function DashboardPage() {
         why: 'Hábito programado para hoje e ainda não marcado.',
         to: '/habitos',
         tone: 'ok' as const,
+        kind: 'Hábito de hoje',
+        meta: ['pendente hoje'],
+        priority: undefined as string | undefined,
+        task: undefined as TaskWithSubtasks | undefined,
       };
     }
     const important = dashboard.priorities[0];
@@ -381,6 +428,10 @@ export function DashboardPage() {
         why: `Prioridade ${important.priority === 'urgent' ? 'urgente' : important.priority === 'high' ? 'alta' : 'do momento'}${important.dueDate ? `, prazo ${formatDateBR(important.dueDate)}` : ', sem prazo definido'}.`,
         to: '/tarefas',
         tone: 'info' as const,
+        kind: 'Prioridade',
+        meta: [important.dueTime ? `às ${important.dueTime.slice(0, 5)}` : '', important.estimatedMinutes ? `~${important.estimatedMinutes} min` : ''].filter(Boolean),
+        priority: important.priority,
+        task: important,
       };
     }
     return null;
@@ -491,11 +542,46 @@ export function DashboardPage() {
       });
       const when = describeParsed(parsed, today);
       setQuickTitle('');
+      uiFeedback('capture', useSettingsStore.getState().values);
       save.show(when ? `“${parsed.title}”, ${when}.` : 'Tarefa adicionada em Tarefas.', 'ok');
     } catch (err) {
       save.error(err, 'Não foi possível adicionar a tarefa. Tente de novo.');
     } finally {
       setSavingQuick(false);
+    }
+  };
+
+  const completeNextTask = async () => {
+    const task = nextStep?.task;
+    if (!task) return;
+    setBusyAction(true);
+    try {
+      await toggleTask(task.id);
+      uiFeedback('success', useSettingsStore.getState().values);
+      save.show(`“${task.title}” concluída.`, 'ok');
+    } catch (err) {
+      save.error(err, 'Não foi possível concluir agora.');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const postponeNextTask = async () => {
+    const task = nextStep?.task;
+    if (!task) return;
+    setBusyAction(true);
+    try {
+      await updateTask(task.id, {
+        title: task.title, description: task.description, dueDate: addDays(today, 1), dueTime: task.dueTime,
+        priority: task.priority, category: task.category, status: 'pending',
+        repeatRule: task.repeatRule, repeatDays: null, reminderMinutes: task.reminderMinutes,
+      });
+      uiFeedback('success', useSettingsStore.getState().values);
+      save.show(`“${task.title}” adiada para amanhã.`, 'ok');
+    } catch (err) {
+      save.error(err, 'Não foi possível adiar agora.');
+    } finally {
+      setBusyAction(false);
     }
   };
 
@@ -514,8 +600,22 @@ export function DashboardPage() {
   };
 
   const markHabit = async (habitId: string) => {
+    const before = habits.find((h) => h.id === habitId)?.logs.some((l) => l.completed && l.date === today) ?? false;
     setHabitBusy(habitId);
-    try { await toggleHabit(habitId, today); } finally { setHabitBusy(null); }
+    try {
+      await toggleHabit(habitId, today);
+      if (!before) uiFeedback('success', useSettingsStore.getState().values);
+    } finally { setHabitBusy(null); }
+  };
+
+  /** Sugestões do organizador local (só leitura; agir é sempre pelo assistente ou pela tela). */
+  const organizer = useMemo(() => buildOrganizerBrief({
+    tasks, events: allEvents, subjects: [], assignments, habits, notes: [], projects,
+    finance: [], goals: [], tracks: [], skills: [], leisure: [], journal: [], today,
+  }), [tasks, allEvents, assignments, habits, projects, today]);
+
+  const askAssistant = (text: string) => {
+    window.dispatchEvent(new CustomEvent('assistant:ask', { detail: text }));
   };
 
   return (
@@ -525,9 +625,7 @@ export function DashboardPage() {
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="dash-overline">{dateLabel} · {timeLabel}</p>
-            <h1 className="dash-greeting">
-              {greeting}{identity.name ? `, ${identity.name.trim().split(' ')[0]}` : ''}
-            </h1>
+            <h1 className="dash-greeting">{greeting}</h1>
             {identity.tagline && (
               <p className="dash-tagline hide-in-discreet mt-1.5 hidden text-[13px] text-[var(--text-soft)] sm:block">
                 “{identity.tagline}”
@@ -613,8 +711,18 @@ export function DashboardPage() {
           </Link>
           <button
             type="button"
+            className="btn-secondary !min-h-10 text-[13px]"
+            onClick={() => askAssistant('Organizar meu dia')}
+            aria-label="Abrir o assistente"
+          >
+            <Sparkles className="h-4 w-4" aria-hidden="true" /> Assistente
+          </button>
+          <button
+            type="button"
             className="btn-ghost !min-h-10 text-[13px]"
             onClick={() => window.dispatchEvent(new CustomEvent('quick-add:open'))}
+            aria-keyshortcuts="N"
+            title="Captura rápida (tecla N)"
           >
             <Plus className="h-4 w-4" aria-hidden="true" /> Capturar
           </button>
@@ -632,6 +740,59 @@ export function DashboardPage() {
           </button>
         </div>
       </header>
+
+      {/* ------------------------------ Captura rápida ------------------------ */}
+      {!isFresh && (
+        <section className="dash-capture" aria-label="Captura rápida">
+          <form className="dash-capture-row" onSubmit={(e) => { e.preventDefault(); void submitQuick(); }}>
+            <span className="dash-capture-icon" aria-hidden="true"><Sparkles className="h-4 w-4" /></span>
+            <input
+              ref={captureInputRef}
+              className="input dash-capture-input"
+              placeholder="O que você quer lembrar? Ex.: estudar matemática amanhã 15h, pagar boleto hoje, reunião sexta 10h…"
+              value={quickTitle}
+              onChange={(e) => setQuickTitle(e.target.value)}
+              aria-label="Captura rápida: descreva a tarefa"
+              aria-describedby="dash-capture-hint"
+              aria-keyshortcuts="C"
+              maxLength={120}
+              autoComplete="off"
+            />
+            <button
+              type="submit"
+              className="btn-primary shrink-0 !min-h-11 px-4 text-[13px]"
+              disabled={savingQuick || !quickTitle.trim()}
+              aria-label="Adicionar à lista de tarefas"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {savingQuick ? 'Salvando…' : 'Adicionar'}
+            </button>
+          </form>
+          <div id="dash-capture-hint" className="dash-capture-meta">
+            {quickTitle.trim() ? (
+              <p className="dash-capture-preview" aria-live="polite">
+                <span className="font-semibold text-[var(--text)]">Prévia:</span>{' '}
+                {describeParsed(parseTaskText(quickTitle, today), today) || 'a tarefa será adicionada para hoje.'}
+              </p>
+            ) : (
+              <p className="dash-capture-preview">Escreva do seu jeito: eu separo título, dia, hora, duração e prioridade. A tecla <kbd>C</kbd> foca este campo; <kbd>Ctrl</kbd>+<kbd>K</kbd> abre a paleta de comandos.</p>
+            )}
+            <div className="flex flex-wrap gap-1.5">
+              {CAPTURE_EXAMPLES.map((example) => (
+                <button
+                  key={example}
+                  type="button"
+                  className="chip !min-h-7 !px-2.5 !text-[11px]"
+                  onClick={() => { setQuickTitle(example); captureInputRef.current?.focus(); }}
+                >
+                  {example}
+                </button>
+              ))}
+            </div>
+          </div>
+          <StatusMessage className="mt-2" message={save.message} tone={save.tone} />
+        </section>
+      )}
 
       {showReturning && (
         <section aria-label="Bem-vindo de volta" className="rounded-[14px] border border-[var(--border)] bg-[var(--bg-subtle)] p-4">
@@ -671,20 +832,103 @@ export function DashboardPage() {
       )}
 
       {nextStep && !isFresh && (
-        <section className="dash-next" aria-label="Próximo passo">
-          <p className="dash-overline">Próximo passo</p>
-          <div className="mt-1.5 flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 items-start gap-2.5">
-              <Compass className="mt-1 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-              <div className="min-w-0">
-                <h2 className="dash-next-title">{nextStep.title}</h2>
-                <p className="dash-next-reason">{nextStep.why}</p>
-              </div>
+        <section className="dash-next" data-tone={nextStep.tone} aria-label="Próxima atividade recomendada">
+          <div className="dash-next-main">
+            <div className="min-w-0">
+              <p className="dash-overline inline-flex items-center gap-1.5">
+                <span className="dash-next-dot" aria-hidden="true" />
+                Próxima atividade · {nextStep.kind}
+              </p>
+              <h2 className="dash-next-title">{nextStep.title}</h2>
+              {nextStep.meta.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {nextStep.meta.map((item) => (
+                    <span key={item} className="badge badge-neutral">{item}</span>
+                  ))}
+                  {nextStep.priority === 'urgent' && <span className="badge badge-danger">Urgente</span>}
+                  {nextStep.priority === 'high' && <span className="badge badge-warn">Prioridade alta</span>}
+                </div>
+              )}
+              <p className="dash-next-reason">{nextStep.why}</p>
             </div>
-            <Link to={nextStep.to} className="btn-primary !min-h-9 shrink-0 !px-3 !text-xs">
-              Abrir <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
+            <span className="dash-next-arrow" aria-hidden="true"><ArrowRight className="h-5 w-5" /></span>
           </div>
+          <div className="dash-next-actions">
+            {nextStep.task ? (
+              <>
+                <button type="button" className="btn-primary !min-h-10 shrink-0 !px-4 !text-[13px]" disabled={busyAction} onClick={() => void completeNextTask()}>
+                  <Check className="h-4 w-4" aria-hidden="true" /> Concluir
+                </button>
+                <button type="button" className="btn-secondary !min-h-10 !px-3 !text-xs" disabled={busyAction} onClick={() => void postponeNextTask()}>
+                  Adiar para amanhã
+                </button>
+                <Link to={nextStep.to} className="btn-ghost !min-h-10 !px-3 !text-xs">
+                  Abrir <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </>
+            ) : (
+              <Link to={nextStep.to} className="btn-primary !min-h-10 shrink-0 !px-4 !text-[13px]">
+                {nextStep.kind === 'Compromisso' ? 'Ver na agenda' : nextStep.kind === 'Hábito de hoje' ? 'Registrar hábito' : nextStep.kind === 'Entrega próxima' ? 'Abrir trabalho' : 'Abrir e resolver'}
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            )}
+            {nextStep.kind === 'Compromisso' && !nextStep.task && (
+              <button type="button" className="btn-secondary !min-h-10 !px-3 !text-xs" onClick={() => askAssistant(`o que tenho hoje`)}>
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Perguntar ao assistente
+              </button>
+            )}
+            {nextStep.kind === 'Tarefa atrasada' && !nextStep.task && (
+              <button type="button" className="btn-secondary !min-h-10 !px-3 !text-xs" onClick={() => askAssistant(`organizar meu dia`)}>
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Como resolver
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {!isFresh && organizer.suggestions.length > 0 && (
+        <section className="organize-card" aria-label="Organizador do dia">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="dash-overline">Organizador do dia</p>
+              <p className="mt-1 text-[13px] font-medium leading-5">{organizer.headline}</p>
+              <p className="mt-0.5 text-[11.5px] leading-4 text-[var(--text-muted)]">
+                Sugestões calculadas com os seus dados daqui. Nada muda sem você confirmar.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn-secondary !min-h-9 shrink-0 !px-3 !text-xs"
+              onClick={() => askAssistant('Organizar meu dia')}
+            >
+              <Compass className="h-3.5 w-3.5" aria-hidden="true" /> Pedir ao assistente
+            </button>
+          </div>
+          <ul className="organize-list mt-3">
+            {organizer.suggestions.slice(0, 3).map((item) => (
+              <li key={item.id} className="organize-item" data-tone={item.tone}>
+                <span className="organize-dot" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[12.5px] font-medium">{item.title}</p>
+                  <p className="text-[11.5px] leading-4 text-[var(--text-muted)]">{item.reason}</p>
+                </div>
+                {item.ask ? (
+                  <button
+                    type="button"
+                    className="chip !min-h-7 shrink-0 !px-2.5 !text-[11px]"
+                    onClick={() => askAssistant(item.ask!)}
+                    aria-label={`Pedir ao assistente: ${item.ask}`}
+                  >
+                    <Sparkles className="h-3 w-3" aria-hidden="true" /> Pedir
+                  </button>
+                ) : (
+                  <Link to={item.to} className="shrink-0 text-[11.5px] font-medium text-[var(--accent)] hover:underline">
+                    Abrir
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -926,7 +1170,10 @@ export function DashboardPage() {
                   disabled={busyAction}
                   onClick={async () => {
                     setBusyAction(true);
-                    try { await toggleTask(focus.id); } finally { setBusyAction(false); }
+                    try {
+                      await toggleTask(focus.id);
+                      uiFeedback('success', useSettingsStore.getState().values);
+                    } finally { setBusyAction(false); }
                   }}
                 >
                   <Check className="h-4 w-4" aria-hidden="true" /> Concluir
@@ -942,28 +1189,10 @@ export function DashboardPage() {
               <p className="mt-1.5 max-w-lg text-[13px] leading-5 text-[var(--text-muted)]">
                 {dashboard.totalTodayCount > 0
                   ? 'As tarefas de hoje já foram concluídas. Você pode adiantar algo ou simplesmente descansar.'
-                  : 'Adicione uma tarefa abaixo e a mais importante do momento aparece aqui.'}
+                  : 'Use a captura rápida acima e a mais importante do momento aparece aqui.'}
               </p>
             </>
           )}
-
-          <div className="mt-3.5 border-t border-[var(--border)] pt-3">
-            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void submitQuick(); }}>
-              <input
-                className="input !min-h-10 min-w-0 flex-1 text-[14px]"
-                placeholder="Ex.: estudar matemática amanhã 15h"
-                value={quickTitle}
-                onChange={(e) => setQuickTitle(e.target.value)}
-                aria-label="Título da nova tarefa"
-                maxLength={120}
-              />
-              <button type="submit" className="btn-primary shrink-0 !min-h-10 px-3" disabled={savingQuick || !quickTitle.trim()} aria-label="Adicionar tarefa">
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Adicionar</span>
-              </button>
-            </form>
-            <StatusMessage className="mt-1.5" message={save.message} tone={save.tone} />
-          </div>
         </section>
       )}
 
@@ -997,26 +1226,32 @@ export function DashboardPage() {
                     return (
                       <li
                         key={entry.key}
+                        data-state={isNow ? 'now' : entry.status === 'done' ? 'done' : isPast ? 'past' : 'future'}
+                        aria-current={isNow ? 'time' : undefined}
                         className={cn(
-                          'grid grid-cols-[44px_16px_1fr] items-start gap-2 rounded-[10px] py-2 transition-colors',
-                          isNow && '-mx-2 bg-[var(--accent-soft)] px-2',
-                          isPast && !isNow && 'opacity-55',
+                          'timeline-row grid grid-cols-[48px_16px_1fr] items-start gap-2 rounded-[12px] py-2.5 transition-colors',
+                          isNow && 'timeline-row-now',
                         )}
                       >
-                        <div className="pt-0.5 text-[11.5px] font-semibold tabular text-[var(--text-muted)]">
+                        <div className="timeline-time pt-0.5 text-[11.5px] font-semibold tabular">
                           {entry.start >= 24 * 60 ? 'Dia' : fmtMin(entry.start)}
                         </div>
                         <div className="flex flex-col items-center pt-1">
                           <span
-                            className={cn('h-2 w-2 rounded-full', isNow && 'ring-4 ring-[var(--accent-soft)]')}
-                            style={{ background: entry.tone === 'routine' ? 'var(--accent)' : 'var(--info)' }}
+                            className={cn(
+                              'timeline-dot flex h-3 w-3 items-center justify-center rounded-full',
+                              entry.tone === 'routine' && 'timeline-dot-routine',
+                            )}
+                            style={{ background: entry.status === 'done' ? 'var(--ok)' : entry.tone === 'routine' ? 'var(--accent)' : 'var(--info)' }}
                             aria-hidden="true"
-                          />
-                          {idx < Math.min(timeline.length, timelineLimit) - 1 && <span className="mt-1 h-full min-h-[22px] w-px flex-1 bg-[var(--border)]" aria-hidden="true" />}
+                          >
+                            {entry.status === 'done' && <Check className="h-2 w-2 text-[var(--accent-contrast)]" strokeWidth={3} />}
+                          </span>
+                          {idx < Math.min(timeline.length, timelineLimit) - 1 && <span className="timeline-line mt-1 w-px flex-1 bg-[var(--border)]" aria-hidden="true" />}
                         </div>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <p className={cn('truncate text-[13px] font-medium', isNow && 'text-[var(--accent)]')}>{entry.title}</p>
+                            <p className={cn('truncate text-[13px] font-medium', isNow && 'text-[var(--accent)]', entry.status === 'done' && 'timeline-title-done')}>{entry.title}</p>
                             {isNow && <span className="badge badge-ok">Agora</span>}
                             {entry.tone === 'routine' && statusLabel && (
                               <span className={cn('badge', entry.status === 'done' ? 'badge-ok' : entry.status === 'skipped' ? 'badge-neutral' : 'badge-warn')}>{statusLabel}</span>

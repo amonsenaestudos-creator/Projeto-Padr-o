@@ -17,6 +17,9 @@ from pathlib import Path
 INK = (13, 20, 17)
 ACCENT = (125, 219, 180)
 LIGHT = (241, 247, 244)
+# Versão clara do símbolo para o favicon transparente (combina com o icon.svg).
+FAVICON_ACCENT = (31, 138, 103)
+FAVICON_INK = (13, 20, 17)
 
 CX, CY = 32.0, 34.0
 RING_R = 18.2
@@ -35,41 +38,59 @@ def dist_segment(px: float, py: float, ax: float, ay: float, bx: float, by: floa
     return math.hypot(px - (ax + t * vx), py - (ay + t * vy))
 
 
-def sample(x: float, y: float) -> tuple[int, int, int]:
-    """Cor do desenho em coordenadas 0..64 (espaço do SVG)."""
+def sample(x: float, y: float, transparent: bool = False) -> tuple[int, int, int] | None:
+    """Cor do desenho em coordenadas 0..64 (espaço do SVG).
+
+    Com transparent=True o fundo não é pintado (None); anel e ponteiro usam
+    a cor de destaque do tema claro do icon.svg.
+    """
+    accent = FAVICON_ACCENT if transparent else ACCENT
+    ink = FAVICON_INK if transparent else INK
     # Marcas (anel, ponteiro e pontos) em relação ao centro.
     dx, dy = x - CX, y - CY
     d = math.hypot(dx, dy)
     if d <= DOT_R:
-        return LIGHT
+        # No favicon transparente o ponto central usa a tinta escura; o SVG
+        # original troca de cor sozinho conforme o esquema claro/escuro.
+        return ink if transparent else LIGHT
     if math.hypot(x - HAND_END[0], y - HAND_END[1]) <= DOT_R:
-        return ACCENT
+        return accent
     if dist_segment(x, y, CX, CY, *HAND_END) <= HAND_W / 2:
-        return ACCENT
+        return accent
     if abs(d - RING_R) <= RING_W / 2:
         angle = math.degrees(math.atan2(dy, dx)) % 360.0
         if angle <= VISIBLE_DEG:
-            return ACCENT
-    return INK
+            return accent
+    return None if transparent else ink
 
 
-def render(size: int, supesample: int = 3) -> bytes:
+def render(size: int, supesample: int = 3, transparent: bool = False) -> bytes:
     scale = 64.0 / size
     rows = []
     for py in range(size):
         row = bytearray()
         for px in range(size):
-            r = g = b = 0
+            r = g = b = a = 0
             for sy in range(supesample):
                 for sx in range(supesample):
                     x = (px + (sx + 0.5) / supesample) * scale
                     y = (py + (sy + 0.5) / supesample) * scale
-                    cr, cg, cb = sample(x, y)
+                    color = sample(x, y, transparent)
+                    if color is None:
+                        continue
+                    cr, cg, cb = color
                     r += cr
                     g += cg
                     b += cb
+                    a += 1
             n = supesample * supesample
-            row += bytes((r // n, g // n, b // n, 255))
+            if a == 0:
+                row += bytes((0, 0, 0, 0))
+            elif not transparent:
+                row += bytes((r // n, g // n, b // n, 255))
+            else:
+                # Média apenas dos pixels cobertos: evita franja escura nas bordas.
+                row += bytes((round(r / a), round(g / a), round(b / a), round(255 * a / n)))
         rows.append(bytes(row))
     raw = b"".join(b"\x00" + row for row in rows)
 
@@ -82,9 +103,16 @@ def render(size: int, supesample: int = 3) -> bytes:
 
 def main() -> None:
     out = Path(__file__).resolve().parent.parent / "public"
-    for name, size, ss in (("favicon-32.png", 32, 4), ("icon-180.png", 180, 3), ("icon-192.png", 192, 3), ("icon-512.png", 512, 2)):
-        (out / name).write_bytes(render(size, ss))
-        print(f"{name}: {size}x{size}")
+    # favicon-32: símbolo solto, com transparência real (igual ao icon.svg).
+    # 180/192/512: ícones de instalação PWA, que podem manter o fundo próprio.
+    for name, size, ss, transparent in (
+        ("favicon-32.png", 32, 4, True),
+        ("icon-180.png", 180, 3, False),
+        ("icon-192.png", 192, 3, False),
+        ("icon-512.png", 512, 2, False),
+    ):
+        (out / name).write_bytes(render(size, ss, transparent))
+        print(f"{name}: {size}x{size} ({'transparente' if transparent else 'ícone de instalação'})")
 
 
 if __name__ == "__main__":

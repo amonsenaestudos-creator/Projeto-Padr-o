@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TaskWithSubtasks } from '@/types';
 import {
   answerQuestion, describeParsed, detectIntent, findTask, humanDate, parseTaskText, planAssistantTurn, resolveTaskTarget,
-  actionTarget, type AssistantSnapshot,
+  searchEverything, suggestionsFor, actionTarget, type AssistantSnapshot,
 } from './assistant';
 
 const TODAY = '2026-03-10'; // terça-feira
@@ -181,6 +181,48 @@ describe('answerQuestion', () => {
     const reply = answerQuestion('o que priorizar agora?', snapshot);
     expect(reply.text).toContain('Estudar para a prova');
     expect(reply.text).toMatch(/para hoje|prioridade alta/);
+  });
+
+  it('organiza o dia em sugestões com motivo, sem alterar nada', () => {
+    const snapshot: AssistantSnapshot = {
+      ...emptySnapshot,
+      tasks: [
+        task({ id: 'o', title: 'Entregar relatório', dueDate: '2026-03-08' }),
+        task({ id: 'h', title: 'Estudar cálculo', dueTime: '18:00' }),
+      ],
+    };
+    expect(detectIntent('organizar meu dia')).toBe('organize');
+    expect(detectIntent('planejar')).toBe('organize');
+    const reply = answerQuestion('me ajuda a organizar o dia?', snapshot);
+    expect(reply.intent).toBe('organize');
+    expect(reply.text).toContain('Entregar relatório');
+    expect(reply.text).toContain('atrasada');
+    expect(reply.text).toContain('Nada foi alterado');
+    expect(snapshot.tasks[0]!.status).toBe('pending');
+  });
+
+  it('procura em notas, projetos e disciplinas quando não é uma tarefa', () => {
+    const snapshot: AssistantSnapshot = {
+      ...emptySnapshot,
+      notes: [{ id: 'n1', title: 'Idéias de presente', content: 'sugestões para a vó', category: 'pessoal', tags: [], pinned: false, createdAt: TODAY, updatedAt: TODAY }],
+      projects: [{
+        id: 'p1', name: 'Horta em casa', description: '', status: 'active', color: '#000', icon: 'leaf',
+        startDate: null, dueDate: null, createdAt: TODAY, updatedAt: TODAY, steps: [], tasks: [],
+      } as unknown as AssistantSnapshot['projects'][number]],
+    };
+    const found = searchEverything('presente', snapshot);
+    expect(found.some((item) => item.includes('Idéias de presente'))).toBe(true);
+    const reply = answerQuestion('presente para a vó', snapshot);
+    expect(reply.intent).toBe('unknown');
+    expect(reply.text).toContain('Idéias de presente');
+  });
+
+  it('sugere organizar o dia quando há pendências', () => {
+    const snapshot: AssistantSnapshot = { ...emptySnapshot, tasks: [task({ id: 'x', title: 'Lavar louça' })] };
+    const chips = suggestionsFor(snapshot);
+    expect(chips[0]).toBe('Organizar meu dia');
+    expect(chips.length).toBeLessThanOrEqual(5);
+    expect(suggestionsFor(emptySnapshot)).not.toContain('Organizar meu dia');
   });
 
   it('reconhece comandos de ação mesmo sem alvo (para pedir esclarecimento)', () => {

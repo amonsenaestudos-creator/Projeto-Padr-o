@@ -80,17 +80,22 @@ export const DENSITIES: Array<{ value: Density; label: string; description: stri
 
 const DEFAULT_AVATAR: AvatarKey = 'leaf';
 
+/** Limpa espaços extras e limita o tamanho, sem mudar maiúsculas nem acentos. */
+export function cleanName(value: string | undefined | null, max = 60): string {
+  return (value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
 export function parseIdentity(values: Record<string, string | undefined>): Identity {
   const tone = values.greeting_tone;
   const density = values.ui_density;
   return {
-    name: (values.user_name ?? '').trim(),
-    workspaceName: (values.workspace_name ?? '').trim().slice(0, 40),
-    assistantName: (values.assistant_name ?? '').trim().slice(0, 24),
+    name: cleanName(values.user_name, 60),
+    workspaceName: cleanName(values.workspace_name, 40),
+    assistantName: cleanName(values.assistant_name, 24),
     background: values.ui_bg === 'plain' || values.ui_bg === 'grid' ? values.ui_bg : 'aurora',
     avatar: normalizeAvatar(values.user_avatar) || DEFAULT_AVATAR,
     tone: tone === 'direto' || tone === 'leve' ? tone : 'auto',
-    tagline: (values.user_tagline ?? '').trim(),
+    tagline: cleanName(values.user_tagline, 80),
     density: density === 'compact' ? 'compact' : 'comfortable',
     style: values.ui_style === 'calm' ? 'calm' : 'aurora',
     onboarded: values.profile_onboarded === 'true',

@@ -23,8 +23,6 @@
         --boot-soft: #6d7783;
         --boot-border: rgba(16, 22, 26, .12);
         --boot-accent: #1f8a67;
-        --boot-tile: #10161a;
-        --boot-contrast: #f3f5f3;
       }
       @media (prefers-color-scheme: dark) {
         :root {
@@ -34,8 +32,6 @@
           --boot-soft: #828d9a;
           --boot-border: rgba(255, 255, 255, .1);
           --boot-accent: #74d3ae;
-          --boot-tile: #eef1f4;
-          --boot-contrast: #090b0e;
         }
       }
       body { margin: 0; background: var(--boot-bg); color: var(--boot-text); }
@@ -49,7 +45,7 @@
       .boot-static-inner { width: 100%; max-width: 420px; }
       .boot-static-brand { display: flex; align-items: center; gap: 10px; }
       .boot-static-mark {
-        width: 38px; height: 38px; border-radius: 11px; background: var(--boot-tile);
+        width: 38px; height: 38px; background: transparent;
         display: grid; place-items: center; flex: none;
       }
       .boot-static-name { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
@@ -85,7 +81,7 @@
               <svg viewBox="0 0 40 40" width="38" height="38" fill="none">
                 <circle cx="20" cy="21" r="11.4" stroke="var(--boot-accent)" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="54.8 17.4"/>
                 <path d="M20 21 28.1 12.9" stroke="var(--boot-accent)" stroke-width="3" stroke-linecap="round"/>
-                <circle cx="20" cy="21" r="2.5" fill="var(--boot-contrast)"/>
+                <circle cx="20" cy="21" r="2.5" fill="var(--boot-text)"/>
                 <circle cx="28.1" cy="12.9" r="2.5" fill="var(--boot-accent)"/>
               </svg>
             </span>

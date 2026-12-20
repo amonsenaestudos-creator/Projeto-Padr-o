@@ -221,6 +221,21 @@ export function MusicPage() {
         </p>
       )}
 
+      <section className="music-summary" aria-label="Resumo da música">
+        <div className="music-stat">
+          <span className="music-stat-icon"><Disc3 className="h-4 w-4" aria-hidden="true" /></span>
+          <span><strong>{playlists.length}</strong> playlist{playlists.length === 1 ? '' : 's'}</span>
+        </div>
+        <div className="music-stat">
+          <span className="music-stat-icon"><Headphones className="h-4 w-4" aria-hidden="true" /></span>
+          <span><strong>{playlists.reduce((sum, item) => sum + item.trackCount, 0)}</strong> faixa{playlists.reduce((sum, item) => sum + item.trackCount, 0) === 1 ? '' : 's'} organizada{playlists.reduce((sum, item) => sum + item.trackCount, 0) === 1 ? '' : 's'}</span>
+        </div>
+        <div className="music-stat">
+          <span className="music-stat-icon"><Star className="h-4 w-4" aria-hidden="true" /></span>
+          <span><strong>{favorites.length}</strong> favorita{favorites.length === 1 ? '' : 's'}</span>
+        </div>
+      </section>
+
       <section className="card flex flex-col gap-2 border-[color-mix(in_srgb,var(--accent)_22%,var(--border))] p-4 sm:flex-row sm:items-center">
         <Info className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
         <p className="text-[12.5px] leading-5 text-[var(--text-muted)]">
@@ -347,14 +362,21 @@ export function MusicPage() {
             </div>
           ) : (
             <>
-              <section className="card p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
+              <section className="card overflow-hidden p-0">
+                <div className="music-playlist-head">
+                  {coverUrls[selected.id] ? (
+                    <img src={coverUrls[selected.id]} alt="" className="h-[68px] w-[68px] shrink-0 rounded-[14px] object-cover shadow-[var(--shadow)]" />
+                  ) : (
+                    <span className="music-cover-fallback" aria-hidden="true"><Disc3 className="h-7 w-7" /></span>
+                  )}
+                  <div className="min-w-0 flex-1">
                     <span className="badge badge-neutral">{contextLabel(selected.context)}</span>
-                    <h2 className="mt-2 text-lg font-semibold leading-6">{selected.name}</h2>
-                    {selected.description && <p className="mt-1 max-w-[60ch] text-[12.5px] leading-5 text-[var(--text-muted)]">{selected.description}</p>}
+                    <h2 className="mt-1.5 text-lg font-semibold leading-6">{selected.name}</h2>
+                    {selected.description
+                      ? <p className="mt-1 max-w-[60ch] text-[12.5px] leading-5 text-[var(--text-muted)]">{selected.description}</p>
+                      : <p className="mt-1 text-[11.5px] text-[var(--text-soft)]">Playlist deste aparelho · o player oficial abre ao tocar.</p>}
                   </div>
-                  <div className="flex shrink-0 gap-1.5">
+                  <div className="flex shrink-0 gap-1.5 self-start">
                     <button className="icon-btn !h-8 !w-8" onClick={() => openEdit(selected)} aria-label={`Editar ${selected.name}`} title="Editar playlist">
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -369,7 +391,9 @@ export function MusicPage() {
                   </div>
                 </div>
 
-                <form onSubmit={(e) => void add(e)} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_1.2fr_auto]">
+                <div className="border-t border-[var(--border)] p-4 pt-3">
+                <p className="label !mb-0">Adicionar faixa</p>
+                <form onSubmit={(e) => void add(e)} className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_1.2fr_auto]">
                   <input className="input" placeholder="Faixa" value={trackTitle} maxLength={120} aria-label="Nome da faixa" onChange={(e) => setTrackTitle(e.target.value)} />
                   <input className="input" placeholder="Artista (opcional)" value={trackArtist} maxLength={80} aria-label="Artista" onChange={(e) => setTrackArtist(e.target.value)} />
                   <input className="input" placeholder="Cole o link" value={trackUrl} maxLength={500} aria-label="Link da faixa" onChange={(e) => setTrackUrl(e.target.value)} />
@@ -380,16 +404,21 @@ export function MusicPage() {
                     {embedUrl(trackUrl) ? 'Link reconhecido: dá para tocar aqui mesmo.' : 'Sem player embutido: o botão abre o link original.'}
                   </p>
                 )}
+                </div>
               </section>
 
               {playing && (
-                <section className="card overflow-hidden p-0">
-                  <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-2.5">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{playing.title}</p>
-                      <p className="truncate text-[11.5px] text-[var(--text-muted)]">
-                        {playing.artist || MUSIC_SOURCE_PT[playing.source]}
-                      </p>
+                <section className="card overflow-hidden p-0" aria-label="Tocando agora">
+                  <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="music-eq" aria-hidden="true"><i /><i /><i /></span>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">Tocando agora</p>
+                        <p className="truncate text-sm font-medium">{playing.title}</p>
+                        <p className="truncate text-[11.5px] text-[var(--text-muted)]">
+                          {playing.artist || MUSIC_SOURCE_PT[playing.source]}
+                        </p>
+                      </div>
                     </div>
                     <button className="btn-secondary !min-h-8 !px-3 !text-xs" onClick={() => setPlayingId(null)}>
                       <Pause className="h-3.5 w-3.5" aria-hidden="true" /> Fechar player
@@ -434,6 +463,11 @@ export function MusicPage() {
                 >
                   <Star className={cn('h-3.5 w-3.5', onlyFavorites && 'fill-current')} aria-hidden="true" /> Favoritas
                 </button>
+                {tracks.length > 0 && (
+                  <span className="shrink-0 text-[11.5px] text-[var(--text-soft)]" aria-live="polite">
+                    {visibleTracks.length}/{tracks.length}
+                  </span>
+                )}
               </div>
 
               {tracks.length === 0 ? (
@@ -449,7 +483,7 @@ export function MusicPage() {
                   {visibleTracks.map((track) => {
                     const canEmbed = Boolean(embedUrl(track.url));
                     return (
-                      <li key={track.id} className="card flex items-center gap-2 p-2.5">
+                      <li key={track.id} className={cn('music-track', playingId === track.id && 'music-track-playing')}>
                         <button
                           type="button"
                           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] disabled:opacity-40"
@@ -518,11 +552,11 @@ export function MusicPage() {
       {history.length > 0 && (
         <section className="card p-4">
           <h2 className="section-title">Ouvido recentemente</h2>
-          <ul className="space-y-1">
+          <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
             {history.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-2 text-[12px]">
+              <li key={item.id} className="flex items-center justify-between gap-2 rounded-[11px] border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-[12px]">
                 <span className="min-w-0 truncate">{item.title}{item.artist ? <span className="text-[var(--text-muted)]"> · {item.artist}</span> : null}</span>
-                <span className="shrink-0 text-[10.5px] text-[var(--text-soft)]">{item.playlistName}</span>
+                <span className="shrink-0 rounded-full bg-[var(--bg-muted)] px-2 py-0.5 text-[10.5px] text-[var(--text-muted)]">{item.playlistName}</span>
               </li>
             ))}
           </ul>
