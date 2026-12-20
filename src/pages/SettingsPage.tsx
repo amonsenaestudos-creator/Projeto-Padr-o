@@ -188,7 +188,7 @@ export function SettingsPage() {
           {backupDone && <p className="mt-3 text-sm text-[var(--text-muted)]" role="status">{backupDone}</p>}
           <StorageMeter />
           <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">
-            O backup completo inclui tarefas, trabalhos, disciplinas e notas, agenda, hábitos, rotinas e registros, treinos, cargas por exercício, histórico de cortes, anotações, alarmes, plano do dia e preferências. Fotos do Glow Up, capas de música e arquivos da Biblioteca ficam no IndexedDB do aparelho e não entram no JSON — eles precisam ser guardados à parte. A importação com prévia e confirmação fica em <Link to="/dados" className="font-medium text-[var(--accent)] hover:underline">Dados &amp; IA</Link>.
+            O backup completo inclui tarefas, trabalhos, disciplinas e notas, agenda, hábitos, rotinas e registros, treinos, cargas por exercício, histórico de cortes, anotações, alarmes, plano do dia e preferências. Fotos do Glow Up, capas de música e arquivos da Biblioteca ficam no IndexedDB do aparelho e não entram no JSON, eles precisam ser guardados à parte. A importação com prévia e confirmação fica em <Link to="/dados" className="font-medium text-[var(--accent)] hover:underline">Dados &amp; IA</Link>.
           </p>
         </section>
 

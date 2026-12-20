@@ -209,7 +209,7 @@ export const ASSISTANT_PERMISSION_LABELS: Record<string, string> = {
 
 export const DASH_WIDGET_IDS = ['attention', 'habits', 'focus', 'plan', 'timeline', 'balance', 'quick', 'deadlines'] as const;
 export const DASH_WIDGET_LABELS: Record<string, string> = {
-  attention: 'Preciso da sua atenção',
+  attention: 'O que pede atenção',
   habits: 'Hábitos de hoje',
   focus: 'Foco agora + captura rápida',
   plan: 'Plano sugerido do dia',
@@ -812,7 +812,7 @@ export function suggestProfile(c: Customization, date = new Date()): { profileId
   const has = (id: string) => c.profiles.some((p) => p.id === id);
   // Férias escolares no Brasil: dezembro/janeiro e julho.
   if ([11, 0, 6].includes(month) && has('ferias') && c.activeProfileId !== 'ferias') {
-    return { profileId: 'ferias', reason: 'Mês de férias escolares — talvez você prefira um painel mais leve.' };
+    return { profileId: 'ferias', reason: 'Mês de férias escolares, talvez você prefira um painel mais leve.' };
   }
   if (day >= 1 && day <= 5 && hour >= 8 && hour < 18 && has('trabalho') && c.activeProfileId === 'pessoal') {
     return { profileId: 'trabalho', reason: 'Horário comercial em dia de semana.' };
@@ -911,7 +911,8 @@ export function themeCssVars(theme: ThemeDef, c?: Customization): Record<string,
     vars['--accent-contrast'] = theme.tokens.accentContrast ?? pickContrast(accent);
     vars['--glass-bg'] = `color-mix(in srgb, ${elev} 78%, transparent)`;
     vars['--glass-border'] = vars['--border']!;
-    vars['--hero-grad'] = `radial-gradient(560px 220px at 100% -40%, color-mix(in srgb, ${accent} 16%, transparent), transparent 70%), linear-gradient(135deg, color-mix(in srgb, ${accent} 9%, ${elev}) 0%, ${elev} 62%)`;
+    // Superfície sólida: a identidade vem da cor de destaque, não de um gradiente decorativo.
+    vars['--hero-grad'] = elev;
     vars['--ring-track'] = vars['--border']!;
   }
   const s = theme.style;

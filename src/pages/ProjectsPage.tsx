@@ -86,7 +86,7 @@ export function ProjectsPage() {
       <PageHeader
         eyebrow="Projetos"
         title="Projetos & ideias"
-        description="Acompanhe projetos pessoais e de programação com objetivo, etapas, prazo e progresso real. As tarefas do projeto são as mesmas da lista geral — sem duplicar registros."
+        description="Acompanhe projetos pessoais e de programação com objetivo, etapas, prazo e progresso real. As tarefas do projeto são as mesmas da lista geral, sem duplicar registros."
         actions={(
           <button className="btn-primary shrink-0" onClick={openNew}><Plus className="h-4 w-4" aria-hidden="true" /> Novo projeto</button>
         )}
@@ -154,7 +154,7 @@ export function ProjectsPage() {
         <div className="empty-state">
           <FolderKanban className="h-5 w-5" aria-hidden="true" />
           <p className="font-medium text-[var(--text)]">Nenhum projeto ainda</p>
-          <p className="max-w-md text-sm text-[var(--text-muted)]">Crie um projeto para dar destino a ideias e tarefas maiores — com objetivo, etapas e prazo.</p>
+          <p className="max-w-md text-sm text-[var(--text-muted)]">Crie um projeto para dar destino a ideias e tarefas maiores, com objetivo, etapas e prazo.</p>
           <button className="btn-primary mt-1" onClick={openNew}><Plus className="h-4 w-4" aria-hidden="true" /> Criar primeiro projeto</button>
         </div>
       )}

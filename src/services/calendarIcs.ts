@@ -8,7 +8,7 @@ import type { EventItem } from '@/types';
  * para servidores de terceiros pelo app.
  *
  * Limites conhecidos (documentados na tela): fuso horário do arquivo é tratado
- * como horário local; RRULE (recorrência) não é expandida — só a primeira
+ * como horário local; RRULE (recorrência) não é expandida, só a primeira
  * ocorrência do VEVENT; VALARM é ignorado.
  */
 

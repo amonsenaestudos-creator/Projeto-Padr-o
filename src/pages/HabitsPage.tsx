@@ -103,7 +103,7 @@ export function HabitsPage() {
           <div className="mt-4 h-2 overflow-hidden rounded-full bg-[var(--bg-muted)]">
             <div className="h-full rounded-full bg-[var(--accent)] transition-all duration-300" style={{ width: `${pct}%` }} />
           </div>
-          <p className="mt-2 text-xs text-[var(--text-muted)]">Se um dia não der, tudo bem — recomece no próximo sem culpa.</p>
+          <p className="mt-2 text-xs text-[var(--text-muted)]">Se um dia não der, tudo bem, recomece no próximo sem culpa.</p>
         </section>
       )}
 
@@ -126,7 +126,7 @@ export function HabitsPage() {
           </div>
           {retomar && (
             <p className="rounded-[14px] border border-[var(--border)] bg-[var(--bg-muted)] px-3.5 py-2.5 text-xs leading-5 text-[var(--text-muted)]">
-              Algum hábito ficou para trás essa semana — retomar hoje vale mais que a sequência perdida. A consistência é medida por período, não por corrente inquebrável.
+              Algum hábito ficou para trás essa semana, retomar hoje vale mais que a sequência perdida. A consistência é medida por período, não por corrente inquebrável.
             </p>
           )}
           {todayList.map((h) => {
@@ -167,7 +167,7 @@ export function HabitsPage() {
                     </div>
 
                     {h.reminderEnabled && (
-                      <p className="mt-2 text-xs text-[var(--text-soft)]">Lembrete planejado — notificações nativas chegam na Fase 6.</p>
+                      <p className="mt-2 text-xs text-[var(--text-soft)]">Lembrete planejado, notificações nativas chegam na Fase 6.</p>
                     )}
 
                     <div className="mt-3 flex flex-wrap items-center gap-2">

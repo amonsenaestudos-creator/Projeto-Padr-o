@@ -12,8 +12,8 @@ import { categoryLabel } from '@/utils/labels';
  * Cérebro do assistente e do captador rápido.
  *
  * Duas partes:
- * 1. `answerQuestion` — responde perguntas usando só os dados locais.
- * 2. `parseTaskText` / `detectIntent` — entende frases naturais e transforma em
+ * 1. `answerQuestion`, responde perguntas usando só os dados locais.
+ * 2. `parseTaskText` / `detectIntent`, entende frases naturais e transforma em
  *    ações ("estudar matemática amanhã às 15h" vira tarefa com data e hora).
  *
  * Sem rede, sem IA externa: regras previsíveis, testáveis e privadas.
@@ -145,7 +145,7 @@ function guessCategory(title: string): TaskCategory {
   return CATEGORY_HINTS.find((c) => c.re.test(clean))?.value ?? 'personal';
 }
 
-/** Extrai data, hora, prioridade e duração de uma frase — e devolve o título limpo. */
+/** Extrai data, hora, prioridade e duração de uma frase, e devolve o título limpo. */
 export function parseTaskText(raw: string, today = todayISO()): ParsedTask {
   let text = ` ${raw.trim()} `;
   const recognized: ParsedTask['recognized'] = {};
@@ -470,7 +470,7 @@ export function planAssistantTurn(raw: string, snapshot: AssistantSnapshot): Ass
       kind: 'confirm', intent, parsed,
       preview: `Criar a tarefa “${parsed.title}”`,
       detail: [when, parsed.category ? `categoria ${categoryLabel(parsed.category)}` : ''].filter(Boolean).join(' · ')
-        || 'Sem prazo definido — entra em Tarefas para hoje.',
+        || 'Sem prazo definido, entra em Tarefas para hoje.',
     };
   }
 
@@ -573,7 +573,7 @@ export function answerQuestion(raw: string, snapshot: AssistantSnapshot): Assist
     }
 
     case 'overdue': {
-      if (overdue.length === 0) return reply('Nenhuma tarefa atrasada agora. Sua lista está em dia — bom momento para adiantar algo leve ou descansar.');
+      if (overdue.length === 0) return reply('Nenhuma tarefa atrasada agora. Sua lista está em dia, bom momento para adiantar algo leve ou descansar.');
       const sorted = [...overdue].sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
       return reply(`Você tem ${overdue.length} tarefa(s) atrasada(s): ${listOf(sorted.map((t) => `${t.title} (prazo ${t.dueDate ? formatDateBR(t.dueDate) : 'sem data'})`))} Posso adiar ou concluir: diga “concluir ${sorted[0]!.title}” ou “adiar ${sorted[0]!.title}”.`);
     }
@@ -642,7 +642,7 @@ export function answerQuestion(raw: string, snapshot: AssistantSnapshot): Assist
     }
 
     case 'finance': {
-      if (finance.length === 0) return reply('Ainda não há movimentações em Finanças. Registre receitas e gastos manualmente e o saldo será calculado sozinho — sem banco conectado.');
+      if (finance.length === 0) return reply('Ainda não há movimentações em Finanças. Registre receitas e gastos manualmente e o saldo será calculado sozinho, sem banco conectado.');
       const income = finance.filter((f) => f.type === 'income').reduce((s, f) => s + f.amount, 0);
       const expense = finance.filter((f) => f.type === 'expense').reduce((s, f) => s + f.amount, 0);
       const month = today.slice(0, 7);
@@ -663,7 +663,7 @@ export function answerQuestion(raw: string, snapshot: AssistantSnapshot): Assist
         return `${t.title} (${done}/${t.steps.length} etapas${next ? `, próxima: ${next.title}` : ''})`;
       }), 4)}`);
       if (skills.length > 0) parts.push(`Habilidades: ${listOf(skills.map((s) => `${s.name} (nível ${s.level}/5)`), 5)}`);
-      parts.push('O progresso vem das etapas concluídas — sem meta inventada.');
+      parts.push('O progresso vem das etapas concluídas, sem meta inventada.');
       return reply(parts.join(' '));
     }
 
@@ -674,14 +674,14 @@ export function answerQuestion(raw: string, snapshot: AssistantSnapshot): Assist
     }
 
     case 'journal': {
-      if (journal.length === 0) return reply('Seu diário ainda está vazio. Em Diário você registra humor, energia (1 a 5) e um texto livre — sem certo ou errado.');
+      if (journal.length === 0) return reply('Seu diário ainda está vazio. Em Diário você registra humor, energia (1 a 5) e um texto livre, sem certo ou errado.');
       const last = [...journal].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))[0]!;
       return reply(`Você tem ${journal.length} registro(s) no diário. Último: ${formatDateBR(last.date)} • humor ${last.mood} • energia ${last.energy}/5${last.date === today ? ' (hoje)' : ''}. Abra Diário para escrever como foi hoje.`);
     }
 
     case 'projects': {
       const active = projects.filter((p) => p.status === 'active');
-      if (active.length === 0) return reply('Nenhum projeto ativo no momento. Em Projetos você transforma objetivos em etapas e tarefas — com visão em lista ou quadro.');
+      if (active.length === 0) return reply('Nenhum projeto ativo no momento. Em Projetos você transforma objetivos em etapas e tarefas, com visão em lista ou quadro.');
       return reply(`Projetos ativos: ${listOf(active.map((p) => {
         const next = p.steps.find((s) => !s.completed);
         return `${p.name} (${p.steps.filter((s) => s.completed).length}/${p.steps.length} etapas${next ? `, próxima: ${next.title}` : ''})`;
@@ -689,7 +689,7 @@ export function answerQuestion(raw: string, snapshot: AssistantSnapshot): Assist
     }
 
     case 'workout':
-      return reply('Seus treinos ficam em Treinos, com exercícios e histórico de sessões. O app não recomenda aumentar carga automaticamente — registre o que você fez e evolua com segurança.');
+      return reply('Seus treinos ficam em Treinos, com exercícios e histórico de sessões. O app não recomenda aumentar carga automaticamente, registre o que você fez e evolua com segurança.');
 
     case 'glowup':
       return reply('A área Glow Up organiza cortes de cabelo, formato do rosto, rotina de pele e próximos cuidados. Toque em Glow Up no menu para montar seu plano.');
@@ -706,7 +706,7 @@ export function answerQuestion(raw: string, snapshot: AssistantSnapshot): Assist
       }
       const lines = ranked.slice(0, 3).map((t, i) => {
         const reason = priorityReason(t, today);
-        return `${i + 1}. ${t.title}${reason ? ` — ${reason}` : ''}`;
+        return `${i + 1}. ${t.title}${reason ? `, ${reason}` : ''}`;
       });
       return reply(`Minha ordem sugerida: ${lines.join(' • ')}. Comece pela mais curta se estiver sem energia.`);
     }
@@ -716,11 +716,11 @@ export function answerQuestion(raw: string, snapshot: AssistantSnapshot): Assist
       if (!term) return reply('O que você quer encontrar? Exemplo: “buscar matemática”.');
       const found = tasks.filter((t) => normalize(t.title).includes(normalize(term)));
       if (found.length === 0) return reply(`Não achei tarefa com “${term}”. Posso criar: diga “adicionar ${term}”.`);
-      return reply(`Encontrei ${found.length}: ${listOf(found.map((t) => `${t.title}${t.dueDate ? ` (${formatDateBR(t.dueDate)})` : ''} — ${t.status === 'completed' ? 'concluída' : 'pendente'}`), 6)}`);
+      return reply(`Encontrei ${found.length}: ${listOf(found.map((t) => `${t.title}${t.dueDate ? ` (${formatDateBR(t.dueDate)})` : ''}, ${t.status === 'completed' ? 'concluída' : 'pendente'}`), 6)}`);
     }
 
     case 'help':
-      return reply('Pergunte do seu jeito — eu leio só os dados deste aparelho. Exemplos: “o que tenho hoje?”, “e amanhã?”, “tarefas atrasadas”, “como estão minhas notas?”, “quanto gastei este mês?”. E dá para agir: “adicionar estudar matemática amanhã às 15h”, “concluir lavar louça”, “adiar resumo de biologia”.');
+      return reply('Pergunte do seu jeito, eu leio só os dados deste aparelho. Exemplos: “o que tenho hoje?”, “e amanhã?”, “tarefas atrasadas”, “como estão minhas notas?”, “quanto gastei este mês?”. E dá para agir: “adicionar estudar matemática amanhã às 15h”, “concluir lavar louça”, “adiar resumo de biologia”.');
 
     default: {
       // Sem intenção clara: tenta encontrar uma tarefa parecida antes de desistir.

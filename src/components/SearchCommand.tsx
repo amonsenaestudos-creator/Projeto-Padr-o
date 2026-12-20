@@ -233,7 +233,7 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
             <p className="px-4 py-6 text-sm text-[var(--text-muted)]">Carregando dados…</p>
           ) : results.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-[var(--text-muted)]">
-              {canCreate ? 'Nada encontrado — use a ação acima para criar a tarefa.' : `Nada encontrado para “${query}”.`}
+              {canCreate ? 'Nada encontrado, use a ação acima para criar a tarefa.' : `Nada encontrado para “${query}”.`}
             </p>
           ) : (
             GROUPS.map((group) => {

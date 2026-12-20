@@ -109,7 +109,7 @@ export function ThemesPage() {
       <PageHeader
         eyebrow="Sistema"
         title="Temas"
-        description="Galeria visual do app. Veja a prévia antes de aplicar — o tema só muda quando você confirma."
+        description="Galeria visual do app. Veja a prévia antes de aplicar, o tema só muda quando você confirma."
         actions={(
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-secondary text-xs" onClick={() => setEditing('new')}><Plus className="h-4 w-4" aria-hidden="true" /> Criar tema</button>
@@ -209,7 +209,7 @@ export function ThemesPage() {
         open={!!previewing}
         onClose={() => setPreviewing(null)}
         title={previewing ? `Prévia: ${previewing.name}` : 'Prévia'}
-        description="Isto é só uma amostra — o tema atual continua ativo até você aplicar."
+        description="Isto é só uma amostra, o tema atual continua ativo até você aplicar."
         wide
         footer={previewing ? (
           <>
@@ -353,7 +353,7 @@ function ThemeEditorModal({ initial, onClose, onSave }: { initial: ThemeDef | nu
           <div>
             <label className="label" htmlFor="te-font">Fonte</label>
             <select id="te-font" className="input" value={font} onChange={(e) => setFont(e.target.value as FontKey)}>
-              {FONTS.map((f) => <option key={f.value} value={f.value}>{f.label} — {f.sample}</option>)}
+              {FONTS.map((f) => <option key={f.value} value={f.value}>{f.label}, {f.sample}</option>)}
             </select>
           </div>
           <div>

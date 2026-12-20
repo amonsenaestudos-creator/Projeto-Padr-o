@@ -31,14 +31,14 @@ import { cn, todayISO } from '@/utils/date';
 type StepId = 'welcome' | 'goal' | 'identity' | 'look' | 'routine' | 'capture' | 'assistant' | 'notifications';
 
 const STEPS: Array<{ id: StepId; title: string; description: string }> = [
-  { id: 'welcome', title: 'Bem-vindo ao seu espaço', description: 'Um resumo curto do que dá para fazer aqui — você escolhe o ritmo.' },
+  { id: 'welcome', title: 'Bem-vindo ao seu espaço', description: 'Um resumo curto do que dá para fazer aqui, você escolhe o ritmo.' },
   { id: 'goal', title: 'Qual é o seu foco agora?', description: 'Isso só ajusta os atalhos do painel. Não cria tarefas nem compromissos.' },
   { id: 'identity', title: 'Como quer ser chamado?', description: 'Opcional. Nome e avatar aparecem na saudação. Nada sai do aparelho.' },
   { id: 'look', title: 'Um visual que combine com você', description: 'Dá para mudar depois em Temas e Personalizar.' },
-  { id: 'routine', title: 'Sua rotina, do seu jeito', description: 'Explicamos como a rotina funciona — quem cadastra os horários é você.' },
+  { id: 'routine', title: 'Sua rotina, do seu jeito', description: 'Explicamos como a rotina funciona, quem cadastra os horários é você.' },
   { id: 'capture', title: 'Capture a primeira coisa', description: 'Escreva como falaria. O app identifica se é tarefa, gasto, ideia, hábito ou compromisso.' },
   { id: 'assistant', title: 'Conheça o assistente', description: 'Ele responde e age com prévia de confirmação, usando só os dados deste aparelho.' },
-  { id: 'notifications', title: 'Quer ser avisado?', description: 'Avisos do app e lembretes — você decide o que aparece e quando.' },
+  { id: 'notifications', title: 'Quer ser avisado?', description: 'Avisos do app e lembretes, você decide o que aparece e quando.' },
 ];
 
 const GOALS = [
@@ -119,7 +119,7 @@ export function OnboardingPage() {
       ]);
       navigate('/', { replace: true });
     } catch {
-      setError('Não foi possível salvar suas escolhas. Nada foi perdido — tente de novo.');
+      setError('Não foi possível salvar suas escolhas. Nada foi perdido, tente de novo.');
     } finally {
       setSaving(false);
     }
@@ -330,7 +330,7 @@ export function OnboardingPage() {
                   <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">Prévia</p>
                   <p className="mt-1 text-[13px] font-medium">{CAPTURE_KIND_LABEL[draft.kind]} · {draft.title}</p>
                   <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
-                    {describeCapture(draft) || 'Sem data — o destino decide o resto.'}
+                    {describeCapture(draft) || 'Sem data, o destino decide o resto.'}
                   </p>
                   {draft.question && <p className="mt-1 text-[11.5px] text-[var(--warn)]">{draft.question}</p>}
                   <button type="button" className="btn-primary mt-2 !min-h-8 !px-3 !text-xs" onClick={() => void saveFirstCapture()} disabled={saving}>

@@ -272,7 +272,7 @@ export function CustomizePage() {
                 <div>
                   <label className="label" htmlFor="cust-font">Fonte</label>
                   <select id="cust-font" className="input" value={draft.appearance.font} onChange={(e) => patchAppearance({ font: e.target.value as Customization['appearance']['font'], overrideThemeStyle: true })}>
-                    {FONTS.map((f) => <option key={f.value} value={f.value}>{f.label} — {f.sample}</option>)}
+                    {FONTS.map((f) => <option key={f.value} value={f.value}>{f.label}, {f.sample}</option>)}
                   </select>
                 </div>
                 <div>
@@ -294,9 +294,9 @@ export function CustomizePage() {
                   </select>
                 </div>
                 <div>
-                  <label className="label" htmlFor="cust-bg">Fundo (tema Aurora)</label>
+                  <label className="label" htmlFor="cust-bg">Fundo</label>
                   <select id="cust-bg" className="input" value={draft.appearance.background} onChange={(e) => patchAppearance({ background: e.target.value as Customization['appearance']['background'] })}>
-                    <option value="aurora">Aurora (brilhos suaves)</option><option value="plain">Liso</option><option value="grid">Grade</option>
+                    <option value="aurora">Papel (padrão)</option><option value="plain">Liso</option><option value="grid">Grade</option>
                   </select>
                 </div>
               </div>
@@ -318,7 +318,7 @@ export function CustomizePage() {
                 <span className="badge badge-neutral">{activeTheme.name}</span>
               </div>
               <div className="mt-3"><ThemePreview theme={activeTheme} customization={draft} /></div>
-              <p className="mt-2 text-[11.5px] leading-5 text-[var(--text-muted)]">Quer trocar de identidade visual? Abra a galeria em Temas — há 12 temas prontos e um editor.</p>
+              <p className="mt-2 text-[11.5px] leading-5 text-[var(--text-muted)]">Quer trocar de identidade visual? Abra a galeria em Temas, há 12 temas prontos e um editor.</p>
             </section>
           </aside>
         </div>
@@ -369,7 +369,7 @@ export function CustomizePage() {
                 </div>
               </div>
 
-              <p className="label mt-5">Widgets — ordem, visibilidade e tamanho</p>
+              <p className="label mt-5">Widgets, ordem, visibilidade e tamanho</p>
               <ul className="space-y-2">
                 {activePanel.order.map((id, idx) => {
                   const hidden = activePanel.hidden.includes(id);
@@ -505,7 +505,7 @@ export function CustomizePage() {
               <div>
                 <label className="label" htmlFor="as-proact">Proatividade das sugestões</label>
                 <select id="as-proact" className="input" value={draft.assistant.proactivity} onChange={(e) => patchAssistant({ proactivity: e.target.value as AssistantPrefs['proactivity'] })}>
-                  <option value="baixa">Baixa — só quando eu pedir</option><option value="media">Média — uma sugestão por vez</option><option value="alta">Alta — sugere mais ideias</option>
+                  <option value="baixa">Baixa, só quando eu pedir</option><option value="media">Média, uma sugestão por vez</option><option value="alta">Alta, sugere mais ideias</option>
                 </select>
               </div>
               <div className="space-y-2">
@@ -616,7 +616,7 @@ export function CustomizePage() {
               <ul className="mt-2 list-disc space-y-1 pl-5 text-[var(--text-muted)]">
                 <li><strong>App Android (Capacitor):</strong> alarmes e notificações locais funcionam no aparelho quando você permite notificações ao sistema; som e vibração seguem as configurações do Android e podem variar por aparelho.</li>
                 <li><strong>Navegador (PC/celular):</strong> não há notificações agendadas em segundo plano. Os avisos aparecem somente com o app aberto; som e vibração não são garantidos pelo navegador.</li>
-                <li><strong>Aqui:</strong> as preferências ficam salvas, entram no backup e são aplicadas pelos perfis. Elas não criam alarmes novos sozinhos — gerencie os horários em Alarmes.</li>
+                <li><strong>Aqui:</strong> as preferências ficam salvas, entram no backup e são aplicadas pelos perfis. Elas não criam alarmes novos sozinhos, gerencie os horários em Alarmes.</li>
               </ul>
             </section>
             <section className="card p-4">
@@ -660,7 +660,7 @@ export function CustomizePage() {
                 <select id="mod-hb-view" className="input" value={draft.modules.habits.defaultView} onChange={(e) => patchModules('habits', { defaultView: e.target.value as ModulePrefs['habits']['defaultView'] })}><option value="list">Lista com detalhes</option><option value="compact">Compacta</option></select></div>
               <div><label className="label" htmlFor="mod-hb-goal">Meta padrão ao criar hábito</label>
                 <input id="mod-hb-goal" type="number" min={1} max={20} className="input" value={draft.modules.habits.defaultGoal} onChange={(e) => patchModules('habits', { defaultGoal: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })} /></div>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[12px] border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-sm sm:col-span-2"><input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={draft.modules.habits.showStreak} onChange={(e) => patchModules('habits', { showStreak: e.target.checked })} />Mostrar sequência de dias (sem cobrança — só um número)</label>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[12px] border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-sm sm:col-span-2"><input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={draft.modules.habits.showStreak} onChange={(e) => patchModules('habits', { showStreak: e.target.checked })} />Mostrar sequência de dias (sem cobrança, só um número)</label>
             </div>
           </section>
           <section className="card p-4 md:p-5" aria-label="Estudos">
@@ -693,7 +693,7 @@ export function CustomizePage() {
         <div className="space-y-4">
           {suggestion && dismissedSuggestion !== suggestion.profileId && draft.profiles.some((p) => p.id === suggestion.profileId) && (
             <div className="callout callout-accent flex flex-wrap items-center justify-between gap-3" role="status">
-              <p className="min-w-0 flex-1 text-[12.5px] leading-5"><strong>Sugestão de perfil: {draft.profiles.find((p) => p.id === suggestion.profileId)?.name}</strong> — {suggestion.reason} Nada muda sem a sua aprovação.</p>
+              <p className="min-w-0 flex-1 text-[12.5px] leading-5"><strong>Sugestão de perfil: {draft.profiles.find((p) => p.id === suggestion.profileId)?.name}</strong>, {suggestion.reason} Nada muda sem a sua aprovação.</p>
               <div className="flex gap-2">
                 <button type="button" className="btn-primary !min-h-9 px-3 text-xs" onClick={() => update((d) => applyProfile(d, suggestion.profileId))}>Usar sugestão</button>
                 <button type="button" className="btn-secondary !min-h-9 px-3 text-xs" onClick={() => setDismissedSuggestion(suggestion.profileId)}>Agora não</button>
@@ -755,11 +755,11 @@ export function CustomizePage() {
                   </select>
                 </div>
                 <div>
-                  <label className="label" htmlFor="prof-start">Horário ativo — início</label>
+                  <label className="label" htmlFor="prof-start">Horário ativo, início</label>
                   <input id="prof-start" type="time" className="input" value={activeProfile.activeStart} onChange={(e) => update((d) => ({ ...d, profiles: d.profiles.map((p) => (p.id === activeProfile.id ? { ...p, activeStart: e.target.value } : p)) }))} />
                 </div>
                 <div>
-                  <label className="label" htmlFor="prof-end">Horário ativo — fim</label>
+                  <label className="label" htmlFor="prof-end">Horário ativo, fim</label>
                   <input id="prof-end" type="time" className="input" value={activeProfile.activeEnd} onChange={(e) => update((d) => ({ ...d, profiles: d.profiles.map((p) => (p.id === activeProfile.id ? { ...p, activeEnd: e.target.value } : p)) }))} />
                 </div>
               </div>

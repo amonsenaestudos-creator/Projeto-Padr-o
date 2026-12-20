@@ -17,7 +17,7 @@ export type BgStyle = 'aurora' | 'plain' | 'grid';
 
 export interface Identity {
   name: string;
-  /** Nome do espaço — aparece na barra lateral e no título da aba. */
+  /** Nome do espaço, aparece na barra lateral e no título da aba. */
   workspaceName: string;
   /** Nome que você dá ao assistente (opcional). */
   assistantName: string;
@@ -59,17 +59,17 @@ export function isAvatarKey(value: string): value is AvatarKey {
 export const GREETING_TONES: Array<{ value: GreetingTone; label: string; example: string }> = [
   { value: 'auto', label: 'Clássico', example: 'Bom dia, Ana' },
   { value: 'direto', label: 'Direto', example: 'Oi, Ana. Bora?' },
-  { value: 'leve', label: 'Leve', example: 'E aí, Ana — sem pressa' },
+  { value: 'leve', label: 'Leve', example: 'E aí, Ana, sem pressa' },
 ];
 
 export const UI_STYLES: Array<{ value: UiStyle; label: string; description: string }> = [
   { value: 'aurora', label: 'Aurora', description: 'Gradientes suaves e cartões de vidro (padrão)' },
-  { value: 'calm', label: 'Sereno', description: 'Superfícies lisas, sem gradientes — mais sóbrio' },
+  { value: 'calm', label: 'Sereno', description: 'Superfícies lisas, sem gradientes, mais sóbrio' },
 ];
 
 export const BACKGROUNDS: Array<{ value: BgStyle; label: string; description: string }> = [
-  { value: 'aurora', label: 'Aurora', description: 'Brilhos suaves da cor de destaque no fundo (padrão)' },
-  { value: 'plain', label: 'Liso', description: 'Fundo uniforme, sem brilhos — o mais discreto' },
+  { value: 'aurora', label: 'Papel', description: 'Fundo liso com uma sombra monocromática no topo (padrão)' },
+  { value: 'plain', label: 'Liso', description: 'Fundo uniforme, sem nenhuma textura' },
   { value: 'grid', label: 'Grade', description: 'Pontilhado fino, lembra papel quadriculado' },
 ];
 

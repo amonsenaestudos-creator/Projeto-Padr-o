@@ -3,7 +3,7 @@ import type { LifeMode } from '@/utils/menuPrefs';
 /**
  * Contexto do dia: o painel precisa mudar de acordo com o tipo de dia
  * (aula, quarta com chegada mais tarde, domingo com igreja, sábado livre e férias).
- * Função pura — fácil de testar e de ajustar sem tocar na interface.
+ * Função pura, fácil de testar e de ajustar sem tocar na interface.
  */
 
 export type DayKind = 'aula' | 'quarta' | 'domingo' | 'sabado' | 'ferias' | 'feriado' | 'livre';
@@ -40,7 +40,7 @@ export function describeDayContext(input: { date: string; lifeMode: LifeMode; ho
     return {
       kind: 'feriado',
       label: 'Feriado',
-      summary: `${input.holidayName} — não há aula. Use o dia como um domingo leve ou adiante um projeto, sem tentar cumprir a rotina letiva.`,
+      summary: `${input.holidayName}, não há aula. Use o dia como um domingo leve ou adiante um projeto, sem tentar cumprir a rotina letiva.`,
       priorities: ['Descansar sem culpa', 'Um bloco de projeto ou estudo', 'Preparar o próximo dia de aula'],
       capacity: 'leve',
     };

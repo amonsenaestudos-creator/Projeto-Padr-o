@@ -80,8 +80,8 @@ export function StudiesPage() {
         title="Estudos"
         description={(
           <>
-            Disciplinas, notas e frequência — sem inventar resultados.{' '}
-            <span className="text-[var(--text-soft)]">Começando um novo período (ex.: 2º ano)? Crie as disciplinas com o novo período no campo “Período”. As anteriores continuam guardadas — use o filtro para alternar entre elas.</span>
+            Disciplinas, notas e frequência, sem inventar resultados.{' '}
+            <span className="text-[var(--text-soft)]">Começando um novo período (ex.: 2º ano)? Crie as disciplinas com o novo período no campo “Período”. As anteriores continuam guardadas, use o filtro para alternar entre elas.</span>
           </>
         )}
         actions={(
@@ -338,7 +338,7 @@ function GradeSection({ subject, onAddGrade, onDeleteGrade }: {
             <p className="text-xs font-semibold text-[var(--text-muted)]">Sem unidade definida</p>
             {loose.map((g) => (
               <div key={g.id} className="flex items-center justify-between gap-3 rounded-[14px] border border-[var(--border)] bg-[var(--bg-muted)] px-3 py-2">
-                <p className="min-w-0 truncate text-xs">{g.name} — {g.score === null ? 'não avaliada' : `${g.score}/${g.maxScore}`}</p>
+                <p className="min-w-0 truncate text-xs">{g.name}, {g.score === null ? 'não avaliada' : `${g.score}/${g.maxScore}`}</p>
                 <button className="shrink-0 text-xs text-[var(--danger)] hover:underline" onClick={() => onDeleteGrade(g.id)}>Remover</button>
               </div>
             ))}

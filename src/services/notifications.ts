@@ -122,7 +122,7 @@ export function buildNotifications(input: NotificationInput): AppNotification[] 
       id: 'assignment-soon',
       kind: 'assignment',
       title: 'Entrega próxima',
-      body: `${first.title}${first.dueDate ? ` — ${formatDateBR(first.dueDate)}` : ''}${soon.length > 1 ? ` (+${soon.length - 1})` : ''}`,
+      body: `${first.title}${first.dueDate ? `, ${formatDateBR(first.dueDate)}` : ''}${soon.length > 1 ? ` (+${soon.length - 1})` : ''}`,
       to: '/trabalhos',
       tone: 'warn',
       weight: 15,

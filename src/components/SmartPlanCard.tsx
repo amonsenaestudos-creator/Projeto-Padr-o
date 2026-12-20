@@ -132,7 +132,7 @@ export function SmartPlanCard() {
             </div>
             <h2 className="mt-1.5 text-lg font-semibold tracking-[-0.01em] md:text-xl">Plano do dia</h2>
             <p className="mt-1.5 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-              Monta um roteiro com seus horários livres, prioridades, rotina e prazos reais. Você revisa antes de salvar — nada é alterado sem sua confirmação.
+              Monta um roteiro com seus horários livres, prioridades, rotina e prazos reais. Você revisa antes de salvar, nada é alterado sem sua confirmação.
             </p>
           </div>
         </div>
@@ -197,7 +197,7 @@ export function SmartPlanCard() {
               </div>
               {leftover > 0 && (
                 <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">
-                  {leftover} {leftover === 1 ? 'item importante ficou' : 'itens importantes ficaram'} fora do plano de hoje. Sem culpa — o essencial já está priorizado, e você pode reagendar o resto.
+                  {leftover} {leftover === 1 ? 'item importante ficou' : 'itens importantes ficaram'} fora do plano de hoje. Sem culpa, o essencial já está priorizado, e você pode reagendar o resto.
                 </p>
               )}
 

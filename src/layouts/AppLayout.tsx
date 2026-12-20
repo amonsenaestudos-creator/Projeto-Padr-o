@@ -128,7 +128,7 @@ export function AppLayout() {
         {/* ------------------------------- Sidebar ------------------------------ */}
         <aside
           className={cn(
-            'sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[var(--border)] bg-[color-mix(in_srgb,var(--bg-elev)_72%,transparent)] backdrop-blur-md transition-[width] duration-200 md:flex',
+            'sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[var(--border)] bg-[var(--bg-elev)] transition-[width] duration-200 md:flex',
             collapsed ? 'w-[84px]' : 'w-[272px] xl:w-[288px]',
           )}
         >
@@ -220,7 +220,7 @@ export function AppLayout() {
                       key={item.to}
                       to={item.to}
                       end={item.end}
-                      title={collapsed ? `${item.label} — ${item.hint}` : item.hint}
+                      title={collapsed ? `${item.label}, ${item.hint}` : item.hint}
                       className={({ isActive }) => cn('nav-item', isActive && 'nav-item-active', collapsed && 'justify-center px-0')}
                     >
                       <item.icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} aria-hidden="true" />
@@ -272,7 +272,7 @@ export function AppLayout() {
 
         {/* ------------------------------- Conteúdo ----------------------------- */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="safe-top sticky top-0 z-30 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--bg)_88%,transparent)] backdrop-blur-md">
+          <header className="safe-top sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]">
             <div className="flex min-h-[60px] items-center justify-between gap-3 px-4 md:min-h-[72px] md:px-7 lg:px-9">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="md:hidden">

@@ -108,7 +108,7 @@ export function InboxPage() {
         await update(item.id, item.content, suggestion.kind);
         changed += 1;
       }
-      setFeedback(changed > 0 ? `${changed} item(ns) classificados. Nada foi convertido — só o tipo mudou.` : 'Nenhum item precisava de ajuste.');
+      setFeedback(changed > 0 ? `${changed} item(ns) classificados. Nada foi convertido, só o tipo mudou.` : 'Nenhum item precisava de ajuste.');
       setSelected([]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível classificar os itens.');
@@ -140,7 +140,7 @@ export function InboxPage() {
       <PageHeader
         eyebrow="Captura"
         title="Caixa de entrada"
-        description="Guarde agora, organize depois. Escreva a ideia, lembrete ou problema sem preencher nada além do texto e do tipo — depois transforme em tarefa, compromisso, anotação ou projeto."
+        description="Guarde agora, organize depois. Escreva a ideia, lembrete ou problema sem preencher nada além do texto e do tipo, depois transforme em tarefa, compromisso, anotação ou projeto."
       />
 
       <form onSubmit={(e) => void submit(e)} className="card p-5 md:p-6">

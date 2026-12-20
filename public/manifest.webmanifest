@@ -1,7 +1,7 @@
 {
   "name": "Central de Rotina",
   "short_name": "Central",
-  "description": "Organizador pessoal offline-first: rotina, estudos, hábitos, projetos, finanças e assistente local.",
+  "description": "Rotina, estudos, hábitos, projetos e finanças em um só lugar. Local, offline e sem conta.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "./",

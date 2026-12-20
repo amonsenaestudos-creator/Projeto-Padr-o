@@ -86,7 +86,7 @@ export function GlowUpPage() {
       <PageHeader
         eyebrow="Glow Up"
         title="Seu plano de cuidado"
-        description="Organize corte de cabelo, rotina de pele e pequenos cuidados pessoais. Escolha um visual, salve favoritos e planeje a próxima visita — sem exageros e no seu ritmo."
+        description="Organize corte de cabelo, rotina de pele e pequenos cuidados pessoais. Escolha um visual, salve favoritos e planeje a próxima visita, sem exageros e no seu ritmo."
       />
 
       <section className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
@@ -141,7 +141,7 @@ export function GlowUpPage() {
             <div className="mt-4 rounded-[16px] border border-[var(--border)] bg-[var(--bg-muted)] p-4">
               <p className="text-xs uppercase tracking-[0.12em] text-[var(--text-soft)]">Corte agendado</p>
               <p className="mt-1 text-xl font-semibold tabular">{profile.nextDate.split('-').reverse().join('/')}</p>
-              {nextIsSoon && <p className="mt-1 text-xs font-medium text-[var(--accent)]">Esta semana — confirme o horário.</p>}
+              {nextIsSoon && <p className="mt-1 text-xs font-medium text-[var(--accent)]">Esta semana, confirme o horário.</p>}
               {profile.barber && <p className="mt-2 text-sm text-[var(--text-muted)]">{profile.barber}{profile.budget ? ` • até R$ ${profile.budget}` : ''}</p>}
             </div>
           ) : (

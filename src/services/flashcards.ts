@@ -1,7 +1,7 @@
 /**
  * Flashcards com repetição espaçada (SM-2 simplificado).
  *
- * Algoritmo documentado e determinístico — nada de "caixa preta":
+ * Algoritmo documentado e determinístico, nada de "caixa preta":
  * - Cada cartão guarda facilidade (ease, começa em 2.5), intervalo em dias,
  *   número de repetições seguidas e quantas vezes foi esquecido (lapses).
  * - Notas: "de novo" (qualidade 1), "difícil" (3), "bom" (4), "fácil" (5).

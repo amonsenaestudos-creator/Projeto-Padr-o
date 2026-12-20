@@ -97,7 +97,7 @@ export function IdentityCard({ variant = 'settings' }: Props) {
 
   return (
     <section className="card overflow-hidden p-0" aria-label="Personalização do seu espaço">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] bg-[linear-gradient(120deg,color-mix(in_srgb,var(--accent)_10%,var(--bg-elev)),var(--bg-elev)_65%)] px-5 py-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] bg-[var(--bg-subtle)] px-5 py-4">
         <div className="flex min-w-0 items-start gap-3">
           <AvatarMark value={identity.avatar} size={48} neutral />
           <div className="min-w-0">
@@ -237,7 +237,7 @@ export function IdentityCard({ variant = 'settings' }: Props) {
               </button>
             ))}
           </div>
-          <p className="mt-1.5 text-[11px] text-[var(--text-soft)]">“Aurora” usa gradiente suave no topo; “Sereno” deixa tudo liso.</p>
+          <p className="mt-1.5 text-[11px] text-[var(--text-soft)]">“Papel” usa uma sombra suave no topo; “Liso” deixa o fundo uniforme; “Grade” lembra papel quadriculado.</p>
         </div>
         )}
 

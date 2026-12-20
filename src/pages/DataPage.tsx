@@ -183,7 +183,7 @@ function ExportPanel() {
               <label className="label" htmlFor="exp-to">Até</label>
               <input id="exp-to" type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} />
             </div>
-            {from && to && from > to && <p className="text-xs text-[var(--danger)] sm:col-span-2" role="alert">A data inicial é posterior à final — nenhum registro de período será incluído.</p>}
+            {from && to && from > to && <p className="text-xs text-[var(--danger)] sm:col-span-2" role="alert">A data inicial é posterior à final, nenhum registro de período será incluído.</p>}
           </div>
         )}
 
@@ -213,7 +213,7 @@ function ExportPanel() {
             <p className="section-title">Integração manual</p>
             <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">Preparar para o ChatGPT</h2>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-              Gera um texto com as instruções do formato e um retrato dos seus dados atuais. Use o <strong>prompt normal</strong> para pedir mudanças pontuais (tarefas, rotinas, hábitos, compromissos, disciplinas, trabalhos, anotações, treinos) e traga o JSON em <strong>Importar do ChatGPT</strong>. Use o <strong>prompt completo</strong> para envolver TODAS as áreas do app — projetos, finanças, desenvolvimento, lazer, diário, blocos fixos, caixa de entrada e preferências — e traga a resposta em <strong>Backup completo</strong>. Nada é enviado automaticamente — você controla cada cópia.
+              Gera um texto com as instruções do formato e um retrato dos seus dados atuais. Use o <strong>prompt normal</strong> para pedir mudanças pontuais (tarefas, rotinas, hábitos, compromissos, disciplinas, trabalhos, anotações, treinos) e traga o JSON em <strong>Importar do ChatGPT</strong>. Use o <strong>prompt completo</strong> para envolver TODAS as áreas do app, projetos, finanças, desenvolvimento, lazer, diário, blocos fixos, caixa de entrada e preferências, e traga a resposta em <strong>Backup completo</strong>. Nada é enviado automaticamente, você controla cada cópia.
             </p>
           </div>
         </div>
@@ -375,7 +375,7 @@ function ImportPanel() {
             <p className="section-title">Entrada de dados</p>
             <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">Cole a resposta do ChatGPT ou envie um arquivo JSON</h2>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-              <strong>Usar rotina completa</strong> carrega o pacote pronto com rotinas (aula, quarta, domingo e férias), bloqueios fixos, treinos A/B/C, hábitos, alarmes, projetos e notas — você confere a prévia antes de aplicar.
+              <strong>Usar rotina completa</strong> carrega o pacote pronto com rotinas (aula, quarta, domingo e férias), bloqueios fixos, treinos A/B/C, hábitos, alarmes, projetos e notas, você confere a prévia antes de aplicar.
             </p>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
               Aceita o JSON no formato <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">{EXCHANGE_FORMAT}</code>, inclusive dentro de um bloco de código markdown, ou um objeto simples com listas como <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">tasks</code>, <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">routines</code> e <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">events</code>. Datas em AAAA-MM-DD e horários em HH:mm.
@@ -449,7 +449,7 @@ function ImportPanel() {
           )}
           {warnings.length > 0 && (
             <div className="border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--warn)_7%,transparent)] px-5 py-3 md:px-6">
-              <p className="flex items-center gap-2 text-sm font-medium text-[var(--warn)]"><Info className="h-4 w-4" aria-hidden="true" /> {warnings.length} aviso(s) — itens ajustados ou ignorados</p>
+              <p className="flex items-center gap-2 text-sm font-medium text-[var(--warn)]"><Info className="h-4 w-4" aria-hidden="true" /> {warnings.length} aviso(s), itens ajustados ou ignorados</p>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-[var(--text-muted)]">
                 {warnings.slice(0, 12).map((i, idx) => <li key={idx}>{i.category && i.category !== 'file' ? `[${CATEGORY_LABEL[i.category] ?? i.category}${i.index !== undefined ? ` #${i.index + 1}` : ''}] ` : ''}{i.message}</li>)}
                 {warnings.length > 12 && <li>… e mais {warnings.length - 12} aviso(s).</li>}
@@ -484,7 +484,7 @@ function ImportPanel() {
                 ))}
               </div>
               <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
-                {mode === 'add' && 'Adicionar: inclui somente registros novos. Itens que já existem no aplicativo são ignorados como duplicata — nada é sobrescrito.'}
+                {mode === 'add' && 'Adicionar: inclui somente registros novos. Itens que já existem no aplicativo são ignorados como duplicata, nada é sobrescrito.'}
                 {mode === 'update' && 'Atualizar: registros que correspondem a um item existente (mesmo título e data, ou nome) são atualizados com os dados do arquivo; os demais são adicionados.'}
                 {mode === 'replace' && 'Substituir: apaga os registros atuais apenas das categorias selecionadas e insere os do arquivo. As demais categorias não são tocadas. Exige confirmação explícita.'}
               </p>
@@ -653,7 +653,7 @@ function BackupPanel() {
             <p className="section-title">Cópia de segurança</p>
             <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">Exportar backup completo</h2>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-              Arquivo <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">{EXCHANGE_FORMAT}</code> versão {EXCHANGE_VERSION} com <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">type: "full_backup"</code>. Inclui todas as tabelas: tarefas, trabalhos, disciplinas/notas/frequência, eventos, hábitos e registros, rotinas e registros, treinos, anotações, alarmes, plano do dia e preferências. Serve para restaurar o aplicativo por inteiro — para trocar dados com o ChatGPT, use a aba Exportar/Importar. Ficam de fora: fotos do Glow Up, capas de música e arquivos da Biblioteca (IndexedDB).
+              Arquivo <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">{EXCHANGE_FORMAT}</code> versão {EXCHANGE_VERSION} com <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">type: "full_backup"</code>. Inclui todas as tabelas: tarefas, trabalhos, disciplinas/notas/frequência, eventos, hábitos e registros, rotinas e registros, treinos, anotações, alarmes, plano do dia e preferências. Serve para restaurar o aplicativo por inteiro, para trocar dados com o ChatGPT, use a aba Exportar/Importar. Ficam de fora: fotos do Glow Up, capas de música e arquivos da Biblioteca (IndexedDB).
             </p>
           </div>
         </div>

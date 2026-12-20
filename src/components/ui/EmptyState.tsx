@@ -13,7 +13,7 @@ interface Props {
 
 /**
  * Estado vazio padrão: explica o que é, por que está vazio e qual é a
- * próxima ação — sempre com uma única ação principal.
+ * próxima ação, sempre com uma única ação principal.
  */
 export function EmptyState({ icon: Icon, title, description, action, compact, className }: Props) {
   return (

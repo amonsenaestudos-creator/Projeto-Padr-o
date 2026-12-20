@@ -1,5 +1,5 @@
 /**
- * Catálogo de integrações — só o que é tecnicamente honesto sem backend.
+ * Catálogo de integrações, só o que é tecnicamente honesto sem backend.
  *
  * Nenhum item aqui "conecta" com OAuth: ou usa embed/link oficial, ou usa uma
  * API pública sem autenticação, ou importa/exporta arquivo. Itens que exigem

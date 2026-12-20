@@ -292,7 +292,7 @@ function SessionLogSection({ workouts, logs, confirmLogId, setConfirmLogId, onAd
     <section className="card p-5 md:p-6">
       <p className="section-title">Histórico</p>
       <h2 className="mt-1.5 text-lg font-semibold">Registrar sessão concluída</h2>
-      <p className="mt-1 text-sm text-[var(--text-muted)]">Registre só o que aconteceu de fato — sem preencher o que não foi feito.</p>
+      <p className="mt-1 text-sm text-[var(--text-muted)]">Registre só o que aconteceu de fato, sem preencher o que não foi feito.</p>
 
       <form className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5" onSubmit={submit}>
         <select className="input" value={workoutId} onChange={(e) => setWorkoutId(e.target.value)} aria-label="Treino realizado">

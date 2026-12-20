@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Estado real da conexão. O app funciona igual sem internet — isso serve para
+ * Estado real da conexão. O app funciona igual sem internet, isso serve para
  * ser honesto com o usuário (e não mostrar "Offline" decorativo).
  */
 export function useOnlineStatus(): boolean {

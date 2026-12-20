@@ -2,7 +2,7 @@
 import { Link } from 'react-router-dom';
 import {
   ArrowDown, ArrowRight, ArrowUp, BellRing, BookHeart, BookOpen, BriefcaseBusiness, CalendarDays, Check, CircleAlert, Clock, CloudRain, CloudSun, Code2, Dumbbell,
-  ChevronDown, Eye, EyeOff, Flame, FolderKanban, Gamepad2, HeartPulse, ListChecks, Pencil, Plus, RotateCcw, Scissors, Sparkles, TriangleAlert, Wallet,
+  ChevronDown, Compass, Eye, EyeOff, Flame, FolderKanban, Gamepad2, HeartPulse, Layers, ListChecks, Pencil, Plus, RotateCcw, Scissors, Target, TriangleAlert, Wallet,
 } from 'lucide-react';
 import { useTaskStore } from '@/stores/taskStore';
 import { useEventStore, addDays } from '@/stores/eventStore';
@@ -40,15 +40,15 @@ const eventTypeLabel: Record<string, string> = {
 
 type DashWidgetId = 'habits' | 'quick' | 'attention' | 'resume' | 'focus' | 'balance' | 'plan' | 'timeline' | 'week' | 'deadlines';
 const DASH_WIDGETS: Array<{ id: DashWidgetId; label: string; hint: string }> = [
-  { id: 'attention', label: 'Preciso da sua atenção', hint: 'Atrasos, prazos, conflitos e pendências' },
-  { id: 'resume', label: 'Retomar de onde parou', hint: 'Tarefas em andamento, adiadas e projetos começados' },
+  { id: 'attention', label: 'O que pede atenção', hint: 'Atrasos, prazos, conflitos e pendências' },
+  { id: 'resume', label: 'Continuar de onde parou', hint: 'Tarefas em andamento, adiadas e projetos começados' },
   { id: 'habits', label: 'Hábitos de hoje', hint: 'Marcar hábitos sem sair do painel' },
-  { id: 'focus', label: 'Foco agora + captura rápida', hint: 'Prioridade do momento e adicionar tarefa' },
+  { id: 'focus', label: 'Prioridade de agora + captura', hint: 'Prioridade do momento e adicionar tarefa' },
   { id: 'plan', label: 'Plano sugerido do dia', hint: 'Blocos livres com bloqueios fixos respeitados' },
   { id: 'timeline', label: 'Agenda e rotina de hoje', hint: 'Linha do tempo e próximas prioridades' },
-  { id: 'balance', label: 'Equilíbrio das áreas', hint: 'Estudo, projetos, treino, autocuidado e casa — onde você passou mais ou menos tempo' },
+  { id: 'balance', label: 'Equilíbrio das áreas', hint: 'Estudo, projetos, treino, autocuidado e casa, onde você passou mais ou menos tempo' },
   { id: 'week', label: 'Próximos 7 dias', hint: 'Eventos, tarefas e entregas da semana, dia a dia' },
-  { id: 'quick', label: 'Visão rápida', hint: 'Projetos, saldo do mês e lazer' },
+  { id: 'quick', label: 'Resumo do mês', hint: 'Projetos, saldo do mês e lazer' },
   { id: 'deadlines', label: 'Próximos prazos e atalhos', hint: 'Trabalhos, atalhos do modo e menu' },
 ];
 const DASH_WIDGET_IDS = DASH_WIDGETS.map((w) => w.id);
@@ -96,7 +96,7 @@ const balanceBadgeClass: Record<AreaStatus, string> = {
 
 const attentionIcon: Record<AttentionKind, typeof CircleAlert> = {
   conflict: TriangleAlert, overload: Flame, overdue: CircleAlert, deadline: Clock, assignment: BriefcaseBusiness,
-  habit: HeartPulse, forgotten: ListChecks, routine_missed: CalendarDays, unscheduled: Sparkles,
+  habit: HeartPulse, forgotten: ListChecks, routine_missed: CalendarDays, unscheduled: Compass,
 };
 
 function toMin(t: string | null): number {
@@ -316,33 +316,63 @@ export function DashboardPage() {
   const nextStep = useMemo(() => {
     const overdue = dashboard.overdue[0];
     if (overdue) {
-      return { title: 'Concluir o que ficou para trás', detail: overdue.title, to: '/tarefas', tone: 'danger' as const };
+      return {
+        title: overdue.title,
+        why: overdue.dueDate ? `Atrasada desde ${formatDateBR(overdue.dueDate)}. Concluir ou reagendar hoje tira isso da frente.` : 'Ficou para trás. Concluir ou reagendar hoje.',
+        to: '/tarefas',
+        tone: 'danger' as const,
+      };
     }
     const timed = dashboard.todayTasks
       .filter((task) => task.dueTime)
       .sort((a, b) => (a.dueTime ?? '').localeCompare(b.dueTime ?? ''))[0];
     if (timed) {
-      return { title: `Próxima tarefa às ${timed.dueTime?.slice(0, 5)}`, detail: timed.title, to: '/tarefas', tone: 'warn' as const };
+      return {
+        title: timed.title,
+        why: `Marcada para hoje às ${timed.dueTime?.slice(0, 5)}.${timed.estimatedMinutes ? ` Cerca de ${timed.estimatedMinutes} min.` : ''}`,
+        to: '/tarefas',
+        tone: 'warn' as const,
+      };
     }
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const nextEvent = todayEvents.find((event) => event.startTime && toMin(event.startTime) >= nowMin);
     if (nextEvent) {
-      return { title: `Compromisso às ${nextEvent.startTime?.slice(0, 5)}`, detail: nextEvent.title, to: '/agenda', tone: 'info' as const };
+      return {
+        title: nextEvent.title,
+        why: `Compromisso às ${nextEvent.startTime?.slice(0, 5)}${nextEvent.location ? `, em ${nextEvent.location}` : ''}.`,
+        to: '/agenda',
+        tone: 'info' as const,
+      };
     }
     const soon = assignments
       .filter((item) => !isAssignmentDone(item) && item.dueDate && item.dueDate >= today && item.dueDate <= addDays(today, 3))
       .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))[0];
     if (soon) {
-      return { title: 'Entrega próxima', detail: `${soon.title} — ${formatDateBR(soon.dueDate!)}`, to: '/trabalhos', tone: 'warn' as const };
+      return {
+        title: soon.title,
+        why: `Entrega em ${formatDateBR(soon.dueDate!)}. Vale começar pela próxima etapa.`,
+        to: '/trabalhos',
+        tone: 'warn' as const,
+      };
     }
     const pendingHabit = habits.filter((habit) => habit.active && isScheduledOn(habit, today))
       .find((habit) => !habit.logs.some((log) => log.completed && log.date === today));
     if (pendingHabit) {
-      return { title: 'Um hábito para hoje', detail: pendingHabit.name, to: '/habitos', tone: 'ok' as const };
+      return {
+        title: pendingHabit.name,
+        why: 'Hábito programado para hoje e ainda não marcado.',
+        to: '/habitos',
+        tone: 'ok' as const,
+      };
     }
     const important = dashboard.priorities[0];
     if (important) {
-      return { title: 'Prioridade do momento', detail: important.title, to: '/tarefas', tone: 'info' as const };
+      return {
+        title: important.title,
+        why: `Prioridade ${important.priority === 'urgent' ? 'urgente' : important.priority === 'high' ? 'alta' : 'do momento'}${important.dueDate ? `, prazo ${formatDateBR(important.dueDate)}` : ', sem prazo definido'}.`,
+        to: '/tarefas',
+        tone: 'info' as const,
+      };
     }
     return null;
   }, [dashboard, todayEvents, assignments, habits, now, today]);
@@ -407,6 +437,21 @@ export function DashboardPage() {
   const todayHabits = useMemo(() => habits.filter((h) => h.active && isScheduledOn(h, today)), [habits, today]);
   const doneHabits = todayHabits.filter((h) => h.logs.some((l) => l.date === today && l.completed)).length;
 
+  /** Frase de contexto do topo: só números que existem. */
+  const daySummary = useMemo(() => {
+    const parts: string[] = [];
+    if (dashboard.totalTodayCount > 0) parts.push(`${dashboard.totalTodayCount} ${dashboard.totalTodayCount === 1 ? 'tarefa' : 'tarefas'}`);
+    if (todayEvents.length > 0) parts.push(`${todayEvents.length} ${todayEvents.length === 1 ? 'compromisso' : 'compromissos'}`);
+    if (todayHabits.length > 0) parts.push(`${todayHabits.length} ${todayHabits.length === 1 ? 'hábito' : 'hábitos'}`);
+    if (parts.length === 0) return 'Nada marcado para hoje. Se quiser, adiante algo da semana.';
+    const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}`;
+    const overdue = dashboard.overdue.length > 0
+      ? ` ${dashboard.overdue.length} ${dashboard.overdue.length === 1 ? 'tarefa atrasada pede' : 'tarefas atrasadas pedem'} atenção.`
+      : '';
+    return `Hoje: ${list}.${overdue}`;
+  }, [dashboard, todayEvents.length, todayHabits.length]);
+
+
   const focus = dashboard.priorities[0] ?? null;
   const otherPriorities = dashboard.priorities.slice(1, 4);
   const completionPct = dashboard.totalTodayCount > 0 ? Math.round((dashboard.completedTodayCount / dashboard.totalTodayCount) * 100) : 0;
@@ -435,7 +480,7 @@ export function DashboardPage() {
       });
       const when = describeParsed(parsed, today);
       setQuickTitle('');
-      save.show(when ? `“${parsed.title}” — ${when}.` : 'Tarefa adicionada em Tarefas.', 'ok');
+      save.show(when ? `“${parsed.title}”, ${when}.` : 'Tarefa adicionada em Tarefas.', 'ok');
     } catch (err) {
       save.error(err, 'Não foi possível adicionar a tarefa. Tente de novo.');
     } finally {
@@ -464,62 +509,60 @@ export function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-4 md:gap-5">
-      {/* ------------------------------ Herói do dia -------------------------- */}
-      <header className="hero-card p-4 md:p-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <Link
-              to="/configuracoes"
-              className="shrink-0 transition-transform hover:scale-[1.03]"
-              title={identity.name ? `${identity.name} — editar identidade` : 'Escolher seu avatar'}
-              aria-label="Editar sua identidade e avatar"
-            >
-              <AvatarMark value={identity.avatar} size={44} neutral />
-            </Link>
-            <div className="min-w-0">
-              <p className="text-[12.5px] font-semibold text-[var(--accent)]">{greeting}</p>
-              <h1 className="page-title mt-0.5 !text-[clamp(1.35rem,5vw,1.8rem)]">Meu dia</h1>
-              <p className="mt-1 text-[12.5px] leading-5 text-[var(--text-muted)]">{dateLabel} · {timeLabel}</p>
-              {identity.tagline && (
-                <p className="hide-in-discreet mt-0.5 hidden text-[11.5px] italic text-[var(--text-soft)] sm:block">“{identity.tagline}”</p>
-              )}
-            </div>
+      {/* ------------------------------ Cabeçalho do dia ---------------------- */}
+      <header className="dash-masthead">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="dash-overline">{dateLabel} · {timeLabel}</p>
+            <h1 className="dash-greeting">
+              {greeting}{identity.name ? `, ${identity.name.trim().split(' ')[0]}` : ''}
+            </h1>
+            {identity.tagline && (
+              <p
+                className="hide-in-discreet mt-1.5 hidden text-[13px] italic text-[var(--text-soft)] sm:block"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                “{identity.tagline}”
+              </p>
+            )}
+            <p className="dash-context">{daySummary}</p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2.5">
-            <ProgressRing pct={completionPct} size={54} label={`${completionPct}% das tarefas de hoje`} />
-            <div className="hidden sm:block">
-              <p className="text-[13px] font-medium tabular">
-                {dashboard.completedTodayCount} de {dashboard.totalTodayCount} tarefa{dashboard.totalTodayCount === 1 ? '' : 's'}
-              </p>
-              <p className="text-[11.5px] text-[var(--text-muted)]">{loadLabel}</p>
-            </div>
-          </div>
+          <Link
+            to="/configuracoes"
+            className="shrink-0"
+            title={identity.name ? 'Editar seu perfil e avatar' : 'Escolher seu avatar'}
+            aria-label="Editar seu perfil e avatar"
+          >
+            <AvatarMark value={identity.avatar} size={40} neutral />
+          </Link>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-[var(--text-muted)]">
+        <div className="dash-now-line">
           <span className="inline-flex min-w-0 items-center gap-1.5">
             <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--text-soft)]" aria-hidden="true" />
             {nowEntry ? (
               <>
                 <span className="font-semibold text-[var(--text)]">Agora</span>
-                <span className="truncate">{nowEntry.title} até {fmtMin(nowEntry.end)}</span>
+                <span className="truncate">{nowEntry.title}, até {fmtMin(nowEntry.end)}</span>
               </>
             ) : nextEntry ? (
               <>
                 <span className="font-semibold text-[var(--text)]">Depois</span>
-                <span className="truncate">{nextEntry.title} às {fmtMin(nextEntry.start)}</span>
+                <span className="truncate">{nextEntry.title}, às {fmtMin(nextEntry.start)}</span>
               </>
             ) : (
-              <span>Sem blocos agora</span>
+              <span>Nenhum bloco em andamento</span>
             )}
           </span>
-          <span className="text-[var(--text-soft)]" aria-hidden="true">·</span>
+
+          <span className="dash-meta-dot" aria-hidden="true" />
           <span>{dayContext.label}</span>
+
           {weatherLine && (
             <>
-              <span className="text-[var(--text-soft)]" aria-hidden="true">·</span>
-              <span className="hide-in-discreet inline-flex items-center gap-1.5" title="Open-Meteo · atualizado a cada hora">
+              <span className="dash-meta-dot" aria-hidden="true" />
+              <span className="hide-in-discreet inline-flex items-center gap-1.5" title="Open-Meteo, atualizado a cada hora">
                 {weatherNow?.rainAt
                   ? <CloudRain className="h-3.5 w-3.5 text-[var(--info)]" aria-hidden="true" />
                   : <CloudSun className="h-3.5 w-3.5 text-[var(--warn)]" aria-hidden="true" />}
@@ -527,24 +570,46 @@ export function DashboardPage() {
               </span>
             </>
           )}
+
           {dashboard.overdue.length > 0 && (
             <>
-              <span className="text-[var(--text-soft)]" aria-hidden="true">·</span>
+              <span className="dash-meta-dot" aria-hidden="true" />
               <Link to="/tarefas" className="inline-flex items-center gap-1.5 font-medium text-[var(--danger)] hover:underline">
                 <CircleAlert className="h-3.5 w-3.5" aria-hidden="true" />
                 {dashboard.overdue.length} atrasada{dashboard.overdue.length === 1 ? '' : 's'}
               </Link>
             </>
           )}
+
+          <span className="ml-auto inline-flex items-center gap-2">
+            <span
+              className="dash-progressbar"
+              role="img"
+              aria-label={`${completionPct}% das tarefas de hoje concluídas`}
+            >
+              <span style={{ width: `${completionPct}%` }} />
+            </span>
+            <span className="shrink-0 text-[11.5px] font-medium tabular text-[var(--text-muted)]">
+              {dashboard.completedTodayCount}/{dashboard.totalTodayCount} hoje
+            </span>
+          </span>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="dash-actions">
           <Link to="/tarefas" className="btn-primary !min-h-10 text-[13px]">
             <ListChecks className="h-4 w-4" aria-hidden="true" /> Ver tarefas
           </Link>
-          <Link to="/planejamento" className="btn-ghost !min-h-10 text-[13px]">
-            <CalendarDays className="h-4 w-4" aria-hidden="true" /> Planejar
+          <Link to="/planejamento" className="btn-secondary !min-h-10 text-[13px]">
+            <CalendarDays className="h-4 w-4" aria-hidden="true" /> Planejar o dia
           </Link>
+          <button
+            type="button"
+            className="btn-ghost !min-h-10 text-[13px]"
+            onClick={() => window.dispatchEvent(new CustomEvent('quick-add:open'))}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" /> Capturar
+          </button>
+          <span className="ml-auto hidden text-[11.5px] text-[var(--text-soft)] sm:inline">{loadLabel}</span>
           <button
             type="button"
             className="icon-btn !h-10 !w-10"
@@ -560,7 +625,7 @@ export function DashboardPage() {
       </header>
 
       {showReturning && (
-        <section aria-label="Bem-vindo de volta" className="card border-[color-mix(in_srgb,var(--accent)_22%,var(--border))] p-4">
+        <section aria-label="Bem-vindo de volta" className="rounded-[14px] border border-[var(--border)] bg-[var(--bg-subtle)] p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">Bem-vindo de volta</p>
@@ -582,7 +647,7 @@ export function DashboardPage() {
       {!identity.onboarded && <IdentityCard variant="prompt" />}
 
       {backupAge?.stale && !isFresh && (
-        <section aria-label="Situação do backup" className="card flex flex-wrap items-center justify-between gap-3 border-[color-mix(in_srgb,var(--warn)_28%,var(--border))] p-3.5">
+        <section aria-label="Situação do backup" className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
           <div className="flex min-w-0 items-start gap-2.5">
             <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] text-[var(--warn)]">
               <TriangleAlert className="h-4 w-4" aria-hidden="true" />
@@ -597,36 +662,36 @@ export function DashboardPage() {
       )}
 
       {nextStep && !isFresh && (
-        <section aria-label="Próximo passo recomendado" className="card flex flex-wrap items-center justify-between gap-3 p-4">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">Próximo passo recomendado</p>
-              <p className="mt-0.5 text-[13.5px] font-medium leading-5">{nextStep.title}</p>
-              <p className="truncate text-[12px] text-[var(--text-muted)]">{nextStep.detail}</p>
+        <section className="dash-next" aria-label="Próximo passo">
+          <p className="dash-overline">Próximo passo</p>
+          <div className="mt-1.5 flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <Compass className="mt-1 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+              <div className="min-w-0">
+                <h2 className="dash-next-title">{nextStep.title}</h2>
+                <p className="dash-next-reason">{nextStep.why}</p>
+              </div>
             </div>
+            <Link to={nextStep.to} className="btn-primary !min-h-9 shrink-0 !px-3 !text-xs">
+              Abrir <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
-          <Link to={nextStep.to} className="btn-secondary !min-h-9 shrink-0 !px-3 !text-xs">
-            Abrir <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
         </section>
       )}
 
       {isFresh && (
-        <section aria-label="Primeiros passos" className="card border-[color-mix(in_srgb,var(--accent)_24%,var(--border))] p-4 md:p-5">
+        <section aria-label="Primeiros passos" className="card p-4 md:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Tudo começa carregando sua rotina</h2>
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Para começar, carregue uma rotina</h2>
               <p className="mt-1 max-w-xl text-[13px] leading-5 text-[var(--text-muted)]">
                 Existe um pacote pronto com a rotina de aula, quarta-feira, domingo e férias, treinos A/B/C, hábitos e projetos.
-                Você vê a prévia antes de aplicar e pode editar tudo depois.
+                Você vê a prévia antes de aplicar e edita depois.
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
               <Link to="/dados" className="btn-primary">
-                <Sparkles className="h-4 w-4" aria-hidden="true" /> Carregar rotina
+                <Layers className="h-4 w-4" aria-hidden="true" /> Carregar rotina
               </Link>
               <Link to="/boas-vindas" className="btn-secondary">
                 Fazer o tour
@@ -716,7 +781,7 @@ export function DashboardPage() {
                 {todayHabits.length === 0
                   ? 'Nada programado para hoje'
                   : doneHabits === todayHabits.length
-                    ? 'Todos feitos. Bom dia construído.'
+                    ? 'Todos os hábitos de hoje concluídos.'
                     : `${doneHabits} de ${todayHabits.length} feitos`}
               </p>
             </div>
@@ -769,11 +834,11 @@ export function DashboardPage() {
 
       {/* ------------------------------ Foco + captura ------------------------ */}
       {widgetVisible('resume') && resumeItems.length > 0 && (
-        <section aria-label="Retomar de onde parou" className="card p-4 md:p-5">
+        <section aria-label="Continuar de onde parou" className="card p-4 md:p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Retomar de onde parou</h2>
-              <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">Coisas que você já começou. Elas continuam como estavam — nada foi concluído por você.</p>
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Continuar de onde parou</h2>
+              <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">Coisas que você já começou. Continuam como estavam, nada foi concluído por você.</p>
             </div>
             <Link to="/tarefas" className="btn-ghost !min-h-8 text-xs">Ver tarefas <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
           </div>
@@ -796,18 +861,18 @@ export function DashboardPage() {
       {widgetVisible('focus') && (
         <section
           style={widgetStyle('focus')}
-          className="rounded-[20px] border border-[color-mix(in_srgb,var(--accent)_24%,var(--border))] bg-[linear-gradient(150deg,color-mix(in_srgb,var(--accent)_9%,var(--bg-elev)),var(--bg-elev)_62%)] p-4 shadow-[var(--shadow)] md:p-5"
+          className="dash-focus overflow-hidden p-4 md:p-5"
         >
           <div className="flex items-center justify-between gap-3">
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--accent)]">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Foco agora
+            <p className="dash-overline inline-flex items-center gap-1.5">
+              <Target className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" /> Prioridade de agora
             </p>
             <Link to="/tarefas" className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--accent)]">Abrir tarefas</Link>
           </div>
 
           {focus ? (
             <>
-              <h2 className="mt-2 max-w-xl text-[20px] font-semibold leading-tight tracking-[-0.02em] md:text-[24px]">{focus.title}</h2>
+              <h2 className="dash-focus-title mt-2 max-w-xl">{focus.title}</h2>
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <span className="badge badge-neutral">
                   {focus.dueDate === today ? 'Para hoje' : focus.dueDate ? formatDateBR(focus.dueDate) : 'Sem prazo'}
@@ -836,7 +901,7 @@ export function DashboardPage() {
             </>
           ) : (
             <>
-              <h2 className="mt-2 text-[20px] font-semibold leading-tight tracking-[-0.02em] md:text-[24px]">Nada urgente agora</h2>
+              <h2 className="dash-focus-title mt-2">Nada urgente agora</h2>
               <p className="mt-1.5 max-w-lg text-[13px] leading-5 text-[var(--text-muted)]">
                 {dashboard.totalTodayCount > 0
                   ? 'As tarefas de hoje já foram concluídas. Você pode adiantar algo ou simplesmente descansar.'
@@ -870,7 +935,7 @@ export function DashboardPage() {
         <div style={widgetStyle('timeline')} className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
           <section className="card p-4 md:p-5">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Hoje</h2>
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Seu dia</h2>
               <Link to="/agenda" className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline">
                 Agenda <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
@@ -937,7 +1002,7 @@ export function DashboardPage() {
 
           <section className="card p-4 md:p-5">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Depois do foco</h2>
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Também para hoje</h2>
               <Link to="/tarefas" className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline">
                 Tarefas <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
@@ -946,7 +1011,7 @@ export function DashboardPage() {
             {otherPriorities.length === 0 ? (
               <p className="mt-2.5 flex items-start gap-2 text-[12.5px] leading-5 text-[var(--text-muted)]">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                {focus ? 'Só essa prioridade no momento. Menos é mais.' : 'Sem prioridades pendentes.'}
+                {focus ? 'Só essa prioridade no momento.' : 'Sem prioridades pendentes.'}
               </p>
             ) : (
               <div className="mt-3 space-y-2">
@@ -967,11 +1032,11 @@ export function DashboardPage() {
             onClick={() => setShowMore(true)}
             aria-expanded={false}
             aria-controls="dashboard-more"
-            className="card flex items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:border-[var(--border-strong)]"
+            className="dash-more"
           >
             <span className="min-w-0">
-              <span className="block text-[13px] font-medium">Ver mais do seu dia</span>
-              <span className="mt-0.5 block text-[11.5px] text-[var(--text-muted)]">Plano sugerido, equilíbrio das áreas, prazos e visão rápida</span>
+              <span className="block text-[13px] font-medium text-[var(--text)]">O resto do dia</span>
+              <span className="mt-0.5 block text-[11.5px] font-normal text-[var(--text-muted)]">Plano sugerido, equilíbrio das áreas, próximos 7 dias, prazos e atalhos</span>
             </span>
             <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-soft)]" aria-hidden="true" />
           </button>
@@ -1049,7 +1114,7 @@ export function DashboardPage() {
             )}
 
             {widgetVisible('quick') && (
-              <section aria-label="Visão rápida" style={widgetStyle('quick')} className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <section aria-label="Resumo do mês" style={widgetStyle('quick')} className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 <QuickTile
                   to="/projetos" icon={FolderKanban} label="Projetos ativos"
                   value={String(projects.filter((p) => p.status === 'active').length)}
@@ -1130,7 +1195,7 @@ export function DashboardPage() {
               aria-controls="dashboard-more"
               className="btn-ghost self-start text-xs"
             >
-              Mostrar menos
+              Recolher
             </button>
           </div>
         )}
@@ -1148,29 +1213,6 @@ function fmtMin(total: number): string {
 function capitalize(s: string) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 
 /* ------------------------------- Subcomponentes ------------------------------ */
-
-function ProgressRing({ pct, size = 64, label }: { pct: number; size?: number; label: string }) {
-  const stroke = 6;
-  const radius = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const clamped = Math.max(0, Math.min(100, pct));
-  return (
-    <div className="relative shrink-0" role="img" aria-label={label} title={label}>
-      <svg className="progress-ring -rotate-90" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="var(--ring-track)" strokeWidth={stroke} />
-        <circle
-          cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="var(--accent)" strokeWidth={stroke}
-          strokeLinecap="round" strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - clamped / 100)}
-        />
-      </svg>
-      <span className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-[13.5px] font-semibold tabular leading-none">{clamped}%</span>
-        <span className="mt-0.5 text-[8.5px] uppercase tracking-[0.08em] text-[var(--text-soft)]">hoje</span>
-      </span>
-    </div>
-  );
-}
 
 function PriorityRow({ task, today, onToggle }: { task: TaskWithSubtasks; today: string; onToggle: () => Promise<void> }) {
   const overdue = !!task.dueDate && task.dueDate < today;
@@ -1238,7 +1280,7 @@ function AttentionPanel({ items }: { items: AttentionItem[] }) {
             {items.length > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg-elev)] bg-[var(--warn)]" aria-hidden="true" />}
           </span>
           <div>
-            <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Preciso da sua atenção</h2>
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em]">O que pede atenção</h2>
             <p className="text-xs text-[var(--text-muted)]">
               {items.length === 0 ? 'Nenhum problema identificado agora.' : `${items.length} ${items.length === 1 ? 'ponto real pede atenção' : 'pontos reais pedem atenção'} · calculado com seus dados`}
             </p>
@@ -1253,7 +1295,7 @@ function AttentionPanel({ items }: { items: AttentionItem[] }) {
 
       {items.length === 0 ? (
         <p className="px-5 py-4 text-sm leading-6 text-[var(--text-muted)] md:px-6">
-          Sem tarefas atrasadas, conflitos de horário ou hábitos em queda agora. Se algo mudar, aparece aqui — sem alarmismo.
+          Sem tarefas atrasadas, conflitos de horário ou hábitos em queda agora. Se algo mudar, aparece aqui.
         </p>
       ) : (
         <ul className="divide-y divide-[var(--border)]">
@@ -1289,7 +1331,7 @@ function AttentionPanel({ items }: { items: AttentionItem[] }) {
       )}
       {!expanded && hidden > 0 && (
         <div className="border-t border-[var(--border)] px-5 py-2.5 text-xs text-[var(--text-muted)] md:px-6">
-          + {hidden} {hidden === 1 ? 'outro ponto' : 'outros pontos'} — toque em "Ver todos" para expandir.
+          + {hidden} {hidden === 1 ? 'outro ponto' : 'outros pontos'}, toque em "Ver todos" para expandir.
         </div>
       )}
     </section>

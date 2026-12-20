@@ -38,7 +38,7 @@ export async function executeAssistantPlan(
     });
     const when = describeParsed(parsed, today);
     return {
-      message: `Criei a tarefa “${created.title}”${when ? ` — ${when}` : ' — sem prazo, aparece em Tarefas'}.`,
+      message: `Criei a tarefa “${created.title}”${when ? `, ${when}` : ', sem prazo, aparece em Tarefas'}.`,
       undo: async () => {
         await deleteTaskCascade(created.id);
         return `Criação de “${created.title}” desfeita.`;

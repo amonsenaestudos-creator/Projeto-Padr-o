@@ -40,7 +40,7 @@ export function AssistantChat({ initialOpen = false }: { initialOpen?: boolean }
   const [pending, setPending] = useState<AssistantConfirmPlan | AssistantClarifyPlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<Message[]>(() => [
-    { id: nextId(), role: 'bot', text: 'Oi! Sou seu assistente local. Posso responder sobre tarefas, compromissos, notas, trabalhos, hábitos, projetos e finanças — e criar, concluir ou adiar tarefas com prévia antes de executar.' },
+    { id: nextId(), role: 'bot', text: 'Oi! Sou seu assistente local. Posso responder sobre tarefas, compromissos, notas, trabalhos, hábitos, projetos e finanças, e criar, concluir ou adiar tarefas com prévia antes de executar.' },
   ]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -131,7 +131,7 @@ export function AssistantChat({ initialOpen = false }: { initialOpen?: boolean }
       setPending(plan);
       return;
     }
-    pushBot(`Prévia: ${plan.preview}. Nada foi alterado ainda — confirme abaixo.`);
+    pushBot(`Prévia: ${plan.preview}. Nada foi alterado ainda, confirme abaixo.`);
     setPending(plan);
   };
 
@@ -183,7 +183,7 @@ export function AssistantChat({ initialOpen = false }: { initialOpen?: boolean }
         onClick={() => setOpen((v) => !v)}
         className="fixed bottom-24 right-4 z-[55] flex h-12 items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--accent)_35%,transparent)] bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-[var(--accent-contrast)] shadow-[0_12px_32px_-10px_color-mix(in_srgb,var(--accent)_75%,transparent)] transition hover:brightness-105 active:scale-95 md:bottom-6 md:right-6"
         aria-label={open ? 'Fechar assistente' : 'Abrir assistente da rotina'}
-        title={`${assistantName} — seu assistente local`}
+        title={`${assistantName}, seu assistente local`}
       >
         {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Sparkles className="h-5 w-5" aria-hidden="true" />}
         <span className="hidden sm:inline">{open ? 'Fechar' : 'Perguntar'}</span>
