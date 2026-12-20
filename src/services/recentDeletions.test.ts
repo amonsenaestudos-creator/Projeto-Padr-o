@@ -58,6 +58,21 @@ describe('recentDeletions', () => {
     expect(findRecentDeletion(mem.id, throwing)?.label).toBe('Sem storage');
   });
 
+  it('guarda anotações junto com tarefas e eventos, respeitando o limite', () => {
+    const storage = fakeStorage();
+    recordRecentDeletion({ kind: 'note', label: 'Resumo de história', deletedAt: '2026-12-19T09:00:00.000Z', payload: { id: 'n1', title: 'Resumo de história' } }, storage);
+    recordRecentDeletion({ kind: 'task', label: 'Entregar trabalho', deletedAt: '2026-12-19T10:00:00.000Z', payload: { id: 't1' } }, storage);
+    expect(listRecentDeletionsOf('note', storage).map((e) => e.id)).toHaveLength(1);
+    expect(listRecentDeletionsOf('task', storage)).toHaveLength(1);
+
+    for (let i = 0; i < RECENT_DELETIONS_LIMIT + 2; i += 1) {
+      recordRecentDeletion({ kind: 'note', label: `Nota ${i}`, deletedAt: '', payload: { id: `n${i}` } }, storage);
+    }
+    const notes = listRecentDeletionsOf('note', storage);
+    expect(notes.length).toBeLessThanOrEqual(RECENT_DELETIONS_LIMIT);
+    expect(listRecentDeletionsOf('task', storage)).toHaveLength(0);
+  });
+
   it('ignora entradas inválidas no armazenamento', () => {
     const storage = fakeStorage();
     storage.data.set(RECENT_DELETIONS_KEY, JSON.stringify([{ id: 'ok', kind: 'task', label: 'Válida', deletedAt: '', payload: {} }, null, { id: 3 }]));

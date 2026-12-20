@@ -33,8 +33,8 @@ const nextId = () => ++messageId;
  *
  * A lógica fica em `services/assistant.ts`; aqui é só conversa e interface.
  */
-export function AssistantChat() {
-  const [open, setOpen] = useState(false);
+export function AssistantChat({ initialOpen = false }: { initialOpen?: boolean } = {}) {
+  const [open, setOpen] = useState(initialOpen);
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const [pending, setPending] = useState<AssistantConfirmPlan | AssistantClarifyPlan | null>(null);

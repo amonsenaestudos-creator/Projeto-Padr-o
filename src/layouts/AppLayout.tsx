@@ -1,14 +1,16 @@
 ﻿import type { ReactElement } from 'react';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight,
   BookMarked, CircleHelp, ClipboardCheck, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Moon, Music2, Palette, Plug, Pencil, Plus, Scissors, Search, Settings, SlidersHorizontal, Sparkles, Sun, UserRound, Wallet,
 } from 'lucide-react';
+import { MENU_ITEMS } from '@/config/navItems';
 import { BottomNav } from '@/components/BottomNav';
-import { SearchCommand } from '@/components/SearchCommand';
-import { AssistantChat } from '@/components/AssistantChat';
-import { QuickAddSheet } from '@/components/QuickAddSheet';
+// Busca, captura rápida e assistente só carregam quando o usuário abre.
+const SearchCommand = lazy(() => import('@/components/SearchCommand').then((m) => ({ default: m.SearchCommand })));
+const AssistantChat = lazy(() => import('@/components/AssistantChat').then((m) => ({ default: m.AssistantChat })));
+const QuickAddSheet = lazy(() => import('@/components/QuickAddSheet').then((m) => ({ default: m.QuickAddSheet })));
 import { MobilePersonalizationMenu } from '@/components/MobilePersonalizationMenu';
 import { ConnectionBadge, UpdateBanner } from '@/components/PwaStatus';
 import { NotificationsBell } from '@/components/NotificationsBell';
@@ -26,43 +28,15 @@ type NavItem = { to: string; label: string; icon: typeof Home; end?: boolean; se
 
 const sections = ['Dia a dia', 'Vida', 'Estudos', 'Captura', 'Sistema', 'Seu espaço'] as const;
 
-const navItems: NavItem[] = [
-  { to: '/', label: 'Meu dia', icon: Home, end: true, section: 'Dia a dia', hint: 'Painel e foco atual' },
-  { to: '/tarefas', label: 'Tarefas', icon: ListChecks, section: 'Dia a dia', hint: 'Pendências e prazos' },
-  { to: '/agenda', label: 'Agenda', icon: CalendarDays, section: 'Dia a dia', hint: 'Compromissos e eventos' },
-  { to: '/planejamento', label: 'Planejamento', icon: CalendarRange, section: 'Dia a dia', hint: 'Rotinas, carga e plano do dia' },
-  { to: '/bloqueios', label: 'Bloqueios fixos', icon: CalendarClock, section: 'Dia a dia', hint: 'Aulas, ônibus, igreja, descanso' },
-
-  { to: '/habitos', label: 'Hábitos', icon: HeartPulse, section: 'Vida', hint: 'Consistência diária' },
-  { to: '/treinos', label: 'Treinos', icon: Dumbbell, section: 'Vida', hint: 'Sessões e exercícios' },
-  { to: '/diario', label: 'Diário', icon: BookHeart, section: 'Vida', hint: 'Como foi o dia' },
-  { to: '/financas', label: 'Finanças', icon: Wallet, section: 'Vida', hint: 'Gastos, orçamento e metas' },
-  { to: '/desenvolvimento', label: 'Desenvolvimento', icon: Code2, section: 'Vida', hint: 'Trilhas, habilidades e horas de estudo' },
-  { to: '/lazer', label: 'Lazer', icon: Gamepad2, section: 'Vida', hint: 'Jogos, filmes, lugares e ideias' },
-  { to: '/musica', label: 'Música', icon: Music2, section: 'Vida', hint: 'Playlists por contexto, só links' },
-  { to: '/biblioteca', label: 'Biblioteca', icon: BookMarked, section: 'Vida', hint: 'PDFs, links, arquivos e etiquetas' },
-  { to: '/projetos', label: 'Projetos', icon: FolderKanban, section: 'Vida', hint: 'Objetivos, etapas e tarefas' },
-  { to: '/glowup', label: 'Glow Up', icon: Scissors, section: 'Vida', hint: 'Cabelo, pele e autocuidado' },
-
-  { to: '/estudos', label: 'Estudos', icon: BookOpen, section: 'Estudos', hint: 'Notas por unidade e frequência' },
-  { to: '/trabalhos', label: 'Trabalhos', icon: BriefcaseBusiness, section: 'Estudos', hint: 'Entregas e etapas' },
-
-  { to: '/caixa', label: 'Caixa de entrada', icon: Inbox, section: 'Captura', hint: 'Capture agora, organize depois' },
-  { to: '/anotacoes', label: 'Anotações', icon: FileText, section: 'Captura', hint: 'Ideias e resumos' },
-  { to: '/revisao', label: 'Revisão', icon: ClipboardCheck, section: 'Captura', hint: 'Diária e semanal' },
-
-  { to: '/relatorios', label: 'Relatórios', icon: BarChart3, section: 'Sistema', hint: 'Progresso real' },
-  { to: '/historico', label: 'Histórico', icon: History, section: 'Sistema', hint: 'O que mudou' },
-  { to: '/alarmes', label: 'Alarmes', icon: AlarmClock, section: 'Sistema', hint: 'Nativo no Android' },
-  { to: '/dados', label: 'Dados & IA', icon: Database, section: 'Sistema', hint: 'Importar, exportar, backup' },
-  { to: '/integracoes', label: 'Integrações', icon: Plug, section: 'Sistema', hint: 'Embeds, APIs públicas e importação' },
-  { to: '/meu-espaco', label: 'Meu Espaço', icon: UserRound, section: 'Seu espaço', hint: 'Perfil, metas, atalhos e barra do celular' },
-  { to: '/temas', label: 'Temas', icon: Palette, section: 'Seu espaço', hint: 'Galeria de temas e editor visual' },
-  { to: '/personalizar', label: 'Personalizar', icon: SlidersHorizontal, section: 'Seu espaço', hint: 'Aparência, painéis, perfis e assistente' },
-  { to: '/configuracoes', label: 'Configurações', icon: Settings, section: 'Seu espaço', hint: 'Preferências técnicas e dados' },
-  { to: '/ajuda', label: 'Ajuda', icon: CircleHelp, section: 'Seu espaço', hint: 'Como usar cada módulo e FAQ' },
-  { to: '/creditos', label: 'Créditos', icon: HeartPulse, section: 'Seu espaço', hint: 'Sobre o app e conquistas discretas' },
-];
+// A navegação vem da mesma lista do menu e da paleta (src/config/navItems.ts).
+const navItems: NavItem[] = MENU_ITEMS.map((item) => ({
+  to: item.to,
+  label: item.title,
+  icon: item.icon,
+  section: item.section,
+  hint: item.description,
+  end: item.to === '/',
+}));
 
 export function AppLayout() {
   const theme = useAppStore((s) => s.theme);
@@ -85,6 +59,7 @@ export function AppLayout() {
   const [customizing, setCustomizing] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   const toggleSection = (section: string) => {
     const next = collapsedSections.includes(section) ? collapsedSections.filter((s) => s !== section) : [...collapsedSections, section];
@@ -116,6 +91,13 @@ export function AppLayout() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // O assistente é carregado sob demanda, mas abre já no primeiro clique.
+  useEffect(() => {
+    const openAssistant = () => setAssistantOpen(true);
+    window.addEventListener('assistant:open', openAssistant);
+    return () => window.removeEventListener('assistant:open', openAssistant);
   }, []);
 
   // A Command Palette (Ctrl+K) também pode abrir a captura rápida.
@@ -380,9 +362,11 @@ export function AppLayout() {
       </div>
       <UpdateBanner />
       <BottomNav onQuickAdd={() => setQuickOpen(true)} />
-      <AssistantChat />
-      <SearchCommand open={searchOpen} onClose={() => setSearchOpen(false)} />
-      <QuickAddSheet open={quickOpen} onClose={() => setQuickOpen(false)} />
+      <Suspense fallback={null}>
+        {assistantOpen && <AssistantChat initialOpen />}
+        {searchOpen && <SearchCommand open onClose={() => setSearchOpen(false)} />}
+        {quickOpen && <QuickAddSheet open onClose={() => setQuickOpen(false)} />}
+      </Suspense>
     </div>
   );
 }

@@ -19,7 +19,7 @@ export const BACKUP_TABLES = [
   'finance_transactions', 'finance_budgets', 'finance_goals',
   'learning_tracks', 'learning_steps', 'learning_sessions', 'skills',
   'leisure_items', 'journal_entries', 'music_playlists', 'music_tracks', 'music_plays', 'focus_sessions',
-  'library_items', 'item_links',
+  'library_items', 'item_links', 'flashcards', 'flashcard_reviews',
 ] as const;
 
 export type BackupTable = typeof BACKUP_TABLES[number];
@@ -34,7 +34,7 @@ const DELETE_ORDER: BackupTable[] = [
   'events', 'alarms', 'notes', 'plan_blocks', 'inbox_items', 'activity_log', 'settings',
   'finance_transactions', 'finance_budgets', 'finance_goals',
   'learning_steps', 'learning_sessions', 'learning_tracks', 'skills',
-  'leisure_items', 'journal_entries', 'music_tracks', 'music_plays', 'music_playlists', 'focus_sessions', 'item_links', 'library_items',
+  'leisure_items', 'journal_entries', 'music_tracks', 'music_plays', 'music_playlists', 'focus_sessions', 'item_links', 'library_items', 'flashcard_reviews', 'flashcards',
 ];
 
 const INSERT_ORDER: BackupTable[] = [
@@ -44,7 +44,7 @@ const INSERT_ORDER: BackupTable[] = [
   'workouts', 'exercises', 'workout_logs', 'exercise_logs', 'glowup_cuts', 'alarms', 'notes', 'plan_blocks', 'inbox_items', 'activity_log',
   'finance_transactions', 'finance_budgets', 'finance_goals',
   'learning_tracks', 'learning_steps', 'learning_sessions', 'skills',
-  'leisure_items', 'journal_entries', 'music_playlists', 'music_tracks', 'music_plays', 'focus_sessions', 'library_items', 'item_links',
+  'leisure_items', 'journal_entries', 'music_playlists', 'music_tracks', 'music_plays', 'focus_sessions', 'library_items', 'item_links', 'flashcards', 'flashcard_reviews',
 ];
 
 export const TABLE_LABEL: Record<BackupTable, string> = {
@@ -63,6 +63,7 @@ export const TABLE_LABEL: Record<BackupTable, string> = {
   music_playlists: 'Playlists de música', music_tracks: 'Faixas de música',
   music_plays: 'Histórico de música', focus_sessions: 'Sessões de foco',
   library_items: 'Biblioteca', item_links: 'Vínculos da biblioteca',
+  flashcards: 'Flashcards', flashcard_reviews: 'Revisões de flashcards',
 };
 
 export interface BackupEnvelope {
@@ -84,6 +85,56 @@ export async function exportBackup(now: Date = new Date()): Promise<BackupEnvelo
     format: EXCHANGE_FORMAT, version: EXCHANGE_VERSION, type: 'full_backup',
     exportedAt: now.toISOString(), source: EXCHANGE_SOURCE, data: { tables },
   };
+}
+
+const LAST_BACKUP_KEY = 'backup_last_export_at';
+export const BACKUP_STALE_DAYS = 30;
+
+export interface BackupAge {
+  lastAt: string | null;
+  days: number | null;
+  stale: boolean;
+  label: string;
+}
+
+/** Calcula a idade do último backup exportado (função pura, usada também nos testes). */
+export function describeBackupAge(lastAt: string | null, now: Date = new Date()): BackupAge {
+  if (!lastAt) {
+    return { lastAt: null, days: null, stale: true, label: 'Nenhum backup exportado neste aparelho ainda.' };
+  }
+  const then = Date.parse(lastAt);
+  if (!Number.isFinite(then)) {
+    return { lastAt: null, days: null, stale: true, label: 'Nenhum backup exportado neste aparelho ainda.' };
+  }
+  const days = Math.max(0, Math.floor((now.getTime() - then) / 86_400_000));
+  const stale = days >= BACKUP_STALE_DAYS;
+  const when = days === 0 ? 'hoje' : days === 1 ? 'há 1 dia' : `há ${days} dias`;
+  return {
+    lastAt, days, stale,
+    label: stale
+      ? `Último backup ${when}. Exporte outro para não perder dados se este aparelho falhar.`
+      : `Último backup ${when}.`,
+  };
+}
+
+/** Marca que um arquivo de backup completo foi baixado agora. */
+export async function markBackupExported(at: Date = new Date()): Promise<void> {
+  const iso = at.toISOString();
+  await db.run(
+    'INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+    [LAST_BACKUP_KEY, iso, iso],
+  );
+}
+
+export async function getLastBackupAt(): Promise<string | null> {
+  try {
+    const rows = await db.query<{ value: string }>('SELECT value FROM settings WHERE key = ? LIMIT 1', [LAST_BACKUP_KEY]);
+    return rows[0]?.value ?? null;
+  } catch { return null; }
+}
+
+export async function getBackupAge(now: Date = new Date()): Promise<BackupAge> {
+  return describeBackupAge(await getLastBackupAt(), now);
 }
 
 export interface BackupIssue { level: 'error' | 'warning'; message: string }

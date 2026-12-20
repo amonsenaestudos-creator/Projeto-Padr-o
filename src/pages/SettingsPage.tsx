@@ -5,7 +5,7 @@ import { ACCENTS, normalizeAccent } from '@/utils/accent';
 import { PageHeader } from '@/components/ui';
 import { Palette, SlidersHorizontal, UserRound } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { exportBackup } from '@/services/backup';
+import { exportBackup, markBackupExported } from '@/services/backup';
 import { THEME_BY_ID, parseCustomization, serializeCustomization } from '@/services/customization';
 import { downloadTextFile } from '@/services/dataTransfer';
 import { ConnectionsSection } from '@/features/settings/ConnectionsSection';
@@ -113,6 +113,7 @@ export function SettingsPage() {
       const backup = await exportBackup();
       const rows = Object.values(backup.data.tables).reduce((s, arr) => s + (arr?.length ?? 0), 0);
       downloadTextFile(`central-rotina-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup, null, 2), 'application/json');
+      await markBackupExported();
       setBackupDone(`Backup gerado com ${rows} registro(s).`);
     } catch (err) {
       setBackupDone(err instanceof Error ? err.message : 'Não foi possível exportar o backup.');
@@ -187,7 +188,7 @@ export function SettingsPage() {
           {backupDone && <p className="mt-3 text-sm text-[var(--text-muted)]" role="status">{backupDone}</p>}
           <StorageMeter />
           <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">
-            O backup completo inclui tarefas, trabalhos, disciplinas e notas, agenda, hábitos, rotinas e registros, treinos, cargas por exercício, histórico de cortes, anotações, alarmes, plano do dia e preferências. As fotos do Glow Up ficam no IndexedDB do aparelho e não entram no JSON. A importação com prévia e confirmação fica em <Link to="/dados" className="font-medium text-[var(--accent)] hover:underline">Dados &amp; IA</Link>.
+            O backup completo inclui tarefas, trabalhos, disciplinas e notas, agenda, hábitos, rotinas e registros, treinos, cargas por exercício, histórico de cortes, anotações, alarmes, plano do dia e preferências. Fotos do Glow Up, capas de música e arquivos da Biblioteca ficam no IndexedDB do aparelho e não entram no JSON — eles precisam ser guardados à parte. A importação com prévia e confirmação fica em <Link to="/dados" className="font-medium text-[var(--accent)] hover:underline">Dados &amp; IA</Link>.
           </p>
         </section>
 

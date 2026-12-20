@@ -4,6 +4,8 @@ import type { Note } from '@/types';
 import type { NoteInput } from '@/services/notes';
 import { cn, formatDateBR } from '@/utils/date';
 import { SkeletonList, PageHeader } from '@/components/ui';
+import { listDeletedNotes, restoreDeletedNote } from '@/services/notes';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 
 const categories: [string, string][] = [
   ['personal', 'Pessoal'], ['study', 'Estudos'], ['school', 'Escola'], ['ideas', 'Ideias'], ['work', 'Trabalho'], ['other', 'Outros'],
@@ -24,8 +26,12 @@ export function NotesPage() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState<Array<{ id: string; label: string; deletedAt: string }>>(() => listDeletedNotes());
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [restoring, setRestoring] = useState<string | null>(null);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { setDeleted(listDeletedNotes()); }, [notes]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -140,8 +146,8 @@ export function NotesPage() {
                 <button className="btn-ghost px-2.5 py-1.5 text-xs" onClick={() => { setEditing(n); setFormOpen(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Editar</button>
                 {confirmId === n.id ? (
                   <span className="inline-flex items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] px-2.5 py-1 text-xs">
-                    <span>Excluir?</span>
-                    <button className="font-medium text-[var(--danger)] hover:underline" onClick={async () => { await remove(n.id); setConfirmId(null); }}>Sim</button>
+                    <span>Excluir? Dá para restaurar.</span>
+                    <button className="font-medium text-[var(--danger)] hover:underline" onClick={async () => { await remove(n.id); setConfirmId(null); setDeleted(listDeletedNotes()); }}>Sim</button>
                     <button className="text-[var(--text-muted)] hover:underline" onClick={() => setConfirmId(null)}>Não</button>
                   </span>
                 ) : (
@@ -151,6 +157,45 @@ export function NotesPage() {
             </article>
           ))}
         </div>
+      )}
+
+      {deleted.length > 0 && (
+        <section className="card p-4 md:p-5" aria-label="Anotações excluídas recentemente">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold">Excluídas recentemente</h2>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">As últimas anotações apagadas ficam aqui e podem voltar.</p>
+            </div>
+            <button className="btn-ghost px-2.5 py-1.5 text-xs" aria-expanded={trashOpen} onClick={() => setTrashOpen((v) => !v)}>
+              {trashOpen ? 'Ocultar' : `Ver ${deleted.length} ${deleted.length === 1 ? 'item' : 'itens'}`}
+            </button>
+          </div>
+          {trashOpen && (
+            <ul className="mt-3 divide-y divide-[var(--border)]">
+              {deleted.map((entry) => (
+                <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{entry.label}</p>
+                    <p className="text-[11px] text-[var(--text-soft)]">Excluída em {entry.deletedAt ? formatDateBR(entry.deletedAt.slice(0, 10)) : '—'}</p>
+                  </div>
+                  <button
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                    disabled={restoring === entry.id}
+                    onClick={async () => {
+                      setRestoring(entry.id);
+                      try {
+                        const ok = await restoreDeletedNote(entry.id);
+                        if (ok) { await load(); setDeleted(listDeletedNotes()); }
+                      } finally { setRestoring(null); }
+                    }}
+                  >
+                    {restoring === entry.id ? 'Restaurando...' : 'Restaurar'}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
     </div>
   );
@@ -164,6 +209,11 @@ function NoteForm({ initial, onCancel, onSubmit }: { initial: Note | null; onCan
   const [pinned, setPinned] = useState(initial?.pinned ?? false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const dirty = title !== (initial?.title ?? '') || content !== (initial?.content ?? '')
+    || category !== (initial?.category ?? 'personal') || tags !== (initial?.tags.join(', ') ?? '')
+    || pinned !== (initial?.pinned ?? false);
+  useUnsavedChanges(dirty && !submitting);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

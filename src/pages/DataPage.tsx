@@ -9,7 +9,7 @@ import {
   planImport, type CategoryKey, type ExchangeScope, type ImportMode, type ImportPlan, type ParseResult,
 } from '@/services/dataTransfer';
 import {
-  BACKUP_TABLES, TABLE_LABEL, checkIntegrity, exportBackup, parseBackup, restoreBackup,
+  BACKUP_TABLES, TABLE_LABEL, checkIntegrity, exportBackup, getBackupAge, markBackupExported, parseBackup, restoreBackup, describeBackupAge, getLastBackupAt,
   type ParsedBackup, type RestoreResult,
 } from '@/services/backup';
 import { useTaskStore } from '@/stores/taskStore';
@@ -577,7 +577,10 @@ function BackupPanel() {
   const [understood, setUnderstood] = useState(false);
   const [restored, setRestored] = useState<RestoreResult | null>(null);
   const [integrity, setIntegrity] = useState<{ ok: boolean; counts: Record<string, number>; orphanRefs: string[] } | null>(null);
+  const [age, setAge] = useState<ReturnType<typeof describeBackupAge> | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => { void getBackupAge().then(setAge); }, []);
 
   const run = async (key: string, fn: () => Promise<void>) => {
     setBusy(key); setMessage(null);
@@ -591,6 +594,8 @@ function BackupPanel() {
     const backup = await exportBackup();
     const rows = Object.values(backup.data.tables).reduce((s, arr) => s + (arr?.length ?? 0), 0);
     downloadTextFile(`central-rotina-backup-${stamp()}.json`, JSON.stringify(backup, null, 2), 'application/json');
+    await markBackupExported();
+    setAge(await getBackupAge());
     setMessage({ tone: 'ok', text: `Backup completo gerado com ${rows} registro(s) em ${BACKUP_TABLES.length} tabelas, incluindo rotinas, registros e preferências.` });
   });
 
@@ -648,10 +653,16 @@ function BackupPanel() {
             <p className="section-title">Cópia de segurança</p>
             <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">Exportar backup completo</h2>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-              Arquivo <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">{EXCHANGE_FORMAT}</code> versão {EXCHANGE_VERSION} com <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">type: "full_backup"</code>. Inclui todas as tabelas: tarefas, trabalhos, disciplinas/notas/frequência, eventos, hábitos e registros, rotinas e registros, treinos, anotações, alarmes, plano do dia e preferências. Serve para restaurar o aplicativo por inteiro — para trocar dados com o ChatGPT, use a aba Exportar/Importar.
+              Arquivo <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">{EXCHANGE_FORMAT}</code> versão {EXCHANGE_VERSION} com <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 text-[12px]">type: "full_backup"</code>. Inclui todas as tabelas: tarefas, trabalhos, disciplinas/notas/frequência, eventos, hábitos e registros, rotinas e registros, treinos, anotações, alarmes, plano do dia e preferências. Serve para restaurar o aplicativo por inteiro — para trocar dados com o ChatGPT, use a aba Exportar/Importar. Ficam de fora: fotos do Glow Up, capas de música e arquivos da Biblioteca (IndexedDB).
             </p>
           </div>
         </div>
+        {age && (
+          <p className={cn('mt-3 flex items-start gap-2 text-xs', age.stale ? 'text-[var(--warn)]' : 'text-[var(--text-muted)]')} role="status">
+            {age.stale ? <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+            {age.label}
+          </p>
+        )}
         <div className="mt-4 flex flex-wrap gap-2">
           <button className="btn-primary" onClick={() => void doExport()} disabled={busy !== null}>
             {busy === 'export' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <HardDriveDownload className="h-4 w-4" aria-hidden="true" />} Baixar backup (.json)
@@ -748,6 +759,7 @@ function BackupPanel() {
                           const current = await exportBackup();
                           const rows = Object.values(current.data.tables).reduce((s, arr) => s + (arr?.length ?? 0), 0);
                           downloadTextFile(`central-rotina-backup-antes-de-restaurar-${stamp()}.json`, JSON.stringify(current, null, 2), 'application/json');
+                          await markBackupExported();
                           setMessage({ tone: 'ok', text: `Backup do estado atual baixado (${rows} registros). Guarde o arquivo para voltar atrás se precisar.` });
                         })} disabled={busy !== null}>
                           {busy === 'safety' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <HardDriveDownload className="h-4 w-4" aria-hidden="true" />} Baixar backup atual antes

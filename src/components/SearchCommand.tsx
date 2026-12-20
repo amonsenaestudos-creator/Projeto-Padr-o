@@ -19,6 +19,7 @@ import { addDaysISO } from '@/services/smartPlanner';
 import { useAppStore } from '@/stores/appStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { describeParsed, parseTaskText } from '@/services/assistant';
+import { MENU_ITEMS } from '@/config/navItems';
 
 const GROUPS: SearchResult['group'][] = ['Tarefas', 'Projetos', 'Trabalhos', 'Compromissos', 'Disciplinas', 'Finanças', 'Desenvolvimento', 'Lazer', 'Diário', 'Anotações', 'Hábitos', 'Rotinas'];
 
@@ -109,7 +110,15 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
     { id: 'dados', label: 'Dados & IA', hint: 'Exportar, importar e backup', icon: Database, run: () => navigate('/dados') },
   ];
   const draft = useMemo(() => (canCreate ? parseTaskText(query) : null), [canCreate, query]);
-  const totalItems = results.length + (canCreate ? 1 : 0);
+  const pageMatches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return MENU_ITEMS
+      .filter((item) => `${item.title} ${item.description} ${item.section}`.toLowerCase().includes(q))
+      .slice(0, 5);
+  }, [query]);
+  const pageStart = (canCreate ? 1 : 0) + results.length;
+  const totalItems = results.length + pageMatches.length + (canCreate ? 1 : 0);
   const listLength = query.trim() ? totalItems : commands.length;
 
   if (!open) return null;
@@ -147,6 +156,12 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
     else if (e.key === 'Enter' && !query.trim() && commands[active]) { e.preventDefault(); runCommand(commands[active]!.id); }
     else if (e.key === 'Enter' && canCreate && active === 0) { e.preventDefault(); void createFromQuery(); }
     else if (e.key === 'Enter' && results[active - (canCreate ? 1 : 0)]) { e.preventDefault(); go(results[active - (canCreate ? 1 : 0)]!); }
+    else if (e.key === 'Enter' && pageMatches[active - pageStart]) {
+      e.preventDefault();
+      const page = pageMatches[active - pageStart]!;
+      onClose();
+      navigate(page.to);
+    }
   };
 
   let flatIndex = canCreate ? 0 : -1;
@@ -249,6 +264,31 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
                 </div>
               );
             })
+          )}
+          {pageMatches.length > 0 && (
+            <div className="mb-1 border-t border-[var(--border)] pt-1">
+              <p className="px-3 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">Ir para</p>
+              {pageMatches.map((page, index) => {
+                const idx = pageStart + index;
+                return (
+                  <button
+                    key={`page:${page.to}`}
+                    className={cn('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors', idx === active ? 'bg-[var(--accent-muted)]' : 'hover:bg-[var(--bg-muted)]')}
+                    onMouseEnter={() => setActive(idx)}
+                    onClick={() => { onClose(); navigate(page.to); }}
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-muted)] text-[var(--accent)]">
+                      <page.icon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{page.title}</span>
+                      <span className="block truncate text-xs text-[var(--text-muted)]">{page.section} · {page.description}</span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-soft)]" aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
           )}
           </>
           )}
