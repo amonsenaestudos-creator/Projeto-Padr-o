@@ -1,9 +1,9 @@
 ﻿import type { ReactElement } from 'react';
 import { Suspense, useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight,
-  ClipboardCheck, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Moon, Music2, Palette, Pencil, Plus, Scissors, Search, Settings, SlidersHorizontal, Sparkles, Sun, UserRound, Wallet,
+  CircleHelp, ClipboardCheck, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Moon, Music2, Palette, Pencil, Plus, Scissors, Search, Settings, SlidersHorizontal, Sparkles, Sun, UserRound, Wallet,
 } from 'lucide-react';
 import { BottomNav } from '@/components/BottomNav';
 import { SearchCommand } from '@/components/SearchCommand';
@@ -58,6 +58,7 @@ const navItems: NavItem[] = [
   { to: '/temas', label: 'Temas', icon: Palette, section: 'Seu espaço', hint: 'Galeria de temas e editor visual' },
   { to: '/personalizar', label: 'Personalizar', icon: SlidersHorizontal, section: 'Seu espaço', hint: 'Aparência, painéis, perfis e assistente' },
   { to: '/configuracoes', label: 'Configurações', icon: Settings, section: 'Seu espaço', hint: 'Preferências técnicas e dados' },
+  { to: '/ajuda', label: 'Ajuda', icon: CircleHelp, section: 'Seu espaço', hint: 'Como usar cada módulo e FAQ' },
 ];
 
 export function AppLayout() {
@@ -336,6 +337,14 @@ export function AppLayout() {
                   <kbd className="hidden rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-[10px] font-semibold lg:inline">Ctrl K</kbd>
                 </button>
                 <ConnectionBadge className="hidden lg:inline-flex" />
+                <Link
+                  to={`/ajuda?de=${encodeURIComponent(location.pathname)}`}
+                  className="hidden h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-elev)] text-[var(--text-muted)] transition-colors hover:text-[var(--text)] sm:flex"
+                  aria-label="Ajuda desta tela"
+                  title="Ajuda desta tela"
+                >
+                  <CircleHelp className="h-[18px] w-[18px]" aria-hidden="true" />
+                </Link>
                 <NotificationsBell />
                 <MobilePersonalizationMenu />
                 <button

@@ -2,7 +2,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ChevronRight, ClipboardCheck,
-  Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Music2, Palette, Scissors, Search,
+  CircleHelp, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Music2, Palette, Scissors, Search,
   Settings, SlidersHorizontal, UserRound, Wallet,
 } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -43,6 +43,7 @@ const items = [
   { to: '/dados', title: 'Dados & IA', description: 'Exportar, importar do ChatGPT e backup completo.', icon: Database, section: 'Sistema' },
   { to: '/meu-espaco', title: 'Meu Espaço', description: 'Seu perfil, metas, atalhos, estatísticas e a barra do celular.', icon: UserRound, section: 'Seu espaço' },
   { to: '/configuracoes', title: 'Configurações', description: 'Tema, preferências e backup local.', icon: Settings, section: 'Seu espaço' },
+  { to: '/ajuda', title: 'Ajuda', description: 'Como usar cada módulo, perguntas frequentes e glossário.', icon: CircleHelp, section: 'Seu espaço' },
   { to: '/temas', title: 'Temas', description: 'Galeria de temas, favoritos e editor visual.', icon: Palette, section: 'Seu espaço' },
   { to: '/personalizar', title: 'Personalizar', description: 'Aparência, painéis, perfis, assistente e notificações.', icon: SlidersHorizontal, section: 'Seu espaço' },
 ];

@@ -293,6 +293,52 @@ export function DashboardPage() {
   );
 
   const isFresh = booted && tasks.length === 0 && habits.length === 0 && routines.length === 0 && projects.length === 0;
+
+  /** Próximo passo recomendado: um só, com motivo real. Nada é alterado. */
+  const nextStep = useMemo(() => {
+    const overdue = dashboard.overdue[0];
+    if (overdue) {
+      return { title: 'Concluir o que ficou para trás', detail: overdue.title, to: '/tarefas', tone: 'danger' as const };
+    }
+    const timed = dashboard.todayTasks
+      .filter((task) => task.dueTime)
+      .sort((a, b) => (a.dueTime ?? '').localeCompare(b.dueTime ?? ''))[0];
+    if (timed) {
+      return { title: `Próxima tarefa às ${timed.dueTime?.slice(0, 5)}`, detail: timed.title, to: '/tarefas', tone: 'warn' as const };
+    }
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const nextEvent = todayEvents.find((event) => event.startTime && toMin(event.startTime) >= nowMin);
+    if (nextEvent) {
+      return { title: `Compromisso às ${nextEvent.startTime?.slice(0, 5)}`, detail: nextEvent.title, to: '/agenda', tone: 'info' as const };
+    }
+    const soon = assignments
+      .filter((item) => !isAssignmentDone(item) && item.dueDate && item.dueDate >= today && item.dueDate <= addDays(today, 3))
+      .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))[0];
+    if (soon) {
+      return { title: 'Entrega próxima', detail: `${soon.title} — ${formatDateBR(soon.dueDate!)}`, to: '/trabalhos', tone: 'warn' as const };
+    }
+    const pendingHabit = habits.filter((habit) => habit.active && isScheduledOn(habit, today))
+      .find((habit) => !habit.logs.some((log) => log.completed && log.date === today));
+    if (pendingHabit) {
+      return { title: 'Um hábito para hoje', detail: pendingHabit.name, to: '/habitos', tone: 'ok' as const };
+    }
+    const important = dashboard.priorities[0];
+    if (important) {
+      return { title: 'Prioridade do momento', detail: important.title, to: '/tarefas', tone: 'info' as const };
+    }
+    return null;
+  }, [dashboard, todayEvents, assignments, habits, now, today]);
+
+  /** Dias desde a visita anterior (para reconhecer quem ficou fora). */
+  const daysAway = useMemo(() => {
+    const previous = values.last_seen_prev;
+    if (!previous) return 0;
+    const a = new Date(`${previous}T00:00:00`).getTime();
+    const b = new Date(`${today}T00:00:00`).getTime();
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
+    return Math.round((b - a) / 86_400_000);
+  }, [values.last_seen_prev, today]);
+  const showReturning = daysAway >= 3 && values.returning_ack !== today && !isFresh;
   const todayHabits = useMemo(() => habits.filter((h) => h.active && isScheduledOn(h, today)), [habits, today]);
   const doneHabits = todayHabits.filter((h) => h.logs.some((l) => l.date === today && l.completed)).length;
 
@@ -448,7 +494,45 @@ export function DashboardPage() {
         </div>
       </header>
 
+      {showReturning && (
+        <section aria-label="Bem-vindo de volta" className="card border-[color-mix(in_srgb,var(--accent)_22%,var(--border))] p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">Bem-vindo de volta</p>
+              <p className="mt-1 text-[13.5px] font-medium">Faz {daysAway} dias desde a última visita.</p>
+              <p className="mt-0.5 text-[12px] leading-5 text-[var(--text-muted)]">
+                {dashboard.overdue.length > 0
+                  ? `${dashboard.overdue.length} tarefa(s) ficaram atrasadas e ${dashboard.todayTasks.length} são de hoje. Nada foi apagado.`
+                  : 'Nada foi apagado. Se quiser, comece pelo que é de hoje.'}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <Link to="/revisao" className="btn-secondary !min-h-9 !px-3 !text-xs">Revisar o dia</Link>
+              <button className="btn-ghost !min-h-9 !px-3 !text-xs" onClick={() => void setSetting('returning_ack', today)}>Dispensar</button>
+            </div>
+          </div>
+        </section>
+      )}
+
       {!identity.onboarded && <IdentityCard variant="prompt" />}
+
+      {nextStep && !isFresh && (
+        <section aria-label="Próximo passo recomendado" className="card flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">Próximo passo recomendado</p>
+              <p className="mt-0.5 text-[13.5px] font-medium leading-5">{nextStep.title}</p>
+              <p className="truncate text-[12px] text-[var(--text-muted)]">{nextStep.detail}</p>
+            </div>
+          </div>
+          <Link to={nextStep.to} className="btn-secondary !min-h-9 shrink-0 !px-3 !text-xs">
+            Abrir <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </section>
+      )}
 
       {isFresh && (
         <section aria-label="Primeiros passos" className="card border-[color-mix(in_srgb,var(--accent)_24%,var(--border))] p-4 md:p-5">
@@ -460,9 +544,26 @@ export function DashboardPage() {
                 Você vê a prévia antes de aplicar e pode editar tudo depois.
               </p>
             </div>
-            <Link to="/dados" className="btn-primary shrink-0">
-              <Sparkles className="h-4 w-4" aria-hidden="true" /> Carregar rotina
-            </Link>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <Link to="/dados" className="btn-primary">
+                <Sparkles className="h-4 w-4" aria-hidden="true" /> Carregar rotina
+              </Link>
+              <Link to="/boas-vindas" className="btn-secondary">
+                Fazer o tour
+              </Link>
+            </div>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {[
+              { to: '/boas-vindas', title: '1. Tour rápido', text: 'Escolha o foco e o visual em 2 minutos.' },
+              { to: '/caixa', title: '2. Capture algo', text: 'Uma frase basta; o app classifica.' },
+              { to: '/ajuda', title: '3. Tire dúvidas', text: 'Ajuda de cada módulo, sem sair do app.' },
+            ].map((step) => (
+              <Link key={step.to} to={step.to} className="rounded-[13px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3 transition-colors hover:border-[var(--border-strong)]">
+                <p className="text-[12.5px] font-medium">{step.title}</p>
+                <p className="mt-0.5 text-[11.5px] leading-4 text-[var(--text-muted)]">{step.text}</p>
+              </Link>
+            ))}
           </div>
         </section>
       )}
