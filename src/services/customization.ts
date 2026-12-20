@@ -223,6 +223,7 @@ export const MODULE_LABELS: Record<string, string> = {
   tarefas: 'Tarefas', agenda: 'Agenda', habitos: 'Hábitos', treinos: 'Treinos', estudos: 'Estudos',
   financas: 'Finanças', projetos: 'Projetos', lazer: 'Lazer', desenvolvimento: 'Desenvolvimento',
   diario: 'Diário', caixa: 'Caixa de entrada', anotacoes: 'Anotações', revisao: 'Revisão',
+  trabalhos: 'Trabalhos', assistente: 'Assistente',
 };
 
 /* ============================ Temas oficiais ============================ */
@@ -587,12 +588,12 @@ export function parseCustomization(raw: string | undefined | null, legacy: Recor
     }
   }
   if (typeof r.activeThemeId === 'string' && THEME_IDS(d).includes(r.activeThemeId)) d.activeThemeId = r.activeThemeId;
-  if (Array.isArray(r.favoriteThemes)) d.favoriteThemes = [...new Set(r.favoriteThemes.filter((x): x is string => typeof x === 'string' && THEME_IDS(d).includes(x)))];
+  if (Array.isArray(r.favoriteThemes)) d.favoriteThemes = [...new Set(r.favoriteThemes.filter((x): x is string => typeof x === 'string').filter((x) => THEME_IDS(d).includes(x)))];
 
   // Aparência
   const a = (r.appearance && typeof r.appearance === 'object' ? r.appearance : {}) as Record<string, unknown>;
   const ap = d.appearance;
-  if (isHexColor(a.accentColor)) ap.accentColor = normalizeAccent(a.accentColor);
+  if (isHexColor(a.accentColor)) ap.accentColor = normalizeAccent(String(a.accentColor));
   ap.palettes = typeof a.palettes === 'string' && PALETTES.some((p) => p.id === a.palettes) ? a.palettes : null;
   ap.density = oneOf(a.density, ['comfortable', 'compact'] as const, ap.density);
   ap.fontSize = oneOf(a.fontSize, ['small', 'normal', 'large', 'xlarge'] as const, ap.fontSize);
@@ -877,7 +878,7 @@ const clearBaseVars = ['--bg', '--bg-elev', '--bg-elev-2', '--bg-muted', '--bg-s
 
 /** CSS custom properties de um tema (também usado na prévia isolada). */
 export function themeCssVars(theme: ThemeDef, c?: Customization): Record<string, string> {
-  const accent = theme.tokens.accent ?? c?.appearance.accentColor ?? ACCENTS[0]!.hex;
+  const accent = ((c?.appearance.overrideThemeStyle && c ? c.appearance.accentColor : undefined) ?? theme.tokens.accent ?? c?.appearance.accentColor ?? ACCENTS[0]!.hex);
   const vars: Record<string, string> = {};
   const hasTokens = Object.keys(theme.tokens).length > 0;
   if (hasTokens) {
@@ -970,7 +971,7 @@ function pickContrast(hex: string): string {
 /** Variáveis calculadas para a prévia isolada de um tema (sem aplicar no app). */
 export function previewStyleVars(theme: ThemeDef, c?: Customization): Record<string, string> {
   const vars = themeCssVars(theme, c);
-  const accent = theme.tokens.accent ?? c?.appearance.accentColor ?? ACCENTS[0]!.hex;
+  const accent = ((c?.appearance.overrideThemeStyle && c ? c.appearance.accentColor : undefined) ?? theme.tokens.accent ?? c?.appearance.accentColor ?? ACCENTS[0]!.hex);
   vars['--accent'] = accent;
   vars['--accent-hover'] = `color-mix(in srgb, ${accent} 84%, #000)`;
   vars['--accent-muted'] = `color-mix(in srgb, ${accent} 15%, ${theme.tokens.elev && !theme.tokens.elev.startsWith('rgba') ? theme.tokens.elev : '#ffffff'})`;
@@ -989,7 +990,7 @@ export function applyCustomization(c: Customization): void {
   for (const v of clearBaseVars) root.style.removeProperty(v);
   for (const v of DERIVED_VARS) root.style.removeProperty(v);
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
-  const accent = theme.tokens.accent ?? a.accentColor;
+  const accent = (a.overrideThemeStyle ? a.accentColor : undefined) ?? theme.tokens.accent ?? a.accentColor;
   root.style.setProperty('--accent', accent);
   root.style.setProperty('--accent-hover', `color-mix(in srgb, ${accent} 84%, #000)`);
   root.style.setProperty('--accent-muted', `color-mix(in srgb, ${accent} 15%, var(--bg-elev))`);

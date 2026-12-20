@@ -911,3 +911,13 @@ svg.lucide { stroke-width: var(--icon-stroke, 2); }
 /* Prévia de tema (isolada): mesma casca, sem afetar o app */
 .theme-preview { color: var(--text, #10161a); background: var(--page-bg, var(--bg, #f3f5f3)); font-family: var(--font-app, Inter, sans-serif); }
 .theme-preview .card { box-shadow: var(--card-shadow, var(--shadow)); }
+
+/* Respeita "reduzir movimento" do sistema por cima de qualquer tema/velocidade. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

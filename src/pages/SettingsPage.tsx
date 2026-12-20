@@ -5,6 +5,7 @@ import { ACCENTS, normalizeAccent } from '@/utils/accent';
 import { PageHeader } from '@/components/ui';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { exportBackup } from '@/services/backup';
+import { THEME_BY_ID, parseCustomization, serializeCustomization } from '@/services/customization';
 import { downloadTextFile } from '@/services/dataTransfer';
 import { ConnectionsSection } from '@/features/settings/ConnectionsSection';
 import { IdentityCard } from '@/features/profile/IdentityCard';
@@ -57,9 +58,19 @@ export function SettingsPage() {
   const handleTheme = async (next: ThemePreference) => {
     setTheme(next);
     await setSetting('theme', next);
+    const current = parseCustomization(values.customization, values);
+    const active = THEME_BY_ID(current.activeThemeId, current.customThemes);
+    const targetId = next === 'system' ? 'aurora' : next;
+    // Só troca o tema quando o seletor antigo muda a base claro/escuro; temas com identidade própria (Kawaii etc.) ficam.
+    const needsBase = next === 'system' ? active.mode !== 'auto' : active.mode !== next;
+    if (needsBase) {
+      await setSetting('customization', serializeCustomization({ ...current, activeThemeId: targetId, appearance: { ...current.appearance, overrideThemeStyle: false } }));
+    }
   };
 
   const handleAccent = async (hex: string) => {
+    const current = parseCustomization(values.customization, values);
+    await setSetting('customization', serializeCustomization({ ...current, appearance: { ...current.appearance, accentColor: normalizeAccent(hex), palettes: null, overrideThemeStyle: true } }));
     await setSetting('accent_color', hex);
   };
 

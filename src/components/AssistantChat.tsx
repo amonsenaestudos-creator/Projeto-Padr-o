@@ -14,6 +14,7 @@ import {
   type AssistantClarifyPlan, type AssistantConfirmPlan, type AssistantSnapshot, type AssistantTurnPlan,
 } from '@/services/assistant';
 import { executeAssistantPlan } from '@/services/assistantRunner';
+import { expandCustomCommand, parseCustomization } from '@/services/customization';
 import { addDaysISO } from '@/services/smartPlanner';
 import { formatDateBR, todayISO } from '@/utils/date';
 import {
@@ -100,8 +101,10 @@ export function AssistantChat() {
     setMessages((m) => [...m, { id: nextId(), role: 'bot', text, undo }]);
 
   const send = async (text: string) => {
-    const clean = text.trim();
-    if (!clean || thinking || busy) return;
+    const rawText = text.trim();
+    if (!rawText || thinking || busy) return;
+    const custom = parseCustomization(useSettingsStore.getState().values.customization, useSettingsStore.getState().values);
+    const clean = expandCustomCommand(rawText, custom.assistant.commands).text;
     setInput('');
     setMessages((m) => [...m, { id: nextId(), role: 'user', text: clean }]);
     setPending(null);

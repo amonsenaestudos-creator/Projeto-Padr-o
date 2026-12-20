@@ -28,6 +28,7 @@ import { AvatarMark } from '@/components/AvatarMark';
 import { EmptyState, StatusMessage } from '@/components/ui';
 import { useSaveStatus } from '@/hooks/useSaveStatus';
 import { LIFE_MODE_LABEL, parseLifeMode, type LifeMode } from '@/utils/menuPrefs';
+import { parseCustomization, serializeCustomization } from '@/services/customization';
 import { categoryLabel } from '@/utils/labels';
 import type { TaskWithSubtasks } from '@/types';
 
@@ -145,6 +146,10 @@ export function DashboardPage() {
   const dashLayout = useMemo(() => parseDashLayout(values.dash_layout), [values.dash_layout]);
   const saveLayout = (next: { order: DashWidgetId[]; hidden: DashWidgetId[] }) => {
     void setSetting('dash_layout', JSON.stringify(next));
+    // Mantém o painel ativo da Personalizar em sincronia com a edição rápida do Dashboard.
+    const current = parseCustomization(values.customization, values);
+    const panels = current.panels.map((p) => (p.id === current.activePanelId ? { ...p, order: [...next.order], hidden: [...next.hidden] } : p));
+    void setSetting('customization', serializeCustomization({ ...current, panels }));
   };
   const toggleWidget = (id: DashWidgetId) => {
     const hidden = dashLayout.hidden.includes(id) ? dashLayout.hidden.filter((h) => h !== id) : [...dashLayout.hidden, id];

@@ -11,6 +11,8 @@ import { useSaveStatus } from '@/hooks/useSaveStatus';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { StatusMessage } from '@/components/ui';
 import { listRecentDeletionsOf, removeRecentDeletion, type RecentDeletion } from '@/services/recentDeletions';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { parseCustomization } from '@/services/customization';
 
 const typeMeta: Record<EventItem['type'], { label: string; dot: string; badge: string }> = {
   class: { label: 'Aula', dot: 'bg-[var(--ev-class)]', badge: 'badge-info' },
@@ -43,7 +45,7 @@ export function AgendaPage() {
   const restoreDeleted = useEventStore((s) => s.restoreDeleted);
 
   const [selected, setSelected] = useState(todayISO());
-  const [view, setView] = useState<'day' | 'week'>('day');
+  const [view, setView] = useState<'day' | 'week'>(() => parseCustomization(useSettingsStore.getState().values.customization, useSettingsStore.getState().values).modules.agenda.defaultView);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<EventItem | null>(null);
   const [formDirty, setFormDirty] = useState(false);

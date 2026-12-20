@@ -10,6 +10,8 @@ import { ConfirmDialog, EmptyState, PageHeader, SkeletonList, StatusMessage } fr
 import { useSaveStatus } from '@/hooks/useSaveStatus';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { listRecentDeletionsOf, removeRecentDeletion, type RecentDeletion } from '@/services/recentDeletions';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { parseCustomization } from '@/services/customization';
 
 type Filter = 'all' | 'today' | 'pending' | 'completed' | 'overdue';
 
@@ -30,7 +32,7 @@ export function TasksPage() {
   const [pendingEdit, setPendingEdit] = useState<TaskWithSubtasks | null>(null);
   const [recent, setRecent] = useState<RecentDeletion<'task'>[]>([]);
   const [restoringId, setRestoringId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>(() => parseCustomization(useSettingsStore.getState().values.customization, useSettingsStore.getState().values).modules.tasks.defaultFilter);
   const [search, setSearch] = useState('');
   const [newSubtask, setNewSubtask] = useState('');
   const [quickTitle, setQuickTitle] = useState('');

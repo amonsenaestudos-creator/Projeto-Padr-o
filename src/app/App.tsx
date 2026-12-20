@@ -1,6 +1,6 @@
-﻿import { lazy, useEffect, useState } from 'react';
+﻿import { lazy, useEffect, useRef, useState } from 'react';
 import { TriangleAlert } from 'lucide-react';
-import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { AppLayout } from '@/layouts/AppLayout';
 const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const TasksPage = lazy(() => import('@/pages/TasksPage').then((m) => ({ default: m.TasksPage })));
@@ -42,6 +42,8 @@ import { useRoutineStore } from '@/stores/routineStore';
 import { runAutoDone } from '@/services/autoDone';
 
 export function App() {
+  const navigate = useNavigate();
+  const landedRef = useRef(false);
   const theme = useAppStore((s) => s.theme);
   const setReady = useAppStore((s) => s.setReady);
   const setDbError = useAppStore((s) => s.setDbError);
@@ -112,6 +114,18 @@ export function App() {
         const savedTheme = useSettingsStore.getState().values.theme;
         if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
           useAppStore.getState().setTheme(savedTheme);
+        }
+        // Personalização: página inicial escolhida (apenas na primeira abertura da aba).
+        if (!landedRef.current) {
+          landedRef.current = true;
+          const landing = parseCustomization(
+            useSettingsStore.getState().values.customization,
+            useSettingsStore.getState().values,
+          ).behavior.defaultLanding;
+          const path = window.location.pathname;
+          if (landing !== '/' && (path === '/' || path === import.meta.env.BASE_URL)) {
+            navigate(landing, { replace: true });
+          }
         }
         // Conclui tarefas recorrentes/atividades de rotina que passaram do horário há muito tempo.
         const runMaintenance = async () => {
