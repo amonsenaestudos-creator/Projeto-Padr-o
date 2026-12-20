@@ -3,12 +3,15 @@ import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight,
-  ClipboardCheck, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Moon, Palette, Pencil, Plus, Scissors, Search, Settings, SlidersHorizontal, Sparkles, Sun, Wallet,
+  ClipboardCheck, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Moon, Palette, Pencil, Plus, Scissors, Search, Settings, SlidersHorizontal, Sparkles, Sun, UserRound, Wallet,
 } from 'lucide-react';
 import { BottomNav } from '@/components/BottomNav';
 import { SearchCommand } from '@/components/SearchCommand';
 import { AssistantChat } from '@/components/AssistantChat';
 import { QuickAddSheet } from '@/components/QuickAddSheet';
+import { MobilePersonalizationMenu } from '@/components/MobilePersonalizationMenu';
+import { ConnectionBadge, UpdateBanner } from '@/components/PwaStatus';
+import { NotificationsBell } from '@/components/NotificationsBell';
 import { AvatarMark } from '@/components/AvatarMark';
 import { BrandLogo, BrandMark } from '@/components/ui';
 import { cn } from '@/utils/date';
@@ -21,7 +24,7 @@ import { useSettingsStore } from '@/stores/settingsStore';
 
 type NavItem = { to: string; label: string; icon: typeof Home; end?: boolean; section: string; hint?: string };
 
-const sections = ['Dia a dia', 'Vida', 'Estudos', 'Captura', 'Sistema'] as const;
+const sections = ['Dia a dia', 'Vida', 'Estudos', 'Captura', 'Sistema', 'Seu espaço'] as const;
 
 const navItems: NavItem[] = [
   { to: '/', label: 'Meu dia', icon: Home, end: true, section: 'Dia a dia', hint: 'Painel e foco atual' },
@@ -50,9 +53,10 @@ const navItems: NavItem[] = [
   { to: '/historico', label: 'Histórico', icon: History, section: 'Sistema', hint: 'O que mudou' },
   { to: '/alarmes', label: 'Alarmes', icon: AlarmClock, section: 'Sistema', hint: 'Nativo no Android' },
   { to: '/dados', label: 'Dados & IA', icon: Database, section: 'Sistema', hint: 'Importar, exportar, backup' },
-  { to: '/temas', label: 'Temas', icon: Palette, section: 'Sistema', hint: 'Galeria de temas e editor visual' },
-  { to: '/personalizar', label: 'Personalizar', icon: SlidersHorizontal, section: 'Sistema', hint: 'Aparência, painéis, perfis e assistente' },
-  { to: '/configuracoes', label: 'Configurações', icon: Settings, section: 'Sistema', hint: 'Preferências técnicas e dados' },
+  { to: '/meu-espaco', label: 'Meu Espaço', icon: UserRound, section: 'Seu espaço', hint: 'Perfil, metas, atalhos e barra do celular' },
+  { to: '/temas', label: 'Temas', icon: Palette, section: 'Seu espaço', hint: 'Galeria de temas e editor visual' },
+  { to: '/personalizar', label: 'Personalizar', icon: SlidersHorizontal, section: 'Seu espaço', hint: 'Aparência, painéis, perfis e assistente' },
+  { to: '/configuracoes', label: 'Configurações', icon: Settings, section: 'Seu espaço', hint: 'Preferências técnicas e dados' },
 ];
 
 export function AppLayout() {
@@ -107,6 +111,13 @@ export function AppLayout() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // A Command Palette (Ctrl+K) também pode abrir a captura rápida.
+  useEffect(() => {
+    const openQuickAdd = () => setQuickOpen(true);
+    window.addEventListener('quick-add:open', openQuickAdd);
+    return () => window.removeEventListener('quick-add:open', openQuickAdd);
   }, []);
 
   const page = pageMeta(location.pathname);
@@ -323,10 +334,9 @@ export function AppLayout() {
                   <span className="hidden text-xs font-medium lg:inline">Buscar</span>
                   <kbd className="hidden rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-[10px] font-semibold lg:inline">Ctrl K</kbd>
                 </button>
-                <span className="hidden items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-elev)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--text-muted)] lg:inline-flex">
-                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--ok)]" aria-hidden="true" />
-                  Offline · salvo localmente
-                </span>
+                <ConnectionBadge className="hidden lg:inline-flex" />
+                <NotificationsBell />
+                <MobilePersonalizationMenu />
                 <button
                   onClick={toggleTheme}
                   className="icon-btn"
@@ -355,6 +365,7 @@ export function AppLayout() {
           </main>
         </div>
       </div>
+      <UpdateBanner />
       <BottomNav onQuickAdd={() => setQuickOpen(true)} />
       <AssistantChat />
       <SearchCommand open={searchOpen} onClose={() => setSearchOpen(false)} />

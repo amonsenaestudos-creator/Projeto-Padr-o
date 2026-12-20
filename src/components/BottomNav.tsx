@@ -1,25 +1,47 @@
 import { NavLink } from 'react-router-dom';
-import { CalendarDays, Home, ListChecks, Menu, Plus } from 'lucide-react';
+import {
+  BookOpen, CalendarDays, FolderKanban, HeartPulse, Home, ListChecks, Menu, Plus, Wallet,
+} from 'lucide-react';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { MOBILE_NAV_KEY, parseMobileNav } from '@/services/mobileNav';
 import { cn } from '@/utils/date';
 
-const items = [
-  { to: '/', label: 'Início', icon: Home },
-  { to: '/tarefas', label: 'Tarefas', icon: ListChecks },
-  { to: '/agenda', label: 'Agenda', icon: CalendarDays },
-  { to: '/menu', label: 'Menu', icon: Menu },
-];
+const ICONS: Record<string, typeof Home> = {
+  '/': Home,
+  '/tarefas': ListChecks,
+  '/agenda': CalendarDays,
+  '/menu': Menu,
+  '/habitos': HeartPulse,
+  '/estudos': BookOpen,
+  '/financas': Wallet,
+  '/projetos': FolderKanban,
+};
+
+const LABELS: Record<string, string> = {
+  '/': 'Início',
+  '/tarefas': 'Tarefas',
+  '/agenda': 'Agenda',
+  '/menu': 'Menu',
+  '/habitos': 'Hábitos',
+  '/estudos': 'Estudos',
+  '/financas': 'Finanças',
+  '/projetos': 'Projetos',
+};
 
 /**
- * Barra inferior (somente celular) com cinco posições:
- * Início · Tarefas · captura rápida (FAB central) · Agenda · Menu.
+ * Barra inferior (somente celular) com o FAB de captura no centro.
  *
- * A captura fica na zona do polegar e abre a folha inferior; o conteúdo da
- * página reserva espaço (`pb`) para nada ficar atrás da barra, e a barra
- * respeita a safe area de aparelhos com gesto/entalhe.
+ * Os módulos das pontas são configuráveis em Meu Espaço → Barra inferior
+ * (3 a 5 atalhos). A captura rápida é fixa: fica na zona do polegar, abre a
+ * folha inferior e o conteúdo reserva espaço para nada ficar atrás da barra.
  */
 export function BottomNav({ onQuickAdd }: { onQuickAdd: () => void }) {
-  const left = items.slice(0, 2);
-  const right = items.slice(2);
+  const raw = useSettingsStore((s) => s.values[MOBILE_NAV_KEY]);
+  const nav = parseMobileNav(raw);
+  const items = nav.map((to) => ({ to, label: LABELS[to] ?? to, icon: ICONS[to] ?? Home }));
+  const leftCount = Math.ceil(items.length / 2);
+  const left = items.slice(0, leftCount);
+  const right = items.slice(leftCount);
 
   return (
     <nav
