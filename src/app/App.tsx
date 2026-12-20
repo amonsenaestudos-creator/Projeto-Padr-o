@@ -32,6 +32,9 @@ const CustomizePage = lazy(() => import('@/pages/CustomizePage').then((m) => ({ 
 const ThemesPage = lazy(() => import('@/pages/ThemesPage').then((m) => ({ default: m.ThemesPage })));
 const HelpPage = lazy(() => import('@/pages/HelpPage').then((m) => ({ default: m.HelpPage })));
 const OnboardingPage = lazy(() => import('@/pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage })));
+const LibraryPage = lazy(() => import('@/pages/LibraryPage').then((m) => ({ default: m.LibraryPage })));
+const IntegrationsPage = lazy(() => import('@/pages/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage })));
+const CreditsPage = lazy(() => import('@/pages/CreditsPage').then((m) => ({ default: m.CreditsPage })));
 import { db, STORAGE_WARNING_EVENT } from '@/database/database';
 import { applyCustomization, parseCustomization } from '@/services/customization';
 import { useAppStore } from '@/stores/appStore';
@@ -89,6 +92,10 @@ export function App() {
   useEffect(() => {
     applyBackground(parseIdentity({ ui_bg: background }).background);
   }, [background]);
+
+  useEffect(() => {
+    document.documentElement.dataset.discreet = settingsValues.discreet_mode === 'true' ? 'true' : 'false';
+  }, [settingsValues.discreet_mode]);
 
   useEffect(() => {
     // Personalização avançada + tema ativo (inclui overrides de aparência).
@@ -295,6 +302,9 @@ export function App() {
         <Route path="/desenvolvimento" element={<LearningPage />} />
         <Route path="/lazer" element={<LeisurePage />} />
         <Route path="/musica" element={<MusicPage />} />
+        <Route path="/biblioteca" element={<LibraryPage />} />
+        <Route path="/integracoes" element={<IntegrationsPage />} />
+        <Route path="/creditos" element={<CreditsPage />} />
         <Route path="/diario" element={<JournalPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

@@ -306,3 +306,39 @@ Chaves de `settings` adicionadas (somente aditivas, sem migração): `mobile_nav
 | Biblioteca de arquivos e flashcards | Modelagem de dados e migração próprias — próximas rodadas |
 | Integrações (calendário/planilhas, Google Sala de Aula) | Credenciais/OAuth do usuário; nada foi simulado |
 | Sincronização entre aparelhos | Serviço externo + resolução de conflitos; o app hoje é local |
+
+
+## 9. Execução — rodada de 20/12/2026 (branch `arena/a1d0923d-projeto-padr-o`)
+
+Tudo menos OAuth, como pedido. `tsc`, suíte de testes e build verdes; deploy no Pages concluído.
+
+### Biblioteca universal + segundo cérebro
+- Tabelas `library_items` e `item_links` (aditivas, executadas com `IF NOT EXISTS`), incluídas no backup completo nas ordens corretas.
+- `fileStore.ts`: blobs no IndexedDB, **25 MB por arquivo / 200 MB no total**, com mensagens claras ao estourar. Arquivos **não** entram no backup JSON — a tela avisa e o download é individual.
+- `/biblioteca`: link, anotação, arquivo (PDF/imagem/outro), pastas, etiquetas, favoritos, busca, pré-visualização, download, compartilhamento nativo e exclusão com confirmação.
+- Vínculos (“Relacionado a”) com tarefa, compromisso, disciplina, projeto, trabalho e lazer, carregados sob demanda.
+
+### Integrações sem OAuth
+- `integrationCatalog.ts` com modo, permissões e requisito explícito de cada serviço; `integrationState.ts` guarda estado (uso, sincronização, erro, handle público) e **revogar** limpa cache.
+- `calendarIcs.ts`: parser e gerador de `.ics` (data com/sem hora, escape, prévia, deduplicação por título+data+hora). Fuso é tratado como local e `RRULE` não é expandida — documentado.
+- `/integracoes`: importar/exportar calendário, consultar perfil público do GitHub (API sem token, erros de rate limit tratados), atalhos para players/embeds e para exportações; itens com OAuth/chave aparecem como “Requer backend/chave”, sem botão falso.
+
+### Música avançada
+- `music_plays` + `focus_sessions` (no backup), capa por playlist via `photoStore`, coleção de favoritas, histórico curto e timer de foco com registro de minutos reais.
+
+### Mobile, conforto e easter eggs
+- Vibração opcional (`navigator.vibrate`, com aviso quando o aparelho não suporta), compartilhamento nativo no app e na biblioteca, modo discreto (Sereno + fundo liso + valores desfocados via `data-discreet`) e `/creditos` com conquistas calculadas (incluindo uma secreta).
+- Barra inferior e menu recebem Biblioteca, Integrações e Créditos; ajuda atualizada com os novos módulos.
+
+### Testes novos
+`calendarIcs` (5), `integrationCatalog` + estado (6), `focus` (2), `achievements` (3) — suíte em **232**.
+
+### Ainda pendente (sem mudar o que foi dito)
+| Item | Depende de |
+| --- | --- |
+| OAuth Google/Spotify/Notion/GitHub privado | Backend de troca de código + cofre de tokens |
+| Sincronização entre aparelhos | Serviço externo + resolução de conflitos |
+| Web Share Target (receber compartilhamentos) | `share_target` no manifest + handler POST no service worker; precisa teste em Android |
+| Gestos de navegação e háptica nativa | Plugin Capacitor + teste físico |
+| Widgets Android, notificação com app fechado | Código nativo Kotlin + permissões |
+| Flashcards, agenda mensal/anual, diário com fotos | Próximas modelagens |

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ChevronRight, CircleHelp, Database, Moon, Palette, Settings, SlidersHorizontal, Sun, UserRound,
+  BookMarked, ChevronRight, CircleHelp, Database, Moon, Palette, Plug, Settings, SlidersHorizontal, Sun, UserRound,
 } from 'lucide-react';
 import { Modal } from '@/components/ui';
 import { AvatarMark } from '@/components/AvatarMark';
@@ -15,6 +15,8 @@ const LINKS = [
   { to: '/temas', label: 'Temas', hint: 'Galeria e editor visual', icon: Palette },
   { to: '/personalizar', label: 'Personalizar', hint: 'Aparência, painel, perfis e assistente', icon: SlidersHorizontal },
   { to: '/configuracoes', label: 'Configurações', hint: 'Preferências e backup', icon: Settings },
+  { to: '/biblioteca', label: 'Biblioteca', hint: 'PDFs, links e arquivos', icon: BookMarked },
+  { to: '/integracoes', label: 'Integrações', hint: 'Embeds, APIs e importação', icon: Plug },
   { to: '/dados', label: 'Dados & IA', hint: 'Exportar, importar e backup', icon: Database },
   { to: '/ajuda', label: 'Ajuda', hint: 'Como usar cada módulo', icon: CircleHelp },
 ];

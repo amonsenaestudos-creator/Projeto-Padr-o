@@ -531,4 +531,55 @@ CREATE TABLE IF NOT EXISTS music_tracks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_music_tracks_playlist ON music_tracks(playlist_id);
+
+CREATE TABLE IF NOT EXISTS music_plays (
+  id TEXT PRIMARY KEY,
+  track_id TEXT NOT NULL,
+  playlist_id TEXT NOT NULL,
+  played_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_music_plays_date ON music_plays(played_at);
+
+-- Sessões de foco (timer). Independentes de música: dá para focar em silêncio.
+CREATE TABLE IF NOT EXISTS focus_sessions (
+  id TEXT PRIMARY KEY,
+  minutes INTEGER NOT NULL,
+  started_at TEXT NOT NULL,
+  finished_at TEXT NOT NULL,
+  playlist_id TEXT,
+  note TEXT NOT NULL DEFAULT ''
+);
+
+-- Biblioteca universal: metadados no SQLite, arquivo em si no IndexedDB.
+CREATE TABLE IF NOT EXISTS library_items (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'link',
+  description TEXT NOT NULL DEFAULT '',
+  url TEXT NOT NULL DEFAULT '',
+  folder TEXT NOT NULL DEFAULT '',
+  tags TEXT NOT NULL DEFAULT '[]',
+  favorite INTEGER NOT NULL DEFAULT 0,
+  file_key TEXT,
+  file_name TEXT,
+  file_type TEXT,
+  file_size INTEGER,
+  note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS item_links (
+  id TEXT PRIMARY KEY,
+  item_id TEXT NOT NULL,
+  item_type TEXT NOT NULL DEFAULT 'library',
+  target_type TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  target_label TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_library_kind ON library_items(kind);
+CREATE INDEX IF NOT EXISTS idx_item_links_item ON item_links(item_type, item_id);
 `;

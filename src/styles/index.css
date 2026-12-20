@@ -921,3 +921,17 @@ svg.lucide { stroke-width: var(--icon-stroke, 2); }
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Modo discreto (visual, sem valor de segurança):
+   - esconde elementos marcados como decoração;
+   - desfoca valores marcados como sensíveis até o usuário tocar/focar. */
+html[data-discreet='true'] .hide-in-discreet { display: none !important; }
+html[data-discreet='true'] .sensitive-amount {
+  filter: blur(5px);
+  transition: filter 120ms ease;
+}
+html[data-discreet='true'] .sensitive-amount:hover,
+html[data-discreet='true'] .sensitive-amount:focus-visible {
+  filter: blur(0);
+}

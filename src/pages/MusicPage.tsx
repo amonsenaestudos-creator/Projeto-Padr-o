@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ChevronDown, Disc3, ExternalLink, Headphones, Info, Loader2, Music2, Pause, Pencil, Play, Plus, Search, Star, Trash2,
+  ChevronDown, Disc3, ExternalLink, Headphones, Image as ImageIcon, Info, Loader2, Music2, Pause, Pencil, Play, Plus, Search, Star, Trash2,
 } from 'lucide-react';
 import { PageHeader, Modal, ConfirmDialog } from '@/components/ui';
 import {
   MUSIC_CONTEXTS, MUSIC_SOURCE_PT, addTrack, contextLabel, createPlaylist, deletePlaylist, deleteTrack,
-  embedUrl, listPlaylists, listTracks, normalizeUrl, titleFromUrl, toggleFavorite, updatePlaylist,
-  type MusicContext, type MusicPlaylist, type MusicTrack,
+  embedUrl, listFavoriteTracks, listPlaylists, listRecentPlays, listTracks, normalizeUrl, recordPlay,
+  setPlaylistCover, titleFromUrl, toggleFavorite, updatePlaylist,
+  type FavoriteTrack, type MusicContext, type MusicPlaylist, type MusicTrack, type PlayedTrack,
 } from '@/services/music';
+import { FocusTimer } from '@/components/FocusTimer';
+import { deletePhoto, getPhotoUrl, savePhoto } from '@/services/photoStore';
 import { cn } from '@/utils/date';
 
 export function MusicPage() {
@@ -33,10 +36,16 @@ export function MusicPage() {
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'playlist' | 'track'; id: string; label: string } | null>(null);
+  const [view, setView] = useState<'playlist' | 'favorites'>('playlist');
+  const [favorites, setFavorites] = useState<FavoriteTrack[]>([]);
+  const [history, setHistory] = useState<PlayedTrack[]>([]);
+  const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
 
   const reloadPlaylists = useCallback(async (preferId?: string) => {
     const list = await listPlaylists();
     setPlaylists(list);
+    void listFavoriteTracks().then(setFavorites).catch(() => setFavorites([]));
+    void listRecentPlays(6).then(setHistory).catch(() => setHistory([]));
     setSelectedId((current) => {
       const wanted = preferId ?? current;
       if (wanted && list.some((item) => item.id === wanted)) return wanted;
@@ -67,6 +76,30 @@ export function MusicPage() {
   }, []);
 
   useEffect(() => { void reloadTracks(selectedId).catch(() => setTracks([])); }, [selectedId, reloadTracks]);
+
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      const entries: Record<string, string> = {};
+      for (const playlist of playlists) {
+        if (!playlist.coverPhotoId) continue;
+        const url = await getPhotoUrl(playlist.coverPhotoId).catch(() => null);
+        if (url) entries[playlist.id] = url;
+      }
+      if (!alive) return;
+      setCoverUrls((current) => {
+        for (const url of Object.values(current)) URL.revokeObjectURL(url);
+        return entries;
+      });
+    };
+    void load();
+    return () => { alive = false; };
+  }, [playlists]);
+
+  useEffect(() => () => {
+    for (const url of Object.values(coverUrls)) URL.revokeObjectURL(url);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const selected = useMemo(() => playlists.find((item) => item.id === selectedId) ?? null, [playlists, selectedId]);
 
@@ -147,6 +180,30 @@ export function MusicPage() {
     } finally { setBusy(false); }
   };
 
+  const playTrack = (track: MusicTrack, playlistName = selected?.name ?? '') => {
+    const same = playingId === track.id;
+    setPlayingId(same ? null : track.id);
+    if (!same) {
+      if (track.playlistId !== selectedId) setSelectedId(track.playlistId);
+      setView('playlist');
+      void recordPlay(track, playlistName).then(() => listRecentPlays(6).then(setHistory)).catch(() => undefined);
+    }
+  };
+
+  const changeCover = async (file: File | null) => {
+    if (!editing || !file) return;
+    setBusy(true);
+    try {
+      const meta = await savePhoto(file);
+      if (editing.coverPhotoId) await deletePhoto(editing.coverPhotoId);
+      await setPlaylistCover(editing.id, meta.id);
+      await reloadPlaylists(editing.id);
+      setEditing({ ...editing, coverPhotoId: meta.id });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível salvar a capa.');
+    } finally { setBusy(false); }
+  };
+
   const playing = playingId ? tracks.find((track) => track.id === playingId) ?? null : null;
   const playingEmbed = playing ? embedUrl(playing.url) : null;
 
@@ -192,6 +249,17 @@ export function MusicPage() {
             </div>
           </form>
 
+          <button
+            type="button"
+            className={cn('flex w-full items-center justify-between gap-2 rounded-[13px] border px-3 py-2.5 text-left transition-colors',
+              view === 'favorites' ? 'border-[var(--accent)] bg-[var(--accent-muted)]' : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)]')}
+            aria-pressed={view === 'favorites'}
+            onClick={() => setView((current) => current === 'favorites' ? 'playlist' : 'favorites')}
+          >
+            <span className="flex items-center gap-2 text-[12.5px] font-medium"><Star className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" /> Coleção de favoritas</span>
+            <span className="text-[11px] text-[var(--text-muted)]">{favorites.length}</span>
+          </button>
+
           {loading ? (
             <p className="flex items-center gap-2 px-1 text-sm text-[var(--text-muted)]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Carregando playlists…</p>
           ) : playlists.length === 0 ? (
@@ -215,9 +283,13 @@ export function MusicPage() {
                         active ? 'border-[var(--accent)] bg-[var(--accent-muted)]' : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)]',
                       )}
                     >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
-                        <Headphones className="h-4 w-4" aria-hidden="true" />
-                      </span>
+                      {coverUrls[playlist.id] ? (
+                        <img src={coverUrls[playlist.id]} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover" loading="lazy" />
+                      ) : (
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
+                          <Headphones className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                      )}
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{playlist.name}</span>
                         <span className="block truncate text-[11.5px] text-[var(--text-muted)]">
@@ -233,7 +305,41 @@ export function MusicPage() {
         </div>
 
         <div className="space-y-3">
-          {!selected ? (
+          <FocusTimer playlistId={selectedId} />
+
+          {view === 'favorites' ? (
+            <section className="card p-4">
+              <h2 className="text-sm font-semibold">Favoritas de todas as playlists</h2>
+              {favorites.length === 0 ? (
+                <p className="mt-1 text-[12.5px] text-[var(--text-muted)]">Marque a estrela em uma faixa para montar esta coleção.</p>
+              ) : (
+                <ul className="mt-2 space-y-1.5">
+                  {favorites.map((track) => (
+                    <li key={track.id} className="flex items-center gap-2 rounded-[11px] border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-2">
+                      <button
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
+                        onClick={() => playTrack(track, track.playlistName)}
+                        aria-label={`Tocar ${track.title}`}
+                      >
+                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[12.5px] font-medium">{track.title}</p>
+                        <p className="truncate text-[11px] text-[var(--text-muted)]">{track.artist ? `${track.artist} · ` : ''}{track.playlistName}</p>
+                      </div>
+                      <button
+                        className="icon-btn !h-7 !w-7"
+                        onClick={() => void toggleFavorite(track.id).then(() => reloadPlaylists()).catch(() => undefined)}
+                        aria-label={`Remover ${track.title} das favoritas`}
+                      >
+                        <Star className="h-3.5 w-3.5 fill-[var(--accent)] text-[var(--accent)]" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : !selected ? (
             <div className="empty-state min-h-[220px]">
               <Music2 className="h-5 w-5" aria-hidden="true" />
               <p className="font-medium text-[var(--text)]">Escolha ou crie uma playlist</p>
@@ -347,7 +453,7 @@ export function MusicPage() {
                         <button
                           type="button"
                           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] disabled:opacity-40"
-                          onClick={() => setPlayingId((current) => current === track.id ? null : track.id)}
+                          onClick={() => playTrack(track)}
                           disabled={!track.url}
                           aria-label={playingId === track.id ? `Fechar player de ${track.title}` : `Tocar ${track.title}`}
                         >
@@ -409,6 +515,21 @@ export function MusicPage() {
         </div>
       </div>
 
+      {history.length > 0 && (
+        <section className="card p-4">
+          <h2 className="section-title">Ouvido recentemente</h2>
+          <ul className="space-y-1">
+            {history.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-2 text-[12px]">
+                <span className="min-w-0 truncate">{item.title}{item.artist ? <span className="text-[var(--text-muted)]"> · {item.artist}</span> : null}</span>
+                <span className="shrink-0 text-[10.5px] text-[var(--text-soft)]">{item.playlistName}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[10.5px] text-[var(--text-soft)]">Só o registro local de que você abriu o player — nenhum dado do serviço de música é lido.</p>
+        </section>
+      )}
+
       <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title="Editar playlist" description="Mudar nome, contexto ou descrição não altera as faixas.">
         <div className="space-y-3">
           <label className="block text-sm">
@@ -425,6 +546,18 @@ export function MusicPage() {
             <span className="mb-1 block font-medium">Descrição (opcional)</span>
             <textarea className="input min-h-[80px]" value={editDescription} maxLength={240} onChange={(e) => setEditDescription(e.target.value)} />
           </label>
+          <div className="text-sm">
+            <span className="mb-1 block font-medium">Capa (opcional)</span>
+            <div className="flex items-center gap-2">
+              {editing?.coverPhotoId && coverUrls[editing.id] ? (
+                <img src={coverUrls[editing.id]} alt="Capa atual" className="h-12 w-12 rounded-lg object-cover" />
+              ) : (
+                <span className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-[var(--border)] text-[var(--text-soft)]"><ImageIcon className="h-4 w-4" aria-hidden="true" /></span>
+              )}
+              <input type="file" accept="image/*" onChange={(e) => void changeCover(e.target.files?.[0] ?? null)} aria-label="Escolher capa" />
+            </div>
+            <p className="mt-1 text-[10.5px] text-[var(--text-soft)]">A imagem fica só neste aparelho (IndexedDB), como as fotos do Meu Espaço.</p>
+          </div>
         </div>
         <div className="mt-4 flex justify-end gap-2">
           <button className="btn-secondary" onClick={() => setEditing(null)}>Cancelar</button>

@@ -9,6 +9,7 @@ import { exportBackup } from '@/services/backup';
 import { THEME_BY_ID, parseCustomization, serializeCustomization } from '@/services/customization';
 import { downloadTextFile } from '@/services/dataTransfer';
 import { ConnectionsSection } from '@/features/settings/ConnectionsSection';
+import { ComfortSection } from '@/features/settings/ComfortSection';
 import { IdentityCard } from '@/features/profile/IdentityCard';
 import { StorageMeter } from '@/components/StorageMeter';
 
@@ -189,6 +190,8 @@ export function SettingsPage() {
             O backup completo inclui tarefas, trabalhos, disciplinas e notas, agenda, hábitos, rotinas e registros, treinos, cargas por exercício, histórico de cortes, anotações, alarmes, plano do dia e preferências. As fotos do Glow Up ficam no IndexedDB do aparelho e não entram no JSON. A importação com prévia e confirmação fica em <Link to="/dados" className="font-medium text-[var(--accent)] hover:underline">Dados &amp; IA</Link>.
           </p>
         </section>
+
+        <ComfortSection />
 
         <ConnectionsSection />
 

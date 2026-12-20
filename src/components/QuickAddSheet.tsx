@@ -12,6 +12,8 @@ import {
   CAPTURE_KIND_LABEL, classifyCapture, describeCapture, type CaptureDraft, type CaptureKind,
 } from '@/services/capture';
 import { cn, todayISO } from '@/utils/date';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { vibrate } from '@/utils/haptics';
 
 /**
  * Captura universal (folha inferior).
@@ -40,6 +42,7 @@ const KINDS: CaptureKind[] = ['task', 'event', 'note', 'finance', 'leisure', 'ha
 export function QuickAddSheet({ open, onClose }: Props) {
   const navigate = useNavigate();
   const createTask = useTaskStore((s) => s.create);
+  const hapticsEnabled = useSettingsStore((s) => s.values.haptics_enabled !== 'false');
   const [title, setTitle] = useState('');
   const [manualKind, setManualKind] = useState<CaptureKind | null>(null);
   const [saving, setSaving] = useState(false);
@@ -101,6 +104,7 @@ export function QuickAddSheet({ open, onClose }: Props) {
       const result = await saveCapture(effective);
       await refreshTarget(result.kind);
       setDone(result.message);
+      vibrate(14, hapticsEnabled);
       setTitle('');
       setManualKind(null);
     } catch (err) {
