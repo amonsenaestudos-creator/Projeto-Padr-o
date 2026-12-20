@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ChevronRight, Database, Moon, Palette, Settings, SlidersHorizontal, Sun, UserRound,
+  ChevronRight, CircleHelp, Database, Moon, Palette, Settings, SlidersHorizontal, Sun, UserRound,
 } from 'lucide-react';
 import { Modal } from '@/components/ui';
 import { AvatarMark } from '@/components/AvatarMark';
@@ -16,6 +16,7 @@ const LINKS = [
   { to: '/personalizar', label: 'Personalizar', hint: 'Aparência, painel, perfis e assistente', icon: SlidersHorizontal },
   { to: '/configuracoes', label: 'Configurações', hint: 'Preferências e backup', icon: Settings },
   { to: '/dados', label: 'Dados & IA', hint: 'Exportar, importar e backup', icon: Database },
+  { to: '/ajuda', label: 'Ajuda', hint: 'Como usar cada módulo', icon: CircleHelp },
 ];
 
 /**

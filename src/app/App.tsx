@@ -1,6 +1,6 @@
 ﻿import { lazy, useEffect, useRef, useState } from 'react';
 import { TriangleAlert } from 'lucide-react';
-import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AppLayout } from '@/layouts/AppLayout';
 const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const TasksPage = lazy(() => import('@/pages/TasksPage').then((m) => ({ default: m.TasksPage })));
@@ -30,6 +30,8 @@ const MusicPage = lazy(() => import('@/pages/MusicPage').then((m) => ({ default:
 const JournalPage = lazy(() => import('@/pages/JournalPage').then((m) => ({ default: m.JournalPage })));
 const CustomizePage = lazy(() => import('@/pages/CustomizePage').then((m) => ({ default: m.CustomizePage })));
 const ThemesPage = lazy(() => import('@/pages/ThemesPage').then((m) => ({ default: m.ThemesPage })));
+const HelpPage = lazy(() => import('@/pages/HelpPage').then((m) => ({ default: m.HelpPage })));
+const OnboardingPage = lazy(() => import('@/pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage })));
 import { db, STORAGE_WARNING_EVENT } from '@/database/database';
 import { applyCustomization, parseCustomization } from '@/services/customization';
 import { useAppStore } from '@/stores/appStore';
@@ -42,13 +44,16 @@ import { useProjectStore } from '@/stores/projectStore';
 import { useInboxStore } from '@/stores/inboxStore';
 import { useRoutineStore } from '@/stores/routineStore';
 import { runAutoDone } from '@/services/autoDone';
+import { todayISO } from '@/utils/date';
 
 export function App() {
   const navigate = useNavigate();
+  const location = useLocation();
   const landedRef = useRef(false);
   const theme = useAppStore((s) => s.theme);
   const setReady = useAppStore((s) => s.setReady);
   const setDbError = useAppStore((s) => s.setDbError);
+  const setSetting = useSettingsStore((s) => s.setSetting);
   const ready = useAppStore((s) => s.ready);
   const dbError = useAppStore((s) => s.dbError);
   const loadSettings = useSettingsStore((s) => s.load);
@@ -98,6 +103,26 @@ export function App() {
     media.addEventListener('change', onChange);
     return () => media.removeEventListener('change', onChange);
   }, [theme]);
+
+  const onboardingDone = settingsValues.onboarding_done === 'true' || settingsValues.profile_onboarded === 'true';
+
+  // Primeiro acesso de verdade: banco sem tarefas e sem tour concluído abre o guia.
+  useEffect(() => {
+    if (!ready || onboardingDone) return;
+    if (location.pathname !== '/' && location.pathname !== import.meta.env.BASE_URL) return;
+    if (useTaskStore.getState().tasks.length > 0) return;
+    navigate('/boas-vindas', { replace: true });
+  }, [ready, onboardingDone, location.pathname, navigate]);
+
+  // Guarda a data da visita anterior (para o painel reconhecer quem ficou dias fora).
+  useEffect(() => {
+    if (!ready) return;
+    const values = useSettingsStore.getState().values;
+    const previous = values.last_seen_at;
+    const today = todayISO();
+    if (previous && previous !== today) void setSetting('last_seen_prev', previous);
+    void setSetting('last_seen_at', today);
+  }, [ready, setSetting]);
 
   useEffect(() => {
     // Em React StrictMode (dev) o efeito roda duas vezes: cada execução mantém o próprio
@@ -252,6 +277,8 @@ export function App() {
         <Route path="/configuracoes" element={<SettingsPage />} />
         <Route path="/personalizar" element={<CustomizePage />} />
         <Route path="/temas" element={<ThemesPage />} />
+        <Route path="/ajuda" element={<HelpPage />} />
+        <Route path="/boas-vindas" element={<OnboardingPage />} />
         <Route path="/habitos" element={<HabitsPage />} />
         <Route path="/treinos" element={<WorkoutsPage />} />
         <Route path="/anotacoes" element={<NotesPage />} />

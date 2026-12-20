@@ -1,18 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  BookHeart, BriefcaseBusiness, Check, Inbox, ListChecks, Plus, X, CalendarDays, HeartPulse,
+  BookHeart, BriefcaseBusiness, Check, ChevronRight, Inbox, Loader2, Plus, Sparkles, X, CalendarDays, HeartPulse,
 } from 'lucide-react';
 import { useTaskStore } from '@/stores/taskStore';
-import { describeParsed, parseTaskText } from '@/services/assistant';
-import { todayISO } from '@/utils/date';
+import { useEventStore } from '@/stores/eventStore';
+import { useNoteStore } from '@/stores/noteStore';
+import { useInboxStore } from '@/stores/inboxStore';
+import { useHabitStore } from '@/stores/habitStore';
+import {
+  CAPTURE_KIND_LABEL, classifyCapture, describeCapture, type CaptureDraft, type CaptureKind,
+} from '@/services/capture';
+import { cn, todayISO } from '@/utils/date';
 
 /**
- * Folha de captura rápida (bottom sheet).
+ * Captura universal (folha inferior).
  *
- * Padrão dos apps de referência: a ação mais usada fica na zona do polegar,
- * abre uma folha curta (não um modal no meio da tela) e volta sozinha depois
- * de salvar. ESC, clique no fundo e o X fecham.
+ * A ação mais usada fica na zona do polegar e volta sozinha depois de salvar.
+ * A frase é classificada localmente: o destino aparece na prévia antes de
+ * gravar e pode ser trocado nos chips. Quando falta um dado obrigatório (valor
+ * de um gasto, por exemplo), o app pergunta em vez de inventar.
  */
 
 interface Props {
@@ -28,21 +35,41 @@ const shortcuts = [
   { to: '/caixa', label: 'Caixa de entrada', hint: 'Capture e triagem depois', icon: Inbox },
 ];
 
+const KINDS: CaptureKind[] = ['task', 'event', 'note', 'finance', 'leisure', 'habit', 'inbox'];
+
 export function QuickAddSheet({ open, onClose }: Props) {
   const navigate = useNavigate();
   const createTask = useTaskStore((s) => s.create);
   const [title, setTitle] = useState('');
+  const [manualKind, setManualKind] = useState<CaptureKind | null>(null);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const parsed = useMemo(() => parseTaskText(title), [title]);
-  const hint = title.trim() ? describeParsed(parsed) : '';
+
+  const draft = useMemo(() => (title.trim() ? classifyCapture(title) : null), [title]);
+
+  const effective: CaptureDraft | null = useMemo(() => {
+    if (!draft) return null;
+    if (!manualKind || manualKind === draft.kind) return draft;
+    const next: CaptureDraft = { ...draft, kind: manualKind, question: null, missing: [] };
+    if (manualKind === 'finance' && !draft.finance) {
+      next.finance = { type: 'expense', amount: null, category: 'outros', description: draft.title };
+      next.question = 'Informe o valor no campo abaixo? Sem ele não dá para lançar em Finanças.';
+    }
+    if (manualKind === 'leisure' && !draft.leisureKind) next.leisureKind = 'atividade';
+    if (manualKind === 'habit' && !draft.habit) next.habit = { frequency: 'daily', targetPerWeek: 7 };
+    if (manualKind === 'event') next.eventType = draft.eventType ?? 'appointment';
+    return next;
+  }, [draft, manualKind]);
+
+  const hint = effective ? describeCapture(effective) : '';
 
   useEffect(() => {
     if (!open) return;
     setDone(null);
     setError(null);
+    setManualKind(null);
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
     const previousOverflow = document.body.style.overflow;
@@ -57,25 +84,43 @@ export function QuickAddSheet({ open, onClose }: Props) {
 
   if (!open) return null;
 
+  const refreshTarget = async (kind: CaptureKind): Promise<void> => {
+    if (kind === 'task') await useTaskStore.getState().load();
+    if (kind === 'event') await useEventStore.getState().loadRange(todayISO(), todayISO());
+    if (kind === 'note') await useNoteStore.getState().load();
+    if (kind === 'inbox') await useInboxStore.getState().load();
+    if (kind === 'habit') await useHabitStore.getState().load();
+  };
+
   const submit = async () => {
-    const value = title.trim();
-    if (!value) { setError('Escreva o que precisa ser feito.'); return; }
+    if (!effective) return;
     setSaving(true);
     setError(null);
     try {
-      await createTask({
-        title: parsed.title,
-        dueDate: parsed.dueDate ?? todayISO(),
-        dueTime: parsed.dueTime,
-        priority: parsed.priority,
-        category: parsed.category,
-        estimatedMinutes: parsed.estimatedMinutes,
-        status: 'pending',
-      });
+      const { saveCapture } = await import('@/services/captureSave');
+      const result = await saveCapture(effective);
+      await refreshTarget(result.kind);
+      setDone(result.message);
       setTitle('');
-      setDone(value);
+      setManualKind(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível salvar.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const quickTask = async () => {
+    if (!title.trim()) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await createTask({ title: title.trim(), dueDate: todayISO(), priority: 'medium' });
+      setDone('Tarefa criada.');
+      setTitle('');
+      setManualKind(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível criar a tarefa.');
     } finally {
       setSaving(false);
     }
@@ -84,63 +129,97 @@ export function QuickAddSheet({ open, onClose }: Props) {
   const go = (to: string) => { onClose(); navigate(to); };
 
   return (
-    <>
-      <div className="sheet-backdrop" onClick={onClose} aria-hidden="true" />
-      <div className="sheet-panel" role="dialog" aria-modal="true" aria-label="Captura rápida">
-        <div className="sheet-grabber" aria-hidden="true" />
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">Captura rápida</p>
-            <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">O que entrou na sua cabeça?</h2>
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/45 px-0 backdrop-blur-sm sm:items-center sm:px-4" role="dialog" aria-modal="true" aria-label="Captura rápida">
+      <button className="absolute inset-0 cursor-default" aria-label="Fechar captura" onClick={onClose} tabIndex={-1} />
+      <div className="relative w-full max-w-xl overflow-hidden rounded-t-[20px] border border-[var(--border)] bg-[var(--bg-elev)] shadow-[0_24px_80px_-20px_rgba(0,0,0,0.5)] sm:rounded-[18px]">
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">Captura universal</p>
+            <p className="truncate text-[13px] text-[var(--text-muted)]">Escreva como falaria — o app identifica o destino.</p>
           </div>
-          <button className="icon-btn !h-9 !w-9" onClick={onClose} aria-label="Fechar captura rápida">
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          <button className="icon-btn !h-8 !w-8" onClick={onClose} aria-label="Fechar"><X className="h-4 w-4" aria-hidden="true" /></button>
         </div>
 
-        <div className="mt-3 flex gap-2">
+        <div className="max-h-[74vh] space-y-3 overflow-y-auto p-4">
           <input
             ref={inputRef}
-            className="input" maxLength={140}
-            placeholder="Ex.: estudar física amanhã às 15h"
+            className="input !text-[15px]"
+            placeholder="Ex.: prova de matemática na próxima semana, gastei 20 no lanche…"
             value={title}
             onChange={(e) => { setTitle(e.target.value); setDone(null); }}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void submit(); } }}
-            aria-label="Título da tarefa rápida"
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void submit(); } }}
+            aria-label="O que você quer capturar"
+            maxLength={400}
           />
-          <button className="btn-primary shrink-0" onClick={() => void submit()} disabled={saving}>
-            <Plus className="h-4 w-4" aria-hidden="true" /> {saving ? '…' : 'Tarefa'}
-          </button>
-        </div>
-        <p className="mt-1.5 text-[11px] text-[var(--text-soft)]" aria-live="polite">
-          {hint
-            ? <>Entendi: <span className="font-medium text-[var(--text-muted)]">{hint}</span>. Dá para ajustar depois em Tarefas.</>
-            : 'Escreva do seu jeito: “amanhã”, “sexta 15h”, “por 30 min”. Sem data, entra para hoje.'}
-        </p>
 
-        {done && (
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-[var(--ok)]" role="status">
-            <Check className="h-3.5 w-3.5" aria-hidden="true" /> “{done}” criada. Pode fechar ou continuar capturando.
-          </p>
-        )}
-        {error && <p className="mt-2 text-xs text-[var(--danger)]" role="alert">{error}</p>}
+          {effective && (
+            <div className="rounded-[13px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+              <div className="flex items-start gap-2">
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">Prévia</p>
+                  <p className="mt-0.5 text-[13px] font-medium leading-5">
+                    {CAPTURE_KIND_LABEL[effective.kind]} · {effective.title}
+                  </p>
+                  <p className="mt-0.5 text-[11.5px] leading-4 text-[var(--text-muted)]">
+                    {hint || 'Sem data definida — o destino decide o resto.'}
+                  </p>
+                  {effective.question && <p className="mt-1 text-[11.5px] leading-4 text-[var(--warn)]">{effective.question}</p>}
+                </div>
+              </div>
 
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          {shortcuts.map((item) => (
-            <button key={item.to} className="quick-action" onClick={() => go(item.to)}>
-              <span className="quick-action-icon"><item.icon className="h-[18px] w-[18px]" aria-hidden="true" /></span>
-              <span className="min-w-0 text-left">
-                <span className="block text-sm font-medium">{item.label}</span>
-                <span className="block text-[11px] text-[var(--text-muted)]">{item.hint}</span>
-              </span>
+              <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Salvar como">
+                {KINDS.map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    className={cn('chip !min-h-7 !px-2 !text-[11px]', effective.kind === kind && 'chip-active')}
+                    aria-pressed={effective.kind === kind}
+                    onClick={() => setManualKind(kind)}
+                  >
+                    {CAPTURE_KIND_LABEL[kind]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {error && <p className="text-[12.5px] text-[var(--danger)]" role="alert">{error}</p>}
+          {done && (
+            <p className="flex items-center gap-1.5 text-[12.5px] text-[var(--ok)]" role="status">
+              <Check className="h-4 w-4" aria-hidden="true" /> {done}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button className="btn-primary flex-1" onClick={() => void submit()} disabled={saving || !effective}>
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
+              {effective ? `Salvar em ${CAPTURE_KIND_LABEL[effective.kind]}` : 'Salvar'}
             </button>
-          ))}
-        </div>
+            {effective && effective.kind !== 'task' && (
+              <button className="btn-secondary" onClick={() => void quickTask()} disabled={saving} title="Criar como tarefa simples para hoje">
+                Como tarefa
+              </button>
+            )}
+          </div>
 
-        <button className="btn-secondary mt-3 w-full" onClick={() => go('/tarefas')}>
-          <ListChecks className="h-4 w-4" aria-hidden="true" /> Ver todas as tarefas
-        </button>
+          <div className="border-t border-[var(--border)] pt-2">
+            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">Ou ir direto para</p>
+            <div className="flex flex-wrap gap-1.5">
+              {shortcuts.map((item) => (
+                <button key={item.to} type="button" className="chip !min-h-8 !px-2.5 !text-[11.5px]" onClick={() => go(item.to)} title={item.hint}>
+                  <item.icon className="h-3.5 w-3.5" aria-hidden="true" /> {item.label}
+                  <ChevronRight className="h-3 w-3 opacity-60" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <p className="text-center text-[10.5px] leading-4 text-[var(--text-soft)]">
+            Sempre local. Dá para desfazer em Tarefas, Agenda e na Caixa de entrada.
+          </p>
+        </div>
       </div>
-    </>
+    </div>
   );
 }
