@@ -18,6 +18,7 @@ export const MOBILE_NAV_OPTIONS: MobileNavOption[] = [
   { key: '/estudos', label: 'Estudos' },
   { key: '/financas', label: 'Finanças' },
   { key: '/projetos', label: 'Projetos' },
+  { key: '/musica', label: 'Música' },
   { key: '/menu', label: 'Menu' },
 ];
 

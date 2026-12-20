@@ -2,7 +2,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ChevronRight, ClipboardCheck,
-  Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Palette, Scissors, Search,
+  Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Music2, Palette, Scissors, Search,
   Settings, SlidersHorizontal, UserRound, Wallet,
 } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -26,6 +26,7 @@ const items = [
   { to: '/financas', title: 'Finanças', description: 'Receitas, gastos, orçamento e metas.', icon: Wallet, section: 'Vida' },
   { to: '/desenvolvimento', title: 'Desenvolvimento', description: 'Trilhas de aprendizado, habilidades e horas de estudo.', icon: Code2, section: 'Vida' },
   { to: '/lazer', title: 'Lazer', description: 'Jogos, filmes, lugares e o que fazer quando estiver livre.', icon: Gamepad2, section: 'Vida' },
+  { to: '/musica', title: 'Música', description: 'Playlists por contexto com links; o som abre no player oficial.', icon: Music2, section: 'Vida' },
   { to: '/projetos', title: 'Projetos', description: 'Objetivos com etapas, prazos e tarefas ligadas.', icon: FolderKanban, section: 'Vida' },
   { to: '/glowup', title: 'Glow Up', description: 'Cortes de cabelo, pele e autocuidado.', icon: Scissors, section: 'Vida' },
 

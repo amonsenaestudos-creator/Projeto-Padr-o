@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight,
-  ClipboardCheck, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Moon, Palette, Pencil, Plus, Scissors, Search, Settings, SlidersHorizontal, Sparkles, Sun, UserRound, Wallet,
+  ClipboardCheck, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Moon, Music2, Palette, Pencil, Plus, Scissors, Search, Settings, SlidersHorizontal, Sparkles, Sun, UserRound, Wallet,
 } from 'lucide-react';
 import { BottomNav } from '@/components/BottomNav';
 import { SearchCommand } from '@/components/SearchCommand';
@@ -39,6 +39,7 @@ const navItems: NavItem[] = [
   { to: '/financas', label: 'Finanças', icon: Wallet, section: 'Vida', hint: 'Gastos, orçamento e metas' },
   { to: '/desenvolvimento', label: 'Desenvolvimento', icon: Code2, section: 'Vida', hint: 'Trilhas, habilidades e horas de estudo' },
   { to: '/lazer', label: 'Lazer', icon: Gamepad2, section: 'Vida', hint: 'Jogos, filmes, lugares e ideias' },
+  { to: '/musica', label: 'Música', icon: Music2, section: 'Vida', hint: 'Playlists por contexto, só links' },
   { to: '/projetos', label: 'Projetos', icon: FolderKanban, section: 'Vida', hint: 'Objetivos, etapas e tarefas' },
   { to: '/glowup', label: 'Glow Up', icon: Scissors, section: 'Vida', hint: 'Cabelo, pele e autocuidado' },
 

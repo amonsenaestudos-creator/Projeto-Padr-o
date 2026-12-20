@@ -506,4 +506,29 @@ CREATE INDEX IF NOT EXISTS idx_learning_steps_track ON learning_steps(track_id);
 CREATE INDEX IF NOT EXISTS idx_learning_sessions_track ON learning_sessions(track_id);
 CREATE INDEX IF NOT EXISTS idx_leisure_status ON leisure_items(status);
 CREATE INDEX IF NOT EXISTS idx_journal_date ON journal_entries(date);
+
+-- Música: só links e organização. Nada de mídia é baixado ou armazenado.
+CREATE TABLE IF NOT EXISTS music_playlists (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  context TEXT NOT NULL DEFAULT 'foco',
+  description TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS music_tracks (
+  id TEXT PRIMARY KEY,
+  playlist_id TEXT NOT NULL REFERENCES music_playlists(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  artist TEXT NOT NULL DEFAULT '',
+  url TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'link',
+  favorite INTEGER NOT NULL DEFAULT 0,
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_music_tracks_playlist ON music_tracks(playlist_id);
 `;

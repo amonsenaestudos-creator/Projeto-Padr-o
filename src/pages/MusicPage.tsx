@@ -1,0 +1,451 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ChevronDown, Disc3, ExternalLink, Headphones, Info, Loader2, Music2, Pause, Pencil, Play, Plus, Search, Star, Trash2,
+} from 'lucide-react';
+import { PageHeader, Modal, ConfirmDialog } from '@/components/ui';
+import {
+  MUSIC_CONTEXTS, MUSIC_SOURCE_PT, addTrack, contextLabel, createPlaylist, deletePlaylist, deleteTrack,
+  embedUrl, listPlaylists, listTracks, normalizeUrl, titleFromUrl, toggleFavorite, updatePlaylist,
+  type MusicContext, type MusicPlaylist, type MusicTrack,
+} from '@/services/music';
+import { cn } from '@/utils/date';
+
+export function MusicPage() {
+  const [playlists, setPlaylists] = useState<MusicPlaylist[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tracks, setTracks] = useState<MusicTrack[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const [name, setName] = useState('');
+  const [context, setContext] = useState<MusicContext>('foco');
+  const [editing, setEditing] = useState<MusicPlaylist | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editContext, setEditContext] = useState<MusicContext>('foco');
+  const [editDescription, setEditDescription] = useState('');
+
+  const [trackTitle, setTrackTitle] = useState('');
+  const [trackArtist, setTrackArtist] = useState('');
+  const [trackUrl, setTrackUrl] = useState('');
+
+  const [query, setQuery] = useState('');
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [playingId, setPlayingId] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<{ kind: 'playlist' | 'track'; id: string; label: string } | null>(null);
+
+  const reloadPlaylists = useCallback(async (preferId?: string) => {
+    const list = await listPlaylists();
+    setPlaylists(list);
+    setSelectedId((current) => {
+      const wanted = preferId ?? current;
+      if (wanted && list.some((item) => item.id === wanted)) return wanted;
+      return list[0]?.id ?? null;
+    });
+  }, []);
+
+  const reloadTracks = useCallback(async (playlistId: string | null) => {
+    if (!playlistId) { setTracks([]); return; }
+    setTracks(await listTracks(playlistId));
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const list = await listPlaylists();
+        if (!alive) return;
+        setPlaylists(list);
+        setSelectedId(list[0]?.id ?? null);
+      } catch (err) {
+        if (alive) setError(err instanceof Error ? err.message : 'Não foi possível carregar as playlists.');
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => { void reloadTracks(selectedId).catch(() => setTracks([])); }, [selectedId, reloadTracks]);
+
+  const selected = useMemo(() => playlists.find((item) => item.id === selectedId) ?? null, [playlists, selectedId]);
+
+  const visibleTracks = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return tracks.filter((track) => {
+      if (onlyFavorites && !track.favorite) return false;
+      if (!term) return true;
+      return `${track.title} ${track.artist}`.toLowerCase().includes(term);
+    });
+  }, [tracks, query, onlyFavorites]);
+
+  const creating = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!name.trim()) { setError('Dê um nome à playlist.'); return; }
+    setError(null);
+    try {
+      const id = await createPlaylist({ name, context });
+      setName('');
+      await reloadPlaylists(id);
+      setSelectedId(id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível criar a playlist.');
+    }
+  };
+
+  const openEdit = (playlist: MusicPlaylist) => {
+    setEditing(playlist);
+    setEditName(playlist.name);
+    setEditContext(playlist.context);
+    setEditDescription(playlist.description);
+  };
+
+  const saveEdit = async () => {
+    if (!editing || !editName.trim()) return;
+    setBusy(true);
+    try {
+      await updatePlaylist(editing.id, { name: editName, context: editContext, description: editDescription });
+      setEditing(null);
+      await reloadPlaylists(editing.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível salvar.');
+    } finally { setBusy(false); }
+  };
+
+  const add = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedId) return;
+    const finalTitle = trackTitle.trim() || titleFromUrl(trackUrl);
+    if (!finalTitle) { setError('Informe o nome da faixa ou cole um link.'); return; }
+    setError(null);
+    try {
+      await addTrack({ playlistId: selectedId, title: finalTitle, artist: trackArtist, url: trackUrl });
+      setTrackTitle(''); setTrackArtist(''); setTrackUrl('');
+      await reloadTracks(selectedId);
+      await reloadPlaylists(selectedId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível adicionar a faixa.');
+    }
+  };
+
+  const runConfirm = async () => {
+    if (!confirm) return;
+    setBusy(true);
+    try {
+      if (confirm.kind === 'playlist') {
+        await deletePlaylist(confirm.id);
+        setPlayingId(null);
+        await reloadPlaylists();
+      } else {
+        await deleteTrack(confirm.id);
+        await reloadTracks(selectedId);
+        await reloadPlaylists(selectedId ?? undefined);
+      }
+      setConfirm(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível excluir.');
+    } finally { setBusy(false); }
+  };
+
+  const playing = playingId ? tracks.find((track) => track.id === playingId) ?? null : null;
+  const playingEmbed = playing ? embedUrl(playing.url) : null;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Som e ritmo"
+        title="Música"
+        description="Playlists por contexto — foco, estudo, treino, caminho, dormir. Só a organização fica salva aqui; o som abre no player oficial."
+      />
+
+      {error && (
+        <p className="rounded-[12px] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">
+          {error}
+        </p>
+      )}
+
+      <section className="card flex flex-col gap-2 border-[color-mix(in_srgb,var(--accent)_22%,var(--border))] p-4 sm:flex-row sm:items-center">
+        <Info className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+        <p className="text-[12.5px] leading-5 text-[var(--text-muted)]">
+          O app guarda <strong className="font-semibold text-[var(--text)]">nome, artista e link</strong>, e abre o player oficial quando você toca. Nada é baixado,
+          nada sai do aparelho e nada toca sem internet. Se o link não tiver player embutido, o botão abre o app original.
+        </p>
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+        <div className="space-y-3">
+          <form onSubmit={(e) => void creating(e)} className="card space-y-2 p-4">
+            <p className="text-sm font-semibold">Nova playlist</p>
+            <input
+              className="input"
+              placeholder="Ex.: Concentração de manhã"
+              value={name}
+              maxLength={80}
+              aria-label="Nome da playlist"
+              onChange={(e) => setName(e.target.value)}
+            />
+            <div className="flex gap-2">
+              <select className="input" value={context} aria-label="Contexto da playlist" onChange={(e) => setContext(e.target.value as MusicContext)}>
+                {MUSIC_CONTEXTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+              </select>
+              <button type="submit" className="btn-primary shrink-0"><Plus className="h-4 w-4" aria-hidden="true" /> Criar</button>
+            </div>
+          </form>
+
+          {loading ? (
+            <p className="flex items-center gap-2 px-1 text-sm text-[var(--text-muted)]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Carregando playlists…</p>
+          ) : playlists.length === 0 ? (
+            <div className="empty-state">
+              <Disc3 className="h-5 w-5" aria-hidden="true" />
+              <p className="font-medium text-[var(--text)]">Nenhuma playlist ainda</p>
+              <p className="max-w-xs text-sm text-[var(--text-muted)]">Crie uma por contexto e cole os links das músicas que combinam com cada momento.</p>
+            </div>
+          ) : (
+            <ul className="space-y-1.5">
+              {playlists.map((playlist) => {
+                const active = playlist.id === selectedId;
+                return (
+                  <li key={playlist.id}>
+                    <button
+                      type="button"
+                      onClick={() => { setSelectedId(playlist.id); setQuery(''); setOnlyFavorites(false); }}
+                      aria-pressed={active}
+                      className={cn(
+                        'flex w-full items-center gap-3 rounded-[13px] border px-3 py-2.5 text-left transition-colors',
+                        active ? 'border-[var(--accent)] bg-[var(--accent-muted)]' : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)]',
+                      )}
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
+                        <Headphones className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{playlist.name}</span>
+                        <span className="block truncate text-[11.5px] text-[var(--text-muted)]">
+                          {contextLabel(playlist.context)} · {playlist.trackCount} faixa{playlist.trackCount === 1 ? '' : 's'}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        <div className="space-y-3">
+          {!selected ? (
+            <div className="empty-state min-h-[220px]">
+              <Music2 className="h-5 w-5" aria-hidden="true" />
+              <p className="font-medium text-[var(--text)]">Escolha ou crie uma playlist</p>
+              <p className="max-w-sm text-sm text-[var(--text-muted)]">Depois de criar, cole links do YouTube, Spotify, Deezer, SoundCloud ou Apple Music.</p>
+            </div>
+          ) : (
+            <>
+              <section className="card p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="badge badge-neutral">{contextLabel(selected.context)}</span>
+                    <h2 className="mt-2 text-lg font-semibold leading-6">{selected.name}</h2>
+                    {selected.description && <p className="mt-1 max-w-[60ch] text-[12.5px] leading-5 text-[var(--text-muted)]">{selected.description}</p>}
+                  </div>
+                  <div className="flex shrink-0 gap-1.5">
+                    <button className="icon-btn !h-8 !w-8" onClick={() => openEdit(selected)} aria-label={`Editar ${selected.name}`} title="Editar playlist">
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      className="icon-btn !h-8 !w-8 text-[var(--danger)]"
+                      onClick={() => setConfirm({ kind: 'playlist', id: selected.id, label: selected.name })}
+                      aria-label={`Excluir ${selected.name}`}
+                      title="Excluir playlist"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                <form onSubmit={(e) => void add(e)} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_1.2fr_auto]">
+                  <input className="input" placeholder="Faixa" value={trackTitle} maxLength={120} aria-label="Nome da faixa" onChange={(e) => setTrackTitle(e.target.value)} />
+                  <input className="input" placeholder="Artista (opcional)" value={trackArtist} maxLength={80} aria-label="Artista" onChange={(e) => setTrackArtist(e.target.value)} />
+                  <input className="input" placeholder="Cole o link" value={trackUrl} maxLength={500} aria-label="Link da faixa" onChange={(e) => setTrackUrl(e.target.value)} />
+                  <button type="submit" className="btn-primary shrink-0"><Plus className="h-4 w-4" aria-hidden="true" /> Adicionar</button>
+                </form>
+                {trackUrl.trim() && (
+                  <p className="mt-1.5 text-[11.5px] text-[var(--text-muted)]">
+                    {embedUrl(trackUrl) ? 'Link reconhecido: dá para tocar aqui mesmo.' : 'Sem player embutido: o botão abre o link original.'}
+                  </p>
+                )}
+              </section>
+
+              {playing && (
+                <section className="card overflow-hidden p-0">
+                  <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{playing.title}</p>
+                      <p className="truncate text-[11.5px] text-[var(--text-muted)]">
+                        {playing.artist || MUSIC_SOURCE_PT[playing.source]}
+                      </p>
+                    </div>
+                    <button className="btn-secondary !min-h-8 !px-3 !text-xs" onClick={() => setPlayingId(null)}>
+                      <Pause className="h-3.5 w-3.5" aria-hidden="true" /> Fechar player
+                    </button>
+                  </div>
+                  {playingEmbed ? (
+                    <div className="aspect-video w-full bg-black/40">
+                      <iframe
+                        key={playingEmbed}
+                        src={playingEmbed}
+                        title={`Player: ${playing.title}`}
+                        className="h-full w-full"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        allowFullScreen
+                      />
+                    </div>
+                  ) : (
+                    <div className="px-4 py-4 text-[12.5px] text-[var(--text-muted)]">
+                      Este link não tem player embutido.
+                      <a href={normalizeUrl(playing.url)} target="_blank" rel="noreferrer" className="ml-1 font-medium text-[var(--accent)] hover:underline">Abrir no app original</a>.
+                    </div>
+                  )}
+                </section>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-soft)]" aria-hidden="true" />
+                  <input
+                    className="input !pl-9"
+                    placeholder="Buscar faixa ou artista"
+                    value={query}
+                    aria-label="Buscar na playlist"
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </div>
+                <button
+                  className={cn('chip !min-h-9 !px-3 !text-xs', onlyFavorites && 'chip-active')}
+                  aria-pressed={onlyFavorites}
+                  onClick={() => setOnlyFavorites((v) => !v)}
+                >
+                  <Star className={cn('h-3.5 w-3.5', onlyFavorites && 'fill-current')} aria-hidden="true" /> Favoritas
+                </button>
+              </div>
+
+              {tracks.length === 0 ? (
+                <div className="empty-state">
+                  <Music2 className="h-5 w-5" aria-hidden="true" />
+                  <p className="font-medium text-[var(--text)]">Playlist vazia</p>
+                  <p className="max-w-sm text-sm text-[var(--text-muted)]">Adicione a primeira faixa pelo campo acima — nome e link bastam.</p>
+                </div>
+              ) : visibleTracks.length === 0 ? (
+                <p className="px-1 text-sm text-[var(--text-muted)]">Nada encontrado com esse filtro.</p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {visibleTracks.map((track) => {
+                    const canEmbed = Boolean(embedUrl(track.url));
+                    return (
+                      <li key={track.id} className="card flex items-center gap-2 p-2.5">
+                        <button
+                          type="button"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] disabled:opacity-40"
+                          onClick={() => setPlayingId((current) => current === track.id ? null : track.id)}
+                          disabled={!track.url}
+                          aria-label={playingId === track.id ? `Fechar player de ${track.title}` : `Tocar ${track.title}`}
+                        >
+                          {playingId === track.id ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">{track.title}</p>
+                          <p className="truncate text-[11.5px] text-[var(--text-muted)]">
+                            {track.artist ? `${track.artist} · ` : ''}{MUSIC_SOURCE_PT[track.source]}{canEmbed ? '' : ' · abre fora'}
+                          </p>
+                        </div>
+                        <button
+                          className="icon-btn !h-8 !w-8"
+                          onClick={() => void toggleFavorite(track.id).then(() => reloadTracks(selectedId))}
+                          aria-label={track.favorite ? `Remover ${track.title} das favoritas` : `Favoritar ${track.title}`}
+                          title="Favorita"
+                        >
+                          <Star className={cn('h-4 w-4', track.favorite ? 'fill-[var(--accent)] text-[var(--accent)]' : 'text-[var(--text-soft)]')} aria-hidden="true" />
+                        </button>
+                        {track.url && (
+                          <a
+                            className="icon-btn !h-8 !w-8"
+                            href={normalizeUrl(track.url)}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={`Abrir ${track.title} no app original`}
+                            title="Abrir no app original"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                          </a>
+                        )}
+                        <button
+                          className="icon-btn !h-8 !w-8 text-[var(--danger)]"
+                          onClick={() => setConfirm({ kind: 'track', id: track.id, label: track.title })}
+                          aria-label={`Remover ${track.title}`}
+                          title="Remover faixa"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              <details className="card p-4">
+                <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                  <ChevronDown className="h-4 w-4" aria-hidden="true" /> O que fica salvo (e o que não fica)
+                </summary>
+                <ul className="mt-2 space-y-1 text-[12.5px] leading-5 text-[var(--text-muted)]">
+                  <li>· Nome da playlist, contexto, faixa, artista e link — no banco do aparelho.</li>
+                  <li>· Nenhum áudio ou vídeo é baixado; nada funciona como “offline” de música.</li>
+                  <li>· Player embutido usa o serviço original (YouTube, Spotify, Deezer, SoundCloud, Apple), que pode pedir login.</li>
+                  <li>· Se a internet cair, a lista continua visível, mas o som não toca.</li>
+                </ul>
+              </details>
+            </>
+          )}
+        </div>
+      </div>
+
+      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title="Editar playlist" description="Mudar nome, contexto ou descrição não altera as faixas.">
+        <div className="space-y-3">
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium">Nome</span>
+            <input className="input" value={editName} maxLength={80} onChange={(e) => setEditName(e.target.value)} />
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium">Contexto</span>
+            <select className="input" value={editContext} onChange={(e) => setEditContext(e.target.value as MusicContext)}>
+              {MUSIC_CONTEXTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium">Descrição (opcional)</span>
+            <textarea className="input min-h-[80px]" value={editDescription} maxLength={240} onChange={(e) => setEditDescription(e.target.value)} />
+          </label>
+        </div>
+        <div className="mt-4 flex justify-end gap-2">
+          <button className="btn-secondary" onClick={() => setEditing(null)}>Cancelar</button>
+          <button className="btn-primary" onClick={() => void saveEdit()} disabled={busy || !editName.trim()}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null} Salvar
+          </button>
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(confirm)}
+        title={confirm?.kind === 'playlist' ? 'Excluir playlist?' : 'Remover faixa?'}
+        description={confirm?.kind === 'playlist'
+          ? `“${confirm?.label}” e todas as faixas dela saem do aparelho. Você pode criar outra depois.`
+          : `“${confirm?.label}” sai desta playlist.`}
+        confirmLabel={confirm?.kind === 'playlist' ? 'Excluir playlist' : 'Remover'}
+        tone="danger"
+        busy={busy}
+        onConfirm={() => void runConfirm()}
+        onCancel={() => setConfirm(null)}
+      />
+    </div>
+  );
+}
