@@ -11,6 +11,7 @@ import { useHabitStore } from '@/stores/habitStore';
 import { useRoutineStore } from '@/stores/routineStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { projectProgress } from '@/services/projects';
+import { HOME_STYLES, parseHomeStyle, presetLayout, type HomeStyle } from '@/services/homeStyle';
 import { getBackupAge, type BackupAge } from '@/services/backup';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { listLeisure, listTransactions } from '@/services/life';
@@ -26,7 +27,8 @@ import { areaStatusLabel, computeAreaBalance, type AreaStatus } from '@/services
 import { cn, formatDateBR, todayISO, weekdayName } from '@/utils/date';
 import { greetingLine, parseIdentity } from '@/services/identity';
 import { IdentityCard } from '@/features/profile/IdentityCard';
-import { AvatarMark } from '@/components/AvatarMark';
+import { UserAvatar } from '@/components/UserAvatar';
+import { AvatarPicker } from '@/features/profile/AvatarPicker';
 import { EmptyState, StatusMessage } from '@/components/ui';
 import { useSaveStatus } from '@/hooks/useSaveStatus';
 import { LIFE_MODE_LABEL, parseLifeMode, type LifeMode } from '@/utils/menuPrefs';
@@ -157,14 +159,21 @@ export function DashboardPage() {
   // Evita mostrar o convite de primeiros passos antes das stores carregarem.
   const [booted, setBooted] = useState(false);
   const [customizing, setCustomizing] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const dashLayout = useMemo(() => parseDashLayout(values.dash_layout), [values.dash_layout]);
+  const homeStyle = parseHomeStyle(values.home_style);
   const saveLayout = (next: { order: DashWidgetId[]; hidden: DashWidgetId[] }) => {
     void setSetting('dash_layout', JSON.stringify(next));
     // Mantém o painel ativo da Personalizar em sincronia com a edição rápida do Dashboard.
     const current = parseCustomization(values.customization, values);
     const panels = current.panels.map((p) => (p.id === current.activePanelId ? { ...p, order: [...next.order], hidden: [...next.hidden] } : p));
     void setSetting('customization', serializeCustomization({ ...current, panels }));
+  };
+  const applyHomeStyle = (style: HomeStyle) => {
+    const preset = presetLayout(style);
+    void setSetting('home_style', style);
+    saveLayout({ order: preset.order as DashWidgetId[], hidden: preset.hidden as DashWidgetId[] });
   };
   const toggleWidget = (id: DashWidgetId) => {
     const hidden = dashLayout.hidden.includes(id) ? dashLayout.hidden.filter((h) => h !== id) : [...dashLayout.hidden, id];
@@ -462,6 +471,8 @@ export function DashboardPage() {
   const nextEntry = timeline.find((e) => e.end > nowMin && e.start >= nowMin) ?? null;
   const nowEntry = timeline.find((e) => e.start <= nowMin && e.end > nowMin) ?? null;
   const loadLabel = { free: 'Dia tranquilo', balanced: 'Equilibrado', busy: 'Dia cheio', overloaded: 'Sobrecarga' }[dayLoad.level];
+  // Agenda mostra o dia inteiro; Minimal fica no essencial; Painel é resumo.
+  const timelineLimit = homeStyle === 'agenda' ? 8 : homeStyle === 'minimal' ? 6 : 4;
 
   const submitQuick = async () => {
     const raw = quickTitle.trim();
@@ -508,7 +519,7 @@ export function DashboardPage() {
   };
 
   return (
-    <div className="flex flex-col gap-4 md:gap-5">
+    <div className="flex flex-col gap-4 md:gap-5" data-home={homeStyle}>
       {/* ------------------------------ Cabeçalho do dia ---------------------- */}
       <header className="dash-masthead">
         <div className="flex items-start justify-between gap-4">
@@ -518,24 +529,22 @@ export function DashboardPage() {
               {greeting}{identity.name ? `, ${identity.name.trim().split(' ')[0]}` : ''}
             </h1>
             {identity.tagline && (
-              <p
-                className="hide-in-discreet mt-1.5 hidden text-[13px] italic text-[var(--text-soft)] sm:block"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
+              <p className="dash-tagline hide-in-discreet mt-1.5 hidden text-[13px] text-[var(--text-soft)] sm:block">
                 “{identity.tagline}”
               </p>
             )}
             <p className="dash-context">{daySummary}</p>
           </div>
 
-          <Link
-            to="/configuracoes"
-            className="shrink-0"
-            title={identity.name ? 'Editar seu perfil e avatar' : 'Escolher seu avatar'}
-            aria-label="Editar seu perfil e avatar"
+          <button
+            type="button"
+            className="shrink-0 rounded-[13px] transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            title="Trocar foto ou ícone do perfil"
+            aria-label="Trocar foto ou ícone do perfil"
+            onClick={() => setAvatarOpen(true)}
           >
-            <AvatarMark value={identity.avatar} size={40} neutral />
-          </Link>
+            <UserAvatar size={44} neutral alt="" />
+          </button>
         </div>
 
         <div className="dash-now-line">
@@ -725,6 +734,34 @@ export function DashboardPage() {
             <button type="button" className="btn-ghost !min-h-8 text-xs" onClick={() => saveLayout({ order: [...DASH_WIDGET_IDS], hidden: [] })}>
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Restaurar padrão
             </button>
+          </div>
+
+          <div>
+            <p className="text-xs font-medium text-[var(--text-muted)]">Estilo do painel</p>
+            <div className="mt-1.5 grid gap-2 sm:grid-cols-3" role="group" aria-label="Estilo do painel">
+              {HOME_STYLES.map((option) => {
+                const active = homeStyle === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => applyHomeStyle(option.id)}
+                    aria-pressed={active}
+                    className={cn(
+                      'rounded-[12px] border p-2.5 text-left transition-colors',
+                      active
+                        ? 'border-[var(--accent)] bg-[var(--accent-muted)]'
+                        : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)]',
+                    )}
+                  >
+                    <StyleWire id={option.id} />
+                    <span className="block text-[12.5px] font-medium">{option.label}</span>
+                    <span className="mt-0.5 block text-[11px] leading-4 text-[var(--text-muted)]">{option.summary}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-[11px] text-[var(--text-soft)]">Trocar o estilo reordena os blocos uma vez. Depois você pode mover e ocultar como quiser.</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -932,7 +969,7 @@ export function DashboardPage() {
 
       {/* ------------------------------ Linha do tempo + prioridades ---------- */}
       {widgetVisible('timeline') && !isFresh && (
-        <div style={widgetStyle('timeline')} className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
+        <div style={widgetStyle('timeline')} className="dash-timeline grid gap-4 xl:grid-cols-[1.3fr_1fr]">
           <section className="card p-4 md:p-5">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Seu dia</h2>
@@ -953,7 +990,7 @@ export function DashboardPage() {
             ) : (
               <>
                 <ol className="mt-3 space-y-0.5">
-                  {timeline.slice(0, 4).map((entry, idx) => {
+                  {timeline.slice(0, timelineLimit).map((entry, idx) => {
                     const isNow = nowMin >= entry.start && nowMin < entry.end && entry.tone === 'routine';
                     const isPast = entry.end <= nowMin;
                     const statusLabel = entry.status === 'done' ? 'Feita' : entry.status === 'skipped' ? 'Ignorada' : entry.status === 'postponed' ? 'Adiada' : null;
@@ -975,7 +1012,7 @@ export function DashboardPage() {
                             style={{ background: entry.tone === 'routine' ? 'var(--accent)' : 'var(--info)' }}
                             aria-hidden="true"
                           />
-                          {idx < Math.min(timeline.length, 4) - 1 && <span className="mt-1 h-full min-h-[22px] w-px flex-1 bg-[var(--border)]" aria-hidden="true" />}
+                          {idx < Math.min(timeline.length, timelineLimit) - 1 && <span className="mt-1 h-full min-h-[22px] w-px flex-1 bg-[var(--border)]" aria-hidden="true" />}
                         </div>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -991,9 +1028,9 @@ export function DashboardPage() {
                     );
                   })}
                 </ol>
-                {timeline.length > 4 && (
+                {timeline.length > timelineLimit && (
                   <Link to="/agenda" className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--accent)] hover:underline">
-                    +{timeline.length - 4} depois · ver agenda
+                    +{timeline.length - timelineLimit} depois · ver agenda
                   </Link>
                 )}
               </>
@@ -1200,10 +1237,47 @@ export function DashboardPage() {
           </div>
         )}
       </div>}
+
+      <AvatarPicker open={avatarOpen} onClose={() => setAvatarOpen(false)} />
     </div>
   );
 }
 
+
+/** Miniatura do estilo: mostra a diferença de estrutura, não só o nome. */
+function StyleWire({ id }: { id: HomeStyle }) {
+  if (id === 'agenda') {
+    return (
+      <span aria-hidden="true" className="mb-1.5 flex h-8 gap-1">
+        <span className="flex w-[58%] flex-col justify-between rounded-[3px] border-t-2 border-[var(--text)] bg-[color-mix(in_srgb,var(--text)_6%,transparent)] px-1 py-1">
+          <span className="h-[2px] w-full rounded-full bg-[var(--text-muted)]" />
+          <span className="h-[2px] w-3/4 rounded-full bg-[var(--border-strong)]" />
+          <span className="h-[2px] w-2/3 rounded-full bg-[var(--border-strong)]" />
+        </span>
+        <span className="flex flex-1 flex-col gap-1">
+          <span className="h-1/2 rounded-[3px] bg-[color-mix(in_srgb,var(--text)_6%,transparent)]" />
+          <span className="h-1/2 rounded-[3px] bg-[color-mix(in_srgb,var(--text)_6%,transparent)]" />
+        </span>
+      </span>
+    );
+  }
+  if (id === 'minimal') {
+    return (
+      <span aria-hidden="true" className="mb-1.5 flex h-8 flex-col justify-center gap-1.5">
+        <span className="h-[1px] w-full bg-[var(--border-strong)]" />
+        <span className="h-[1px] w-5/6 bg-[var(--border-strong)]" />
+        <span className="h-[1px] w-2/3 bg-[var(--border-strong)]" />
+      </span>
+    );
+  }
+  return (
+    <span aria-hidden="true" className="mb-1.5 grid h-8 grid-cols-2 gap-1">
+      <span className="rounded-[3px] bg-[color-mix(in_srgb,var(--text)_8%,transparent)]" />
+      <span className="rounded-[3px] bg-[color-mix(in_srgb,var(--text)_8%,transparent)]" />
+      <span className="col-span-2 rounded-[3px] bg-[color-mix(in_srgb,var(--text)_8%,transparent)]" />
+    </span>
+  );
+}
 
 function fmtMin(total: number): string {
   const clamped = Math.max(0, Math.min(24 * 60, total));

@@ -14,7 +14,7 @@ const QuickAddSheet = lazy(() => import('@/components/QuickAddSheet').then((m) =
 import { MobilePersonalizationMenu } from '@/components/MobilePersonalizationMenu';
 import { ConnectionBadge, UpdateBanner } from '@/components/PwaStatus';
 import { NotificationsBell } from '@/components/NotificationsBell';
-import { AvatarMark } from '@/components/AvatarMark';
+import { UserAvatar } from '@/components/UserAvatar';
 import { BrandLogo, BrandMark } from '@/components/ui';
 import { cn } from '@/utils/date';
 import { SkeletonList } from '@/components/ui';
@@ -253,7 +253,7 @@ export function AppLayout() {
           <div className="border-t border-[var(--border)] p-3">
             {!collapsed ? (
               <div className="flex items-center gap-3 rounded-[14px] border border-[var(--border)] bg-[var(--bg-muted)] p-3">
-                <AvatarMark value={identity.avatar} size={36} />
+                <UserAvatar size={36} alt="" />
                 <div className="min-w-0">
                   <p className="truncate text-[13px] font-medium">{userName || 'Seu espaço'}</p>
                   <p className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
@@ -264,7 +264,7 @@ export function AppLayout() {
               </div>
             ) : (
               <div className="flex justify-center">
-                <AvatarMark value={identity.avatar} size={38} />
+                <UserAvatar size={38} alt="" />
               </div>
             )}
           </div>

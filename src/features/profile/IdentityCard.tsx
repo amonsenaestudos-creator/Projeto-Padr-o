@@ -5,7 +5,9 @@ import {
   BACKGROUNDS, DENSITIES, GREETING_TONES, UI_STYLES, applyBackground, applyDensity, applyUiStyle, greetingFor, parseIdentity,
   type BgStyle, type Density, type GreetingTone, type UiStyle,
 } from '@/services/identity';
-import { AVATAR_ICONS, AVATAR_KEYS, AVATAR_LABEL, AvatarMark } from '@/components/AvatarMark';
+import { AVATAR_ICONS, AVATAR_KEYS, AVATAR_LABEL } from '@/components/AvatarMark';
+import { UserAvatar } from '@/components/UserAvatar';
+import { AvatarPicker } from './AvatarPicker';
 import { cn } from '@/utils/date';
 
 /**
@@ -94,12 +96,13 @@ export function IdentityCard({ variant = 'settings' }: Props) {
   }, [identity.tone, identity.name]);
 
   const dismiss = async () => { await save('profile_onboarded', 'true'); };
+  const [avatarOpen, setAvatarOpen] = useState(false);
 
   return (
     <section className="card overflow-hidden p-0" aria-label="Personalização do seu espaço">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] bg-[var(--bg-subtle)] px-5 py-4">
         <div className="flex min-w-0 items-start gap-3">
-          <AvatarMark value={identity.avatar} size={48} neutral />
+          <UserAvatar size={48} neutral alt="" />
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -158,7 +161,12 @@ export function IdentityCard({ variant = 'settings' }: Props) {
         )}
 
         <div className={cn(variant === 'settings' && 'sm:col-span-2')}>
-          <span className="label">Seu avatar</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="label !mb-0">Seu avatar</span>
+            <button type="button" className="btn-ghost !min-h-8 px-2 text-xs" onClick={() => setAvatarOpen(true)}>
+              Usar foto
+            </button>
+          </div>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Escolher avatar">
             {AVATAR_KEYS.map((key) => {
               const Icon = AVATAR_ICONS[key];
@@ -280,6 +288,7 @@ export function IdentityCard({ variant = 'settings' }: Props) {
           <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> salvando…
         </p>
       )}
+      <AvatarPicker open={avatarOpen} onClose={() => setAvatarOpen(false)} />
     </section>
   );
 }
