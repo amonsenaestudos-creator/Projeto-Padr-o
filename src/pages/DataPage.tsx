@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle, Check, CheckCircle2, ClipboardCopy, Database, Download, FileJson, FileSpreadsheet, FolderOpen,
-  HardDriveDownload, HardDriveUpload, Info, Loader2, RefreshCw, ShieldCheck, Sparkles, Upload, X,
+  HardDriveDownload, HardDriveUpload, Info, Loader2, RefreshCw, ShieldCheck, Sparkles, Trash2, Upload, X,
 } from 'lucide-react';
 import {
   CATEGORY_KEYS, CATEGORY_LABEL, EXCHANGE_FORMAT, EXCHANGE_VERSION, SCOPE_LABEL, applyImport, buildChatGPTPrompt, buildEnvelope,
@@ -23,10 +23,14 @@ import { useWorkoutStore } from '@/stores/workoutStore';
 import { useAlarmStore } from '@/stores/alarmStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { buildFullBackupAIPrompt, buildFullGenerationAIPrompt } from '@/services/aiPrompt';
-import { cn, todayISO } from '@/utils/date';
+import { listRecentDeletions, removeRecentDeletion, type RecentDeletion } from '@/services/recentDeletions';
+import { restoreDeletedTask } from '@/services/tasks';
+import { restoreDeletedEvent } from '@/services/events';
+import { restoreDeletedNote } from '@/services/notes';
+import { cn, formatDateBR, todayISO } from '@/utils/date';
 import { PageHeader } from '@/components/ui';
 
-type Tab = 'export' | 'import' | 'backup';
+type Tab = 'export' | 'import' | 'backup' | 'trash';
 const SCOPES: ExchangeScope[] = ['all', 'tasks', 'routines', 'habits', 'events', 'academic', 'period'];
 const MODE_LABEL: Record<ImportMode, string> = { add: 'Adicionar', update: 'Atualizar', replace: 'Substituir' };
 
@@ -73,11 +77,114 @@ export function DataPage() {
         <button role="tab" aria-selected={tab === 'backup'} className={tab === 'backup' ? 'is-active' : ''} onClick={() => setTab('backup')}>
           <Database className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> Backup completo
         </button>
+        <button role="tab" aria-selected={tab === 'trash'} className={tab === 'trash' ? 'is-active' : ''} onClick={() => setTab('trash')}>
+          <Trash2 className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> Lixeira
+        </button>
       </div>
 
       {tab === 'export' && <ExportPanel />}
       {tab === 'import' && <ImportPanel />}
       {tab === 'backup' && <BackupPanel />}
+      {tab === 'trash' && <TrashPanel />}
+    </div>
+  );
+}
+
+/* ================================= LIXEIRA ================================ */
+
+const TRASH_KIND_LABEL: Record<RecentDeletion['kind'], string> = {
+  task: 'Tarefa', event: 'Compromisso', note: 'Anotação',
+};
+
+/**
+ * Lixeira global: reúne tudo o que foi excluído recentemente (tarefas, eventos
+ * e anotações) em um só lugar, com restauração ou descarte definitivo.
+ */
+function TrashPanel() {
+  const [entries, setEntries] = useState<RecentDeletion[]>(() => listRecentDeletions());
+  const [busy, setBusy] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState<string | null>(null);
+
+  const refresh = () => setEntries(listRecentDeletions());
+
+  const restore = async (entry: RecentDeletion) => {
+    setBusy(entry.id);
+    setFeedback(null);
+    try {
+      if (entry.kind === 'task') await restoreDeletedTask(entry.id);
+      else if (entry.kind === 'event') await restoreDeletedEvent(entry.id);
+      else if (entry.kind === 'note') {
+        const ok = await restoreDeletedNote(entry.id);
+        if (!ok) throw new Error('A anotação não pôde ser restaurada.');
+      }
+      await refreshStores();
+      setFeedback({ tone: 'ok', text: `${TRASH_KIND_LABEL[entry.kind]} “${entry.label}” restaurada.` });
+    } catch (err) {
+      setFeedback({ tone: 'danger', text: err instanceof Error ? err.message : 'Não foi possível restaurar.' });
+    } finally {
+      setBusy(null);
+      refresh();
+    }
+  };
+
+  const discard = (id: string) => {
+    removeRecentDeletion(id);
+    setConfirmDiscard(null);
+    setFeedback({ tone: 'ok', text: 'Item removido da lixeira. Ele não poderá mais ser restaurado por aqui.' });
+    refresh();
+  };
+
+  return (
+    <div className="space-y-4">
+      <section className="card p-4 md:p-5">
+        <h2 className="text-[15px] font-semibold">Lixeira global</h2>
+        <p className="mt-1 text-[13px] leading-5 text-[var(--text-muted)]">
+          As últimas exclusões de tarefas, compromissos e anotações ficam guardadas neste aparelho para restauração. Itens mais antigos saem da lista automaticamente.
+        </p>
+        {feedback && (
+          <p className={cn('mt-3 rounded-[12px] px-3 py-2 text-sm', feedback.tone === 'ok' ? 'bg-[color-mix(in_srgb,var(--ok)_10%,transparent)] text-[var(--ok)]' : 'bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] text-[var(--danger)]')} role="status">
+            {feedback.text}
+          </p>
+        )}
+        {entries.length === 0 ? (
+          <p className="mt-4 rounded-[13px] border border-dashed border-[var(--border)] px-4 py-6 text-center text-sm text-[var(--text-muted)]">
+            Nada na lixeira agora. Tudo o que você excluir recentemente aparece aqui.
+          </p>
+        ) : (
+          <ul className="mt-4 divide-y divide-[var(--border)]">
+            {entries.map((entry) => (
+              <li key={`${entry.kind}:${entry.id}`} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="badge badge-neutral">{TRASH_KIND_LABEL[entry.kind]}</span>
+                    <p className="min-w-0 truncate text-sm font-medium">{entry.label}</p>
+                  </div>
+                  <p className="mt-1 text-[11.5px] text-[var(--text-soft)]">
+                    Excluído em {entry.deletedAt ? formatDateBR(entry.deletedAt.slice(0, 10)) : '—'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" className="btn-secondary !min-h-9 !px-3 text-xs" disabled={busy !== null} onClick={() => void restore(entry)}>
+                    {busy === entry.id ? 'Restaurando…' : 'Restaurar'}
+                  </button>
+                  {confirmDiscard === entry.id ? (
+                    <span className="inline-flex items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] px-2.5 py-1 text-xs">
+                      <span>Descartar de vez?</span>
+                      <button type="button" className="font-medium text-[var(--danger)] hover:underline" onClick={() => discard(entry.id)}>Sim</button>
+                      <button type="button" className="text-[var(--text-muted)] hover:underline" onClick={() => setConfirmDiscard(null)}>Não</button>
+                    </span>
+                  ) : (
+                    <button type="button" className="btn-ghost !min-h-9 !px-3 text-xs text-[var(--danger)]" disabled={busy !== null} onClick={() => setConfirmDiscard(entry.id)}>
+                      Descartar
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

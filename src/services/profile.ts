@@ -217,7 +217,7 @@ export function parseProfileExport(raw: string): { ok: true; data: ParsedProfile
   if (!parsed || typeof parsed !== 'object') return { ok: false, error: 'Formato não reconhecido.' };
   const data = parsed as Record<string, unknown>;
   if (data.app !== 'central-de-rotina' || data.kind !== 'profile') {
-    return { ok: false, error: 'Este arquivo não é um perfil da Central de Rotina.' };
+    return { ok: false, error: 'Este arquivo não é um perfil do ORBE.' };
   }
   const identity = (data.identity && typeof data.identity === 'object' ? data.identity : {}) as Record<string, unknown>;
   const str = (value: unknown, limit: number) => (typeof value === 'string' ? value.trim().slice(0, limit) : '');

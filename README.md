@@ -1,4 +1,6 @@
-# Central de Rotina
+# Ritmo
+
+Organização pessoal, estudos, hábitos e projetos no seu ritmo. O nome do espaço continua personalizável no próprio app.
 
 Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em clareza e uso amigável para pessoas com TDAH. Roda no navegador (PC, para teste/desenvolvimento) e como app Android via Capacitor.
 

@@ -31,7 +31,7 @@ import { cn, todayISO } from '@/utils/date';
 type StepId = 'welcome' | 'goal' | 'identity' | 'look' | 'routine' | 'capture' | 'assistant' | 'notifications';
 
 const STEPS: Array<{ id: StepId; title: string; description: string }> = [
-  { id: 'welcome', title: 'Bem-vindo ao seu espaço', description: 'Um resumo curto do que dá para fazer aqui, você escolhe o ritmo.' },
+  { id: 'welcome', title: 'Bem-vindo ao ORBE', description: 'Sua vida, conectada: um resumo curto do que dá para fazer aqui, você escolhe o ritmo.' },
   { id: 'goal', title: 'Qual é o seu foco agora?', description: 'Isso só ajusta os atalhos do painel. Não cria tarefas nem compromissos.' },
   { id: 'identity', title: 'Como quer ser chamado?', description: 'Opcional. Nome e avatar aparecem na saudação. Nada sai do aparelho.' },
   { id: 'look', title: 'Um visual que combine com você', description: 'Dá para mudar depois em Temas e Personalizar.' },

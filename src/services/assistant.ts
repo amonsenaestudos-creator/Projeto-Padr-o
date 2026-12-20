@@ -46,6 +46,7 @@ export type AssistantIntent =
   | 'create_task'
   | 'complete_task'
   | 'postpone_task'
+  | 'note_to_task'
   | 'unknown';
 
 export interface AssistantSnapshot {
@@ -298,10 +299,54 @@ export function describeParsed(parsed: ParsedTask, today = todayISO()): string {
 const ACTION_CREATE = /^(?:nova\s+tarefa|criar\s+tarefa|criar|adicionar\s+tarefa|adicionar|adiciona|anota(?:r)?|lembrar\s+de|lembra\s+de|me\s+lembra\s+de|lembrete)(?:\s+|$)/i;
 const ACTION_COMPLETE = /^(?:concluir|conclui|finalizar|finaliza|feito|terminei|marcar\s+como\s+(?:feita|concluida))(?:\s+|$)/i;
 const ACTION_POSTPONE = /^(?:adiar|adia|empurrar|empurra|deixa\s+(?:pra|para))(?:\s+|$)/i;
+const ACTION_NOTE_TO_TASK = /^(?:transform(?:ar|a)|convert(?:er|e)|pass(?:ar|a))\s+(?:a\s+|minha\s+)?(?:anotacao|nota)\b|^(?:criar|nova)\s+tarefa\s+(?:a\s+partir\s+)?(?:da|de)\s+(?:anotacao|nota)\b|^tarefa\s+(?:a\s+partir\s+)?(?:da|de)\s+(?:anotacao|nota)\b/i;
+
+/** Texto da anotação citada em “transformar a anotação X em tarefa”. */
+export function noteTarget(raw: string): string {
+  return raw
+    .replace(ACTION_NOTE_TO_TASK, '')
+    .replace(/\b(?:em|numa|em uma)\s+tarefa\b.*$/i, '')
+    .replace(/[?!.]+$/, '')
+    .trim();
+}
+
+export interface NoteResolution {
+  status: 'found' | 'ambiguous' | 'not_found' | 'empty_query';
+  note: Note | null;
+  candidates: Note[];
+}
+
+/** Resolve qual anotação o usuário quis dizer, sem escolher no chute quando há empate. */
+export function resolveNoteTarget(notes: Note[], query: string): NoteResolution {
+  const q = normalize(query);
+  const words = q.split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+  if (words.length === 0) return { status: 'empty_query', note: null, candidates: [] };
+  const exact = notes.filter((note) => normalize(note.title) === q);
+  if (exact.length === 1) return { status: 'found', note: exact[0]!, candidates: exact };
+  if (exact.length > 1) return { status: 'ambiguous', note: null, candidates: exact };
+  const scored = notes.map((note) => {
+    const title = normalize(note.title);
+    const body = normalize(note.content);
+    const titleWords = title.split(/[^a-z0-9]+/).filter(Boolean);
+    let score = 0;
+    for (const word of words) {
+      if (title.includes(word)) score += titleWords.includes(word) ? 3 : 2;
+      else if (body.includes(word)) score += 1;
+    }
+    if (title.includes(q) || body.includes(q)) score += 2;
+    return { note, score };
+  }).filter((entry) => entry.score > 0).sort((a, b) => b.score - a.score || b.note.updatedAt.localeCompare(a.note.updatedAt));
+  if (scored.length === 0) return { status: 'not_found', note: null, candidates: [] };
+  const best = scored[0]!;
+  const tied = scored.filter((entry) => entry.score === best.score);
+  if (tied.length > 1) return { status: 'ambiguous', note: null, candidates: tied.map((entry) => entry.note) };
+  return { status: 'found', note: best.note, candidates: [best.note] };
+}
 
 export function detectIntent(raw: string): AssistantIntent {
   const q = normalize(raw);
   if (!q) return 'unknown';
+  if (ACTION_NOTE_TO_TASK.test(q)) return 'note_to_task';
   if (ACTION_COMPLETE.test(q)) return 'complete_task';
   if (ACTION_POSTPONE.test(q)) return 'postpone_task';
   if (ACTION_CREATE.test(q)) return 'create_task';
@@ -401,7 +446,7 @@ export function findTask(tasks: TaskWithSubtasks[], query: string): TaskWithSubt
 
 /* ==================== Prévia e confirmação de ações ===================== */
 
-export type AssistantActionIntent = 'create_task' | 'complete_task' | 'postpone_task';
+export type AssistantActionIntent = 'create_task' | 'complete_task' | 'postpone_task' | 'note_to_task';
 
 export interface AssistantConfirmPlan {
   kind: 'confirm';
@@ -411,6 +456,8 @@ export interface AssistantConfirmPlan {
   detail?: string;
   parsed?: ParsedTask;
   task?: TaskWithSubtasks;
+  /** Anotação de origem quando a ação é transformar uma anotação em tarefa. */
+  note?: Note;
   days?: number;
 }
 
@@ -438,6 +485,25 @@ export function planAssistantTurn(raw: string, snapshot: AssistantSnapshot): Ass
   const clean = raw.trim();
   const today = snapshot.today ?? todayISO();
   const intent = detectIntent(clean);
+  if (intent === 'note_to_task') {
+    const query = noteTarget(clean);
+    const resolution = resolveNoteTarget(snapshot.notes, query);
+    if (resolution.status === 'found' && resolution.note) {
+      const note = resolution.note;
+      return {
+        kind: 'confirm', intent, note,
+        preview: `Criar a tarefa “${note.title}” a partir da anotação`,
+        detail: `A tarefa nasce com o título da anotação e vence hoje. A anotação continua intacta; você pode desfazer depois.`,
+      };
+    }
+    const titles = snapshot.notes.slice(0, 5).map((note) => `“${note.title}”`).join(' • ');
+    const message = resolution.status === 'ambiguous'
+      ? `Mais de uma anotação combina com “${query}”: ${resolution.candidates.slice(0, 4).map((note) => `“${note.title}”`).join(' • ')}. Qual delas?`
+      : snapshot.notes.length === 0
+        ? 'Você ainda não tem anotações para transformar em tarefa.'
+        : `Não achei a anotação${query ? ` “${query}”` : ''}. Suas anotações: ${titles}. Diga “transformar a anotação [título] em tarefa”.`;
+    return { kind: 'clarify', intent, options: [], message };
+  }
   if (intent !== 'create_task' && intent !== 'complete_task' && intent !== 'postpone_task') {
     return { kind: 'answer', reply: answerQuestion(clean, snapshot) };
   }
@@ -727,13 +793,20 @@ export function answerQuestion(raw: string, snapshot: AssistantSnapshot): Assist
     case 'search': {
       const term = raw.replace(/^.*?(?:buscar|busca|procura(?:r)?|encontrar|onde\s+esta|ache|acha)\s*/i, '').trim();
       if (!term) return reply('O que você quer encontrar? Exemplo: “buscar matemática”.');
-      const found = tasks.filter((t) => normalize(t.title).includes(normalize(term)));
-      if (found.length === 0) return reply(`Não achei tarefa com “${term}”. Posso criar: diga “adicionar ${term}”.`);
-      return reply(`Encontrei ${found.length}: ${listOf(found.map((t) => `${t.title}${t.dueDate ? ` (${formatDateBR(t.dueDate)})` : ''}, ${t.status === 'completed' ? 'concluída' : 'pendente'}`), 6)}`);
+      const needle = normalize(term);
+      const found = tasks.filter((t) => normalize(t.title).includes(needle));
+      const elsewhere = searchEverything(term, snapshot).filter((label) => !label.startsWith('Tarefa:'));
+      if (found.length === 0 && elsewhere.length === 0) {
+        return reply(`Não achei nada com “${term}” nas tarefas, anotações, projetos, trabalhos, disciplinas ou compromissos deste aparelho. Posso criar uma tarefa: diga “adicionar ${term}”.`);
+      }
+      const parts: string[] = [];
+      if (found.length > 0) parts.push(`${found.length} tarefa(s): ${listOf(found.map((t) => `${t.title}${t.dueDate ? ` (${formatDateBR(t.dueDate)})` : ''}, ${t.status === 'completed' ? 'concluída' : 'pendente'}`), 6)}`);
+      if (elsewhere.length > 0) parts.push(`também neste aparelho: ${listOf(elsewhere, 5)}`);
+      return reply(`Encontrei ${parts.join('; ')}.`);
     }
 
     case 'help':
-      return reply('Pergunte do seu jeito, eu leio só os dados deste aparelho. Exemplos: “o que tenho hoje?”, “e amanhã?”, “organizar meu dia”, “tarefas atrasadas”, “como estão minhas notas?”, “quanto gastei este mês?”. E dá para agir: “adicionar estudar matemática amanhã às 15h”, “concluir lavar louça”, “adiar resumo de biologia”.');
+      return reply('Pergunte do seu jeito, eu leio só os dados deste aparelho. Exemplos: “o que tenho hoje?”, “e amanhã?”, “organizar meu dia”, “tarefas atrasadas”, “como estão minhas notas?”, “quanto gastei este mês?”. E dá para agir: “adicionar estudar matemática amanhã às 15h”, “concluir lavar louça”, “adiar resumo de biologia”, “transformar a anotação [título] em tarefa”. Nada é alterado sem a sua confirmação, e toda ação pode ser desfeita.');
 
     default: {
       // Sem intenção clara: tenta achar uma tarefa parecida e depois procura no resto do acervo local.

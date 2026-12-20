@@ -40,9 +40,9 @@ export function CreditsPage() {
           <BrandMark size="md" />
         </div>
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold">Central de Rotina <span className="text-[12px] font-normal text-[var(--text-muted)]">v0.1.0</span></h2>
+          <h2 className="text-lg font-semibold">ORBE <span className="text-[12px] font-normal text-[var(--text-muted)]">Sua vida, conectada.</span></h2>
           <p className="mt-1 text-[13px] leading-5 text-[var(--text-muted)]">
-            Organizador pessoal offline-first, feito para uso diário, com cuidado para TDAH: uma coisa de cada vez, sem cobrança e sem números inventados.
+            Ambiente pessoal offline-first que conecta planejamento, execução, conhecimento e memória. Feito para uso diário, com cuidado para TDAH: uma coisa de cada vez, sem cobrança e sem números inventados.
           </p>
           <p className="mt-2 flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--text-soft)]">
             <span className="inline-flex items-center gap-1"><Heart className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" /> Feito para uso pessoal</span>

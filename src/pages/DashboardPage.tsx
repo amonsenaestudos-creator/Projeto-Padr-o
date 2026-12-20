@@ -2,7 +2,7 @@
 import { Link } from 'react-router-dom';
 import {
   ArrowDown, ArrowRight, ArrowUp, BellRing, BookHeart, BookOpen, BriefcaseBusiness, CalendarDays, Check, CircleAlert, Clock, CloudRain, CloudSun, Code2, Dumbbell,
-  ChevronDown, Compass, Eye, EyeOff, Flame, FolderKanban, Gamepad2, HeartPulse, Layers, ListChecks, Pencil, Plus, RotateCcw, Scissors, Sparkles, Target, TriangleAlert, Wallet,
+  ChevronDown, ChevronRight, CircleHelp, Compass, Eye, EyeOff, Flame, FolderKanban, Gamepad2, HeartPulse, Layers, ListChecks, Pencil, Plus, RotateCcw, Scissors, Sparkles, Target, TriangleAlert, Wallet,
 } from 'lucide-react';
 import { useTaskStore } from '@/stores/taskStore';
 import { useEventStore, addDays } from '@/stores/eventStore';
@@ -933,35 +933,22 @@ export function DashboardPage() {
       )}
 
       {isFresh && (
-        <section aria-label="Primeiros passos" className="card p-4 md:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Para começar, carregue uma rotina</h2>
-              <p className="mt-1 max-w-xl text-[13px] leading-5 text-[var(--text-muted)]">
-                Existe um pacote pronto com a rotina de aula, quarta-feira, domingo e férias, treinos A/B/C, hábitos e projetos.
-                Você vê a prévia antes de aplicar e edita depois.
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              <Link to="/dados" className="btn-primary">
-                <Layers className="h-4 w-4" aria-hidden="true" /> Carregar rotina
-              </Link>
-              <Link to="/boas-vindas" className="btn-secondary">
-                Fazer o tour
-              </Link>
-            </div>
+        <section aria-label="Primeiros passos" className="dash-welcome">
+          <div className="dash-welcome-copy">
+            <p className="dash-welcome-kicker">Um começo simples</p>
+            <h2>Seu dia não precisa estar todo planejado.</h2>
+            <p>Comece com uma coisa que você quer lembrar. O resto pode entrar aos poucos, no seu ritmo.</p>
           </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-3">
-            {[
-              { to: '/boas-vindas', title: '1. Tour rápido', text: 'Escolha o foco e o visual em 2 minutos.' },
-              { to: '/caixa', title: '2. Capture algo', text: 'Uma frase basta; o app classifica.' },
-              { to: '/ajuda', title: '3. Tire dúvidas', text: 'Ajuda de cada módulo, sem sair do app.' },
-            ].map((step) => (
-              <Link key={step.to} to={step.to} className="rounded-[13px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3 transition-colors hover:border-[var(--border-strong)]">
-                <p className="text-[12.5px] font-medium">{step.title}</p>
-                <p className="mt-0.5 text-[11.5px] leading-4 text-[var(--text-muted)]">{step.text}</p>
-              </Link>
-            ))}
+          <div className="dash-welcome-actions">
+            <button type="button" className="btn-primary" onClick={() => window.dispatchEvent(new CustomEvent('quick-add:open'))}>
+              <Plus className="h-4 w-4" aria-hidden="true" /> Adicionar uma tarefa
+            </button>
+            <Link to="/boas-vindas" className="btn-secondary">Conhecer o app</Link>
+          </div>
+          <div className="dash-welcome-options">
+            <Link to="/agenda"><CalendarDays className="h-4 w-4" aria-hidden="true" /><span><strong>Ver minha agenda</strong><small>Aulas e compromissos</small></span><ChevronRight className="ml-auto h-4 w-4" aria-hidden="true" /></Link>
+            <Link to="/dados"><Layers className="h-4 w-4" aria-hidden="true" /><span><strong>Usar uma rotina pronta</strong><small>Prévia antes de adicionar</small></span><ChevronRight className="ml-auto h-4 w-4" aria-hidden="true" /></Link>
+            <Link to="/ajuda"><CircleHelp className="h-4 w-4" aria-hidden="true" /><span><strong>Ver como funciona</strong><small>Dicas dentro do app</small></span><ChevronRight className="ml-auto h-4 w-4" aria-hidden="true" /></Link>
           </div>
         </section>
       )}
@@ -1206,6 +1193,34 @@ export function DashboardPage() {
                 Agenda <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
+
+            {(dayLoad.conflicts.length > 0 || dayLoad.level === 'overloaded') && (
+              <div
+                className="mt-3 rounded-[13px] border border-[color-mix(in_srgb,var(--warn)_35%,var(--border))] bg-[color-mix(in_srgb,var(--warn)_8%,transparent)] p-3"
+                role="status"
+                aria-label="Conflitos e sobrecarga do dia"
+              >
+                <p className="flex items-center gap-1.5 text-xs font-semibold">
+                  <TriangleAlert className="h-3.5 w-3.5 shrink-0 text-[var(--warn)]" aria-hidden="true" />
+                  {dayLoad.conflicts.length > 0
+                    ? `${dayLoad.conflicts.length} ${dayLoad.conflicts.length === 1 ? 'conflito de horário' : 'conflitos de horário'}`
+                    : 'Dia sobrecarregado pelo que está marcado'}
+                </p>
+                {dayLoad.conflicts.slice(0, 2).map((conflict, index) => (
+                  <p key={`${conflict.a.refId ?? conflict.a.label}:${conflict.b.refId ?? conflict.b.label}:${index}`} className="mt-1 text-[11.5px] leading-4 text-[var(--text-muted)]">
+                    <span className="font-medium text-[var(--text)]">{conflict.a.label}</span> e <span className="font-medium text-[var(--text)]">{conflict.b.label}</span> se sobrepõem das {fmtMin(conflict.overlapStart)} às {fmtMin(conflict.overlapEnd)}.
+                  </p>
+                ))}
+                {dayLoad.level === 'overloaded' && (
+                  <p className="mt-1 text-[11.5px] leading-4 text-[var(--text-muted)]">
+                    Rotina e compromissos ocupam {Math.round(dayLoad.loadPct)}% do tempo disponível. Nada foi mudado: escolha o que fica para depois.
+                  </p>
+                )}
+                <Link to="/agenda" className="mt-1.5 inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--accent)] hover:underline">
+                  Ajustar na Agenda <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                </Link>
+              </div>
+            )}
 
             {timeline.length === 0 ? (
               <EmptyState

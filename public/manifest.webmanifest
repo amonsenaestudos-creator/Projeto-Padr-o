@@ -1,7 +1,7 @@
 {
-  "name": "Central de Rotina",
-  "short_name": "Central",
-  "description": "Rotina, estudos, hábitos, projetos e finanças em um só lugar. Local, offline e sem conta.",
+  "name": "ORBE — Sua vida, conectada.",
+  "short_name": "ORBE",
+  "description": "ORBE: sua vida, conectada. Planejamento, tarefas, estudos, notas, hábitos, projetos e finanças em um só lugar. Local, offline e sem conta.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "./",
@@ -19,6 +19,7 @@
   "shortcuts": [
     { "name": "Nova tarefa", "short_name": "Tarefa", "url": "./tarefas", "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }] },
     { "name": "Meu dia", "short_name": "Meu dia", "url": "./", "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }] },
+    { "name": "Biblioteca", "short_name": "Biblioteca", "url": "./biblioteca", "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }] },
     { "name": "Meu Espaço", "short_name": "Meu Espaço", "url": "./meu-espaco", "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }] }
   ]
 }

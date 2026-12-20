@@ -4,7 +4,7 @@ const SIZES = { sm: 36, md: 40, lg: 52 } as const;
 export type BrandSize = keyof typeof SIZES;
 
 /**
- * Marca da Central de Rotina.
+ * Marca do ORBE (Sua vida, conectada.).
  *
  * Um mostrador de dia: o ciclo da rotina é um anel aberto no canto superior
  * direito e o ponteiro aponta para fora dele. A ideia é simples: a rotina
@@ -56,14 +56,14 @@ interface BrandLogoProps {
 }
 
 /** Marca + assinatura, usada na barra lateral, no topo do celular e na abertura. */
-export function BrandLogo({ name = 'Central de Rotina', subtitle = 'Organização pessoal', size = 'md', showText = true, className }: BrandLogoProps) {
+export function BrandLogo({ name = 'ORBE', subtitle = 'Sua vida, conectada.', size = 'md', showText = true, className }: BrandLogoProps) {
   return (
     <div className={cn('brand-logo flex min-w-0 items-center gap-2.5', className)}>
       <BrandMark size={size} />
       {showText && (
         <div className="min-w-0">
           <p className="brand-name truncate font-semibold leading-tight text-[var(--text)]">
-            {name || 'Central de Rotina'}
+            {name || 'ORBE'}
           </p>
           <p className="brand-subtitle mt-0.5 truncate text-[9.5px] font-medium uppercase tracking-[0.13em] text-[var(--text-soft)]">{subtitle}</p>
         </div>

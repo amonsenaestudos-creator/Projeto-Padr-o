@@ -194,11 +194,11 @@ export function IdentityCard({ variant = 'settings' }: Props) {
           <label className="block sm:col-span-2">
             <span className="label">Nome do seu espaço</span>
             <input
-              className="input" maxLength={40} placeholder="Central de Rotina"
+              className="input" maxLength={40} placeholder="ORBE"
               value={workspace} onChange={(e) => saveWorkspaceDebounced(e.target.value)} onBlur={() => flushField('workspace')}
             />
             <span className="mt-1 block text-[11px] text-[var(--text-soft)]">
-              Troca o nome na barra lateral e no título da aba. Em branco volta a “Central de Rotina”.
+              Troca o nome na barra lateral e no título da aba. Em branco volta a “ORBE”.
             </span>
           </label>
         )}

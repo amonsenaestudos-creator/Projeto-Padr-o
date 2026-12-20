@@ -1,8 +1,10 @@
-# Identidade visual e telas de abertura
+# Ritmo — identidade visual e telas de abertura
 
 Documento curto para as decisões visuais. A regra é simples: cada efeito precisa servir a alguma coisa. O que era decoração genérica saiu.
 
 ## Marca
+
+- **Nome:** Ritmo. É curto, acolhedor e conversa com a proposta de organizar o dia com flexibilidade. A pessoa ainda pode dar outro nome ao próprio espaço.
 
 - **Conceito:** um mostrador de dia. O anel da rotina é aberto no canto superior direito e o ponteiro aponta para fora. A rotina organiza o dia, não prende.
 - **Desenho:** chapado, sem gradiente, sem brilho, sem sombra colorida. O anel e o ponteiro usam a cor de destaque do tema; o ponto central usa a tinta do texto (`--text`), então funciona em temas claros e escuros.

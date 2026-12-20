@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.centralderotina.app',
-  appName: 'Central de Rotina',
+  appName: 'ORBE',
   webDir: 'dist',
   server: {
     androidScheme: 'https',

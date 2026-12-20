@@ -88,4 +88,44 @@ describe('buildOrganizerBrief', () => {
     expect(brief.suggestions.length).toBeLessThanOrEqual(5);
     expect(brief.counts.overdue).toBe(3);
   });
+
+  it('aponta conflito de horário entre compromissos de hoje com o intervalo sobreposto', () => {
+    const events = [
+      { id: 'e1', title: 'Aula de inglês', startDate: TODAY, startTime: '14:00', endTime: '15:30', endDate: null },
+      { id: 'e2', title: 'Consulta médica', startDate: TODAY, startTime: '15:00', endTime: '16:00', endDate: null },
+    ] as unknown as AssistantSnapshot['events'];
+    const brief = buildOrganizerBrief(snapshot({ events }));
+    expect(brief.counts.conflicts).toBe(1);
+    expect(brief.headline).toContain('conflito');
+    expect(brief.suggestions[0]).toMatchObject({ kind: 'focus', tone: 'danger', to: '/agenda' });
+    expect(brief.suggestions[0]!.title).toContain('Aula de inglês');
+    expect(brief.suggestions[0]!.title).toContain('Consulta médica');
+    expect(brief.suggestions[0]!.reason).toContain('15:00');
+    expect(brief.suggestions[0]!.reason).toContain('15:30');
+  });
+
+  it('avisa sobrecarga quando compromissos e estimativas passam de 75% de 16h, sem alterar dados', () => {
+    const events = [
+      { id: 'e1', title: 'Bloco da manhã', startDate: TODAY, startTime: '08:00', endTime: '13:00', endDate: null },
+    ] as unknown as AssistantSnapshot['events'];
+    const tasks = [
+      task({ id: 't1', title: 'Projeto grande', estimatedMinutes: 240 }),
+      task({ id: 't2', title: 'Outro projeto', estimatedMinutes: 240 }),
+    ];
+    const snap = snapshot({ events, tasks });
+    const brief = buildOrganizerBrief(snap);
+    expect(brief.overloaded).toBe(true);
+    expect(brief.counts.plannedMinutes).toBe(780);
+    expect(brief.headline).toContain('Hoje já soma');
+    expect(brief.suggestions.some((s) => s.id === 'overload')).toBe(true);
+    expect(snap.tasks[0]!.status).toBe('pending');
+  });
+
+  it('não acusa conflito nem sobrecarga em um dia tranquilo', () => {
+    const events = [{ id: 'e1', title: 'Aula', startDate: TODAY, startTime: '08:00', endTime: '09:00', endDate: null }] as unknown as AssistantSnapshot['events'];
+    const brief = buildOrganizerBrief(snapshot({ events, tasks: [task({ id: 't1', estimatedMinutes: 30 })] }));
+    expect(brief.counts.conflicts).toBe(0);
+    expect(brief.overloaded).toBe(false);
+    expect(brief.suggestions.some((s) => s.id === 'overload')).toBe(false);
+  });
 });

@@ -74,7 +74,7 @@ async function ensureNativePermission(): Promise<boolean> {
   if (perm.display !== 'granted') return false;
   try {
     await ln.createChannel({
-      id: 'alarms', name: 'Alarmes e lembretes', description: 'Alarmes da Central de Rotina',
+      id: 'alarms', name: 'Alarmes e lembretes', description: 'Alarmes do ORBE',
       importance: 5, vibration: true,
     });
   } catch { /* canal já existe ou não se aplica */ }
@@ -118,7 +118,7 @@ export async function scheduleAlarm(alarm: AlarmRow): Promise<ScheduleOutcome> {
     await cancelAlarmSchedule(alarm.id);
     const [hour, minute] = alarm.time.split(':').map(Number);
     const base = {
-      title: 'Central de Rotina',
+      title: 'ORBE',
       body: `Alarme: ${alarm.label}`,
       channelId: 'alarms',
       autoCancel: true,
@@ -153,7 +153,7 @@ export async function sendTestNotification(): Promise<ScheduleOutcome> {
     const ln = await plugin();
     await ln.schedule({
       notifications: [{
-        id: notificationId('alarm:test'), title: 'Central de Rotina',
+        id: notificationId('alarm:test'), title: 'ORBE',
         body: 'Notificação de teste: os alarmes nativos estão funcionando neste aparelho.',
         channelId: 'alarms', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true },
       }],

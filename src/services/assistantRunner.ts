@@ -46,6 +46,25 @@ export async function executeAssistantPlan(
     };
   }
 
+  if (plan.intent === 'note_to_task') {
+    const note = plan.note;
+    if (!note) throw new Error('Prévia sem anotação de origem.');
+    const created = await createTask({
+      title: note.title,
+      dueDate: today,
+      priority: 'medium',
+      category: 'personal',
+      status: 'pending',
+    });
+    return {
+      message: `Criei a tarefa “${created.title}” a partir da anotação. A anotação continua intacta.`,
+      undo: async () => {
+        await deleteTaskCascade(created.id);
+        return `Tarefa criada a partir de “${note.title}” removida. A anotação segue salva.`;
+      },
+    };
+  }
+
   if (!plan.task) throw new Error('Prévia sem tarefa identificada.');
   const current = await getTask(plan.task.id);
   if (!current) throw new Error(`A tarefa “${plan.task.title}” não existe mais. Nada foi alterado.`);

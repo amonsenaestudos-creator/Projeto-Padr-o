@@ -1690,7 +1690,7 @@ export function datasetToCsv(data: Record<string, unknown[]>): string {
 
 /* ------------------------- prompt para ChatGPT --------------------- */
 
-export const CHATGPT_SCHEMA_INSTRUCTIONS = `Você vai me ajudar a organizar minha rotina. Responda APENAS com um JSON válido (sem texto fora do JSON, sem comentários), no formato abaixo, pronto para eu importar no aplicativo "Central de Rotina".
+export const CHATGPT_SCHEMA_INSTRUCTIONS = `Você vai me ajudar a organizar minha rotina. Responda APENAS com um JSON válido (sem texto fora do JSON, sem comentários), no formato abaixo, pronto para eu importar no aplicativo "ORBE".
 
 FORMATO:
 {

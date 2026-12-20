@@ -2,6 +2,8 @@
 
 **Data:** 20/12/2026 · **Commit auditado:** `6c5cf02` ("Temas e personalização") · **Branch:** `arena/f5a68ef6-projeto-padr-o`
 
+> **Nota de atualização (20/12/2026):** a auditoria abaixo foi escrita antes de algumas entregas já presentes no repositório. O código atual inclui PWA/Service Worker, manifest instalável, detecção real de conexão, barra inferior configurável, notificações in-app e a página Meu Espaço. As linhas e fases abaixo devem ser lidas junto com a seção **Entregas posteriores**, no fim deste documento; não reimplemente esses itens.
+
 Este documento responde ao pedido de expansão geral. Ele **não projeta nada em cima do que já existe**: cada linha da matriz foi conferida no código. O objetivo é evitar retrabalho, duplicação de módulos e promessas impossíveis (OAuth sem backend, alarme com app fechado sem teste em aparelho).
 
 Legenda de estado: **✅ existe** · **◐ parcial** (existe, mas incompleto para o pedido) · **❌ falta** · **🔒 bloqueado** (depende de credenciais, backend ou aparelho físico).
@@ -85,9 +87,9 @@ Complexidade: **P** pequena (até 1 sessão) · **M** média (2–3 sessões) ·
 | Funcionalidade | Estado atual | O que falta | Compl. | Dependências | Prior. |
 |---|---|---|---|---|---|
 | Dados em IndexedDB | ✅ sql.js + IndexedDB (binário, debounce, flush) | — | — | — | feito |
-| Service Worker + cache do shell | ❌ | SW versionado, precache do app shell, runtime cache | M | `vite.config`, aviso de atualização | **P0** |
-| Manifest/PWA instalável | ❌ (só ícones) | `manifest.webmanifest` (standalone, ícones, atalhos) | P | SW | **P0** |
-| Detecção de conexão + indicador | ❌ (badge "Offline" é estático) | `online/offline`, estado real, tooltip | P | — | **P0** |
+| Service Worker + cache do shell | ✅ (ver `public/sw.js`, hook `useServiceWorker` e banner de atualização) | Revisar cache/versionamento em publicação e validar atualização nos alvos de deploy | P | `vite.config`, aviso de atualização | manutenção |
+| Manifest/PWA instalável | ✅ `manifest.webmanifest` com standalone, ícones e atalhos | Validar instalação nos navegadores/aparelhos suportados | P | SW | manutenção |
+| Detecção de conexão + indicador | ✅ `useOnlineStatus` + `ConnectionBadge` (online/offline real) | Manter estados acessíveis em larguras móveis estreitas | P | — | melhoria contínua |
 | Fila de operações pendentes | ❌ (não há sync) | Estrutura preparada: `pending_ops` + consumidor no futuro sync | M | integrações | P2 |
 | Sync ao voltar a internet | ❌ | Só faz sentido com integração; desenho de merge | G | backend | P3 |
 | Cache de imagens/anexos | ◐ `photoStore` (fotos do Glow Up, redimensionadas) | Cache unificado + quotas + limpeza | M | biblioteca | P2 |
@@ -103,7 +105,7 @@ Complexidade: **P** pequena (até 1 sessão) · **M** média (2–3 sessões) ·
 | Busca global | ✅ `SearchCommand` (Ctrl+K) + criar tarefa pela busca | Virar **Command Palette** com comandos e atalhos configuráveis | M | P1 |
 | Captura rápida | ✅ botão + atalho `N` | — | — | feito |
 | Assistente | ✅ botão "Perguntar" (desktop) + FAB | Acesso no mobile sem competir com a bottom nav | P | P1 |
-| Notificações | ❌ | Central de notificações locais (sino + painel + badge) | M | P2 |
+| Notificações | ✅ `NotificationsBell` e serviços de notificações locais | Validar cobertura de eventos e preferências | M | P2 |
 | Indicador de sincronização | ❌ | Estado: local / pendente / sincronizado / erro | M | sync | P1 (estado local) |
 | Player compacto | ❌ | Slot com arte, play/pause, timer | M | música | P2 |
 | Perfil | ❌ | Menu com avatar → Meu Espaço, tema, privacidade, sair do perfil | P | Meu Espaço | P1 |
@@ -114,8 +116,8 @@ Complexidade: **P** pequena (até 1 sessão) · **M** média (2–3 sessões) ·
 
 | Funcionalidade | Estado atual | O que falta | Compl. | Dependências | Prior. |
 |---|---|---|---|---|---|
-| Barra inferior configurável | ❌ (4 itens fixos + FAB) | Escolher itens/ordem (mín. 3, máx. 5) | M | `customization` | P1 |
-| Reordenação de atalhos | ❌ | Drag and drop na personalização | M | acima | P1 |
+| Barra inferior configurável | ✅ `mobileNav` (3–5 itens) em Meu Espaço | Avaliar ajuste fino visual em telas estreitas | P | `customization` | melhoria contínua |
+| Reordenação de atalhos | ✅ controles de mover para esquerda/direita em Meu Espaço | Opcional: drag and drop | M | acima | P2 |
 | Atalhos flutuantes | ◐ FAB fixo de captura | FAB configurável (ação, posição, ocultar) | P | — | P2 |
 | Layout compacto/confortável/visual | ◐ densidade + temas + tamanho de fonte | "Modo visual" próprio do mobile | P | — | P2 |
 | Widgets configuráveis | ◐ painéis do dashboard com tamanho normal/wide | Widgets próprios do mobile (ordem/tamanho) | M | painéis existentes | P2 |

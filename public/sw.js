@@ -1,5 +1,5 @@
 /*
- * Service Worker da Central de Rotina.
+ * Service Worker do ORBE.
  *
  * Objetivo: o app instala e abre mesmo sem internet, sem servir versão velha.
  * - Precache do "shell" (HTML, manifest, ícones) na instalação.
@@ -8,7 +8,7 @@
  * - Nada de cache para outras origens (clima, câmbio, feriados): são opcionais.
  * - Atualização só quando o usuário aceita o aviso ("Nova versão disponível").
  */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = `central-rotina-${VERSION}`;
 const SCOPE = self.registration.scope;
 
@@ -38,7 +38,7 @@ self.addEventListener('message', (event) => {
 });
 
 function offlineFallback() {
-  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sem conexão · Central de Rotina</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f1115;color:#e8eaf0;font:15px/1.6 system-ui,sans-serif;padding:24px}main{max-width:32rem;text-align:center}h1{font-size:1.15rem;margin:0 0 .5rem}p{color:#a7adba;margin:.25rem 0}a{display:inline-block;margin-top:1rem;padding:.7rem 1.1rem;border-radius:.75rem;background:#7c9cff;color:#0b0d12;font-weight:600;text-decoration:none}</style></head><body><main><h1>Sem conexão e sem cópia local desta página</h1><p>Seus dados continuam salvos neste aparelho. Assim que a internet voltar, esta tela abre normalmente.</p><a href="./">Tentar novamente</a></main></body></html>`;
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sem conexão · ORBE</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f1115;color:#e8eaf0;font:15px/1.6 system-ui,sans-serif;padding:24px}main{max-width:32rem;text-align:center}h1{font-size:1.15rem;margin:0 0 .5rem}p{color:#a7adba;margin:.25rem 0}a{display:inline-block;margin-top:1rem;padding:.7rem 1.1rem;border-radius:.75rem;background:#7c9cff;color:#0b0d12;font-weight:600;text-decoration:none}</style></head><body><main><h1>Sem conexão e sem cópia local desta página</h1><p>Seus dados continuam salvos neste aparelho. Assim que a internet voltar, esta tela abre normalmente.</p><a href="./">Tentar novamente</a></main></body></html>`;
   return new Response(html, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 

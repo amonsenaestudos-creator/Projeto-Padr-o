@@ -39,9 +39,9 @@ export function ComfortSection() {
   };
 
   const shareApp = async () => {
-    const text = 'Central de Rotina, organizador pessoal offline, feito para o dia a dia.';
+    const text = 'ORBE, sua vida conectada: organizador pessoal offline, feito para o dia a dia.';
     try {
-      if (navigator.share) { await navigator.share({ title: 'Central de Rotina', text, url: window.location.origin }); return; }
+      if (navigator.share) { await navigator.share({ title: 'ORBE', text, url: window.location.origin }); return; }
       await navigator.clipboard.writeText(`${text} ${window.location.origin}`);
     } catch { /* usuário cancelou */ }
   };

@@ -1394,6 +1394,72 @@ html[data-discreet='true'] .sensitive-amount:focus-visible {
 .dash-actions { margin-top: 14px; }
 .dash-context { margin-top: 6px; }
 
+.dash-welcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 18px 24px;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border));
+  border-radius: var(--radius-card, 16px);
+  background: var(--card-bg, var(--bg-elev));
+  box-shadow: var(--card-shadow, var(--shadow-xs));
+}
+.dash-welcome-copy { min-width: 0; }
+.dash-welcome-kicker {
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.dash-welcome h2 {
+  margin-top: 5px;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 3vw, 1.8rem);
+  font-weight: 600;
+  letter-spacing: -.025em;
+  line-height: 1.15;
+}
+.dash-welcome-copy > p:last-child {
+  margin-top: 7px;
+  max-width: 56ch;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.dash-welcome-actions { display: flex; align-items: center; gap: 8px; }
+.dash-welcome-options {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.dash-welcome-options a {
+  display: flex;
+  min-width: 0;
+  min-height: 58px;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  color: var(--accent);
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.dash-welcome-options a:hover { border-color: var(--border-strong); background: var(--bg-muted); }
+.dash-welcome-options a > span { display: grid; min-width: 0; gap: 1px; color: var(--text); }
+.dash-welcome-options strong { overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.dash-welcome-options small { color: var(--text-muted); font-size: 10.5px; }
+@media (max-width: 700px) {
+  .dash-welcome { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .dash-welcome-actions { flex-wrap: wrap; }
+  .dash-welcome-options { grid-template-columns: minmax(0, 1fr); }
+  .dash-welcome-options a { min-height: 52px; }
+}
+
 .dash-capture {
   display: grid;
   gap: 8px;

@@ -2,6 +2,7 @@
 import { createId, nowIso } from '@/utils/date';
 import type { Note } from '@/types';
 import { findRecentDeletion, listRecentDeletionsOf, recordRecentDeletion, removeRecentDeletion } from './recentDeletions';
+import { deleteLinksForItem } from './library';
 import { logActivity } from './history';
 
 export interface NoteInput { title: string; content: string; category: string; tags: string[]; pinned: boolean; }
@@ -32,6 +33,7 @@ export async function deleteNote(id: string): Promise<void> {
   if (rows[0]) {
     recordRecentDeletion({ kind: 'note', label: String(rows[0].title ?? 'Anotação'), deletedAt: nowIso(), payload: mapNote(rows[0]) });
   }
+  await deleteLinksForItem(id, 'note');
   await db.run('DELETE FROM notes WHERE id = ?', [id]);
   await logActivity('note', id, 'deleted', `Anotação excluída: ${String(rows[0]?.title ?? id).slice(0, 80)}`);
 }

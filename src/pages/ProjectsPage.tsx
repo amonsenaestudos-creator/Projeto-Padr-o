@@ -6,6 +6,7 @@ import { projectProgress } from '@/services/projects';
 import type { ProjectStatus, ProjectWithDetails } from '@/types';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
 import { PageHeader } from '@/components/ui';
+import { LinkedKnowledge } from '@/components/LinkedKnowledge';
 import { isTaskPending } from '@/services/priorities';
 
 const STATUS_LABEL: Record<ProjectStatus, string> = { active: 'Ativo', paused: 'Pausado', done: 'Concluído' };
@@ -395,6 +396,10 @@ function ProjectCard({ project, tasks, busy, onEdit, onStatus, confirmDelete, on
           <input className="input !min-h-10 text-sm" placeholder="Escrever anotação…" maxLength={1000} value={noteText} onChange={(e) => setNoteText(e.target.value)} aria-label="Nova anotação do projeto" />
           <button type="submit" className="btn-secondary !min-h-10 shrink-0 !px-3" disabled={!noteText.trim()}><Plus className="h-4 w-4" aria-hidden="true" /> Anotar</button>
         </form>
+      </div>
+
+      <div className="mt-4 border-t border-[var(--border)] pt-4">
+        <LinkedKnowledge targetType="project" targetId={project.id} />
       </div>
     </article>
   );

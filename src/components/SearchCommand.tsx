@@ -9,7 +9,8 @@ import { useAcademicsStore } from '@/stores/academicsStore';
 import { useHabitStore } from '@/stores/habitStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useRoutineStore } from '@/stores/routineStore';
-import { globalSearch, type SearchResult } from '@/services/search';
+import { globalSearch, type SearchGroup, type SearchResult } from '@/services/search';
+import { listLibrary, type LibraryItem } from '@/services/library';
 import {
   listJournal, listLeisure, listSkills, listTracks, listTransactions,
   type FinanceTx, type JournalEntry, type LearningTrack, type LeisureItem, type Skill,
@@ -21,7 +22,7 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { describeParsed, parseTaskText } from '@/services/assistant';
 import { MENU_ITEMS } from '@/config/navItems';
 
-const GROUPS: SearchResult['group'][] = ['Tarefas', 'Projetos', 'Trabalhos', 'Compromissos', 'Disciplinas', 'Finanças', 'Desenvolvimento', 'Lazer', 'Diário', 'Anotações', 'Hábitos', 'Rotinas'];
+const GROUPS: SearchGroup[] = ['Tarefas', 'Projetos', 'Trabalhos', 'Compromissos', 'Disciplinas', 'Biblioteca', 'Anotações', 'Hábitos', 'Rotinas', 'Finanças', 'Desenvolvimento', 'Lazer', 'Diário'];
 
 export function SearchCommand({ open, onClose }: { open: boolean; onClose: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -29,6 +30,7 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
   const [query, setQuery] = useState('');
   const [ready, setReady] = useState(false);
   const [active, setActive] = useState(0);
+  const [groupFilter, setGroupFilter] = useState<'all' | SearchGroup>('all');
 
   const tasks = useTaskStore((s) => s.tasks);
   const notes = useNoteStore((s) => s.notes);
@@ -43,11 +45,13 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
   const [skills, setSkills] = useState<Skill[]>([]);
   const [leisure, setLeisure] = useState<LeisureItem[]>([]);
   const [journal, setJournal] = useState<JournalEntry[]>([]);
+  const [library, setLibrary] = useState<LibraryItem[]>([]);
 
   useEffect(() => {
     if (!open) return;
     setQuery('');
     setActive(0);
+    setGroupFilter('all');
     setReady(false);
     const today = todayISO();
     void Promise.allSettled([
@@ -64,6 +68,7 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
       listSkills().then(setSkills),
       listLeisure().then(setLeisure),
       listJournal().then(setJournal),
+      listLibrary().then(setLibrary),
     ]).then(() => setReady(true));
     const timer = window.setTimeout(() => inputRef.current?.focus(), 30);
     return () => window.clearTimeout(timer);
@@ -78,10 +83,21 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
 
   const results = useMemo(() => {
     if (!query.trim()) return [];
-    return globalSearch(query, { tasks, notes, events, assignments, subjects, habits, projects, routines, finance, tracks, skills, leisure, journal }, 6);
-  }, [query, tasks, notes, events, assignments, subjects, habits, projects, routines, finance, tracks, skills, leisure, journal]);
+    return globalSearch(query, { tasks, notes, events, assignments, subjects, habits, projects, routines, finance, tracks, skills, leisure, journal, library }, 6);
+  }, [query, tasks, notes, events, assignments, subjects, habits, projects, routines, finance, tracks, skills, leisure, journal, library]);
 
-  useEffect(() => { setActive(0); }, [query]);
+  const groupCounts = useMemo(() => {
+    const counts = new Map<SearchGroup, number>();
+    for (const result of results) counts.set(result.group, (counts.get(result.group) ?? 0) + 1);
+    return counts;
+  }, [results]);
+
+  const visibleResults = useMemo(
+    () => (groupFilter === 'all' ? results : results.filter((result) => result.group === groupFilter)),
+    [results, groupFilter],
+  );
+
+  useEffect(() => { setActive(0); }, [query, groupFilter]);
 
   // Ação inteligente: qualquer frase vira tarefa, já com data/hora entendidas.
   const canCreate = query.trim().length >= 3;
@@ -117,8 +133,8 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
       .filter((item) => `${item.title} ${item.description} ${item.section}`.toLowerCase().includes(q))
       .slice(0, 5);
   }, [query]);
-  const pageStart = (canCreate ? 1 : 0) + results.length;
-  const totalItems = results.length + pageMatches.length + (canCreate ? 1 : 0);
+  const pageStart = (canCreate ? 1 : 0) + visibleResults.length;
+  const totalItems = visibleResults.length + pageMatches.length + (canCreate ? 1 : 0);
   const listLength = query.trim() ? totalItems : commands.length;
 
   if (!open) return null;
@@ -155,7 +171,7 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
     else if (e.key === 'Enter' && !query.trim() && commands[active]) { e.preventDefault(); runCommand(commands[active]!.id); }
     else if (e.key === 'Enter' && canCreate && active === 0) { e.preventDefault(); void createFromQuery(); }
-    else if (e.key === 'Enter' && results[active - (canCreate ? 1 : 0)]) { e.preventDefault(); go(results[active - (canCreate ? 1 : 0)]!); }
+    else if (e.key === 'Enter' && visibleResults[active - (canCreate ? 1 : 0)]) { e.preventDefault(); go(visibleResults[active - (canCreate ? 1 : 0)]!); }
     else if (e.key === 'Enter' && pageMatches[active - pageStart]) {
       e.preventDefault();
       const page = pageMatches[active - pageStart]!;
@@ -175,7 +191,7 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
           <input
             ref={inputRef}
             className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-[var(--text-soft)]"
-            placeholder="Buscar tarefas, projetos, matérias, gastos, trilhas, lazer, diário…"
+            placeholder="Buscar tarefas, projetos, matérias, anotações, biblioteca, gastos, trilhas…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
@@ -229,15 +245,40 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
               </button>
             </div>
           )}
+          {ready && results.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 px-2 pb-1 pt-1.5" role="group" aria-label="Filtrar resultados por categoria">
+              <button
+                type="button"
+                className={cn('chip !min-h-7 !px-2.5 text-[11px]', groupFilter === 'all' && 'chip-active')}
+                aria-pressed={groupFilter === 'all'}
+                onClick={() => setGroupFilter('all')}
+              >
+                Tudo ({results.length})
+              </button>
+              {GROUPS.filter((group) => groupCounts.has(group)).map((group) => (
+                <button
+                  key={group}
+                  type="button"
+                  className={cn('chip !min-h-7 !px-2.5 text-[11px]', groupFilter === group && 'chip-active')}
+                  aria-pressed={groupFilter === group}
+                  onClick={() => setGroupFilter(group)}
+                >
+                  {group} ({groupCounts.get(group)})
+                </button>
+              ))}
+            </div>
+          )}
           {!ready ? (
             <p className="px-4 py-6 text-sm text-[var(--text-muted)]">Carregando dados…</p>
           ) : results.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-[var(--text-muted)]">
               {canCreate ? 'Nada encontrado, use a ação acima para criar a tarefa.' : `Nada encontrado para “${query}”.`}
             </p>
+          ) : visibleResults.length === 0 ? (
+            <p className="px-4 py-6 text-center text-sm text-[var(--text-muted)]">Nada em {groupFilter} para “{query}”.</p>
           ) : (
             GROUPS.map((group) => {
-              const groupResults = results.filter((r) => r.group === group);
+              const groupResults = visibleResults.filter((r) => r.group === group);
               if (groupResults.length === 0) return null;
               return (
                 <div key={group} className="mb-1">

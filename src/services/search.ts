@@ -5,6 +5,7 @@ import {
   catLabel, LEISURE_KIND_PT, TRACK_STATUS_PT,
   type FinanceTx, type JournalEntry, type LearningTrack, type LeisureItem, type Skill,
 } from '@/services/life';
+import { LIBRARY_KIND_PT, type LibraryItem } from '@/services/library';
 
 export interface SearchSources {
   tasks: TaskWithSubtasks[];
@@ -20,10 +21,14 @@ export interface SearchSources {
   skills?: Skill[];
   leisure?: LeisureItem[];
   journal?: JournalEntry[];
+  /** Itens da Biblioteca: links, anotações, arquivos, PDFs e imagens. */
+  library?: LibraryItem[];
 }
 
+export type SearchGroup = 'Tarefas' | 'Anotações' | 'Biblioteca' | 'Compromissos' | 'Trabalhos' | 'Disciplinas' | 'Hábitos' | 'Projetos' | 'Rotinas' | 'Finanças' | 'Desenvolvimento' | 'Lazer' | 'Diário';
+
 export interface SearchResult {
-  group: 'Tarefas' | 'Anotações' | 'Compromissos' | 'Trabalhos' | 'Disciplinas' | 'Hábitos' | 'Projetos' | 'Rotinas' | 'Finanças' | 'Desenvolvimento' | 'Lazer' | 'Diário';
+  group: SearchGroup;
   id: string;
   title: string;
   subtitle: string;
@@ -49,7 +54,26 @@ export function globalSearch(query: string, sources: SearchSources, limitPerGrou
   };
 
   for (const t of sources.tasks) push('Tarefas', t.id, t.title, [t.dueDate ? `prazo ${t.dueDate.split('-').reverse().join('/')}` : 'sem prazo', t.status].filter(Boolean).join(' • '), '/tarefas', `${t.title} ${t.description}`);
-  for (const n of sources.notes) push('Anotações', n.id, n.title, n.content.slice(0, 90) || 'Anotação', '/anotacoes', `${n.title} ${n.content} ${n.tags.join(' ')}`);
+  for (const n of sources.notes) {
+    const tags = n.tags.length > 0 ? ` • ${n.tags.map((tag) => `#${tag}`).join(' ')}` : '';
+    push('Anotações', n.id, n.title, `${n.content.replace(/\s+/g, ' ').slice(0, 90) || 'Anotação'}${tags}`.slice(0, 160), '/anotacoes', `${n.title} ${n.content} ${n.tags.join(' ')} anotacao nota`);
+  }
+  for (const item of sources.library ?? []) {
+    const kindLabel = LIBRARY_KIND_PT[item.kind];
+    const meta = [
+      kindLabel,
+      item.folder ? `pasta ${item.folder}` : '',
+      item.fileName ? `arquivo ${item.fileName}` : '',
+      item.tags.length > 0 ? item.tags.map((tag) => `#${tag}`).join(' ') : '',
+    ].filter(Boolean).join(' • ');
+    const summary = item.description || item.note.replace(/\s+/g, ' ').slice(0, 70);
+    push(
+      'Biblioteca', item.id, item.title,
+      `${meta}${summary ? ` — ${summary.slice(0, 80)}` : ''}`.slice(0, 180),
+      '/biblioteca',
+      `${item.title} ${kindLabel} ${item.description} ${item.note} ${item.url} ${item.folder} ${item.tags.join(' ')} ${item.fileName ?? ''} ${item.fileType ?? ''}`,
+    );
+  }
   for (const e of sources.events) push('Compromissos', e.id, e.title, `${e.startDate.split('-').reverse().join('/')}${e.startTime ? ` ${e.startTime.slice(0, 5)}` : ''}${e.location ? ` • ${e.location}` : ''}`, '/agenda', `${e.title} ${e.description} ${e.location}`);
   const subjectName = (id: string | null) => sources.subjects.find((s) => s.id === id)?.name ?? '';
   for (const a of sources.assignments) push('Trabalhos', a.id, a.title, [a.dueDate ? `entrega ${a.dueDate.split('-').reverse().join('/')}` : 'sem prazo', subjectName(a.subjectId)].filter(Boolean).join(' • '), '/trabalhos', `${a.title} ${a.description} ${a.notes} ${subjectName(a.subjectId)}`);

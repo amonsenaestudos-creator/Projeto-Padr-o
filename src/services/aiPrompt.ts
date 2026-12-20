@@ -45,7 +45,7 @@ export const BACKUP_TABLE_DOCS: Record<string, string> = {
   journal_entries: 'id, date, mood (tranquilo|feliz|animado|neutro|ansioso|cansado|triste|irritado|...), energy (1–5), content, created_at, updated_at',
 };
 
-export const FULL_BACKUP_PROMPT_RULES = `Você vai me ajudar a organizar minha vida toda no aplicativo "Central de Rotina". Eu vou te enviar um backup completo (todas as tabelas e todos os registros atuais) e um pedido. Responda APENAS com um único JSON válido (sem texto fora do JSON, sem comentários, sem markdown obrigatório), no formato de backup completo do app, pronto para eu restaurar em Dados & IA > Backup completo.
+export const FULL_BACKUP_PROMPT_RULES = `Você vai me ajudar a organizar minha vida toda no aplicativo "ORBE" (Sua vida, conectada.). Eu vou te enviar um backup completo (todas as tabelas e todos os registros atuais) e um pedido. Responda APENAS com um único JSON válido (sem texto fora do JSON, sem comentários, sem markdown obrigatório), no formato de backup completo do app, pronto para eu restaurar em Dados & IA > Backup completo.
 
 FORMATO DA RESPOSTA (obrigatório):
 {
@@ -72,7 +72,7 @@ REGRAS:
 DICIONÁRIO DAS TABELAS (colunas e valores aceitos):
 ${Object.entries(BACKUP_TABLE_DOCS).map(([table, doc]) => `- ${table}: ${doc}`).join('\n')}`;
 
-export const FULL_AI_PROMPT_INTRO = `Prompt para IA, Central de Rotina (todas as áreas)
+export const FULL_AI_PROMPT_INTRO = `Prompt para IA, ORBE (todas as áreas)
 
 Copie o texto abaixo em um arquivo .txt ou cole direto no ChatGPT/Claude/Gemini junto com o pedido. O prompt já inclui o seu backup completo atual (todas as tabelas do app) e as instruções para a IA devolver um JSON completo, no mesmo formato, para você restaurar em Dados & IA > Backup completo.`;
 
@@ -103,7 +103,7 @@ export const GENERATION_MINIMUMS = `METAS MÍNIMAS DE DADOS (gere pelo menos iss
 - leisure_items: 12 itens (jogos, filmes, séries, livros, lugares, atividades) com status e notas.
 - journal_entries: 14 registros diários com humor, energia 1–5 e texto curto.`;
 
-export const FULL_GENERATION_PROMPT_RULES = `Você é meu gerador de dados pessoais. Sua tarefa é GERAR ABSOLUTAMENTE TODOS OS DADOS do aplicativo "Central de Rotina", preenchendo TODAS as tabelas com informações realistas, coerentes e interligadas, não apenas organizar o que já existe.
+export const FULL_GENERATION_PROMPT_RULES = `Você é meu gerador de dados pessoais. Sua tarefa é GERAR ABSOLUTAMENTE TODOS OS DADOS do aplicativo "ORBE" (Sua vida, conectada.), preenchendo TODAS as tabelas com informações realistas, coerentes e interligadas, não apenas organizar o que já existe.
 
 ${GENERATION_PROFILE}
 

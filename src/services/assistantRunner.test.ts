@@ -83,4 +83,18 @@ describe('executeAssistantPlan', () => {
       dueDate: '2026-06-10', originalDueDate: null, postponeCount: 0, status: 'pending', completedAt: null,
     });
   });
+
+  it('transforma anotação em tarefa sem alterar a anotação e desfaz apagando só a tarefa', async () => {
+    tasksMock.createTask.mockResolvedValue(task({ id: 'da-nota', title: 'Montar portfólio', dueDate: '2026-06-10' }));
+    const note = {
+      id: 'n1', title: 'Montar portfólio', content: 'juntar projetos', category: 'ideas', tags: [],
+      pinned: false, createdAt: '2026-06-01', updatedAt: '2026-06-01',
+    };
+    const plan: AssistantConfirmPlan = { kind: 'confirm', intent: 'note_to_task', preview: 'Criar tarefa a partir da anotação', note };
+    const result = await executeAssistantPlan(plan, '2026-06-10');
+    expect(tasksMock.createTask).toHaveBeenCalledWith(expect.objectContaining({ title: 'Montar portfólio', dueDate: '2026-06-10', status: 'pending' }));
+    expect(result.message).toContain('anotação continua intacta');
+    await result.undo!();
+    expect(tasksMock.deleteTaskCascade).toHaveBeenCalledWith('da-nota');
+  });
 });

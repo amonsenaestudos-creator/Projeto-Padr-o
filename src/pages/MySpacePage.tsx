@@ -298,7 +298,7 @@ export function MySpacePage() {
             <div className="min-w-0">
               <h2 className="truncate text-lg font-semibold tracking-[-0.01em]">{displayName}</h2>
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                {identity.name ? `Nome: ${identity.name}` : 'Sem nome definido'} · {identity.workspaceName || 'Central de Rotina'}
+                {identity.name ? `Nome: ${identity.name}` : 'Sem nome definido'} · {identity.workspaceName && !/^(ritmo|central de rotina)$/i.test(identity.workspaceName) ? identity.workspaceName : 'ORBE'}
               </p>
               {(profile.bio || identity.tagline) && (
                 <p className="mt-2 max-w-[60ch] text-[13px] leading-5 text-[var(--text-muted)]">{profile.bio || identity.tagline}</p>

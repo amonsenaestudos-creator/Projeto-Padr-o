@@ -25,9 +25,15 @@ describe('BrandMark', () => {
   });
 
   it('mostra nome e assinatura quando há texto', () => {
-    render(<BrandLogo name="Central de Rotina" subtitle="Organização pessoal" />);
-    expect(screen.getByText('Central de Rotina')).toBeInTheDocument();
-    expect(screen.getByText('Organização pessoal')).toBeInTheDocument();
+    render(<BrandLogo name="ORBE" subtitle="Sua vida, conectada." />);
+    expect(screen.getByText('ORBE')).toBeInTheDocument();
+    expect(screen.getByText('Sua vida, conectada.')).toBeInTheDocument();
+  });
+
+  it('usa ORBE e a assinatura como padrão', () => {
+    render(<BrandLogo />);
+    expect(screen.getByText('ORBE')).toBeInTheDocument();
+    expect(screen.getByText('Sua vida, conectada.')).toBeInTheDocument();
   });
 });
 

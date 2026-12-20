@@ -3,6 +3,7 @@ import { isAssignmentDone } from '@/services/assignments';
 import { isScheduledOn } from '@/services/habits';
 import { isTaskOverdue, isTaskPending } from '@/services/priorities';
 import { addDaysISO } from '@/services/smartPlanner';
+import { findConflicts, unionMinutes, type BusyRange } from '@/services/routineEngine';
 import { formatDateBR, todayISO } from '@/utils/date';
 
 /**
@@ -37,8 +38,35 @@ export interface OrganizerBrief {
     today: number;
     habitsLeft: number;
     assignmentsSoon: number;
+    /** Sobreposições entre compromissos com horário hoje. */
+    conflicts: number;
+    /** Minutos já ocupados hoje por compromissos + estimativas das tarefas. */
+    plannedMinutes: number;
   };
+  /** Avisos factuais do dia (conflitos de horário e sobrecarga). */
+  overloaded: boolean;
   suggestions: OrganizeSuggestion[];
+}
+
+/** Janela considerada para o dia (16 h). Não é uma promessa, só um limite para avisar. */
+const DAY_WINDOW_MINUTES = 16 * 60;
+
+function toMinutes(time: string | null | undefined): number | null {
+  if (!time) return null;
+  const m = /^(\d{1,2}):(\d{2})/.exec(time);
+  if (!m) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+export function minutesLabel(total: number): string {
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  if (hours === 0) return `${minutes} min`;
+  return minutes === 0 ? `${hours}h` : `${hours}h${String(minutes).padStart(2, '0')}`;
+}
+
+function clockLabel(minutes: number): string {
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
 const PRIORITY_RANK: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
@@ -65,7 +93,45 @@ export function buildOrganizerBrief(snapshot: AssistantSnapshot): OrganizerBrief
     snapshot.assignments.filter((a) => !isAssignmentDone(a) && !!a.dueDate && a.dueDate <= horizon),
   );
 
+  // Conflitos e sobrecarga: só fatos do dia (compromissos com início e fim + estimativas das tarefas de hoje).
+  const eventRanges: BusyRange[] = [];
+  for (const event of snapshot.events) {
+    const lastDay = event.endDate ?? event.startDate;
+    if (event.startDate > today || lastDay < today) continue;
+    const start = toMinutes(event.startTime);
+    const end = toMinutes(event.endTime);
+    if (start === null || end === null || end <= start) continue;
+    eventRanges.push({ label: event.title, start, end, kind: 'event', refId: event.id });
+  }
+  const conflicts = findConflicts(eventRanges);
+  const eventMinutes = unionMinutes(eventRanges);
+  const taskMinutes = todayTasks.reduce((sum, task) => sum + (task.estimatedMinutes ?? 0), 0);
+  const plannedMinutes = eventMinutes + taskMinutes;
+  const overloaded = plannedMinutes > DAY_WINDOW_MINUTES * 0.75;
+
   const suggestions: OrganizeSuggestion[] = [];
+
+  for (const conflict of conflicts.slice(0, 2)) {
+    suggestions.push({
+      id: `conflict:${conflict.a.refId ?? conflict.a.label}:${conflict.b.refId ?? conflict.b.label}`,
+      kind: 'focus',
+      title: `“${conflict.a.label}” e “${conflict.b.label}” se sobrepõem`,
+      reason: `Os dois ocupam das ${clockLabel(conflict.overlapStart)} às ${clockLabel(conflict.overlapEnd)}. Ajuste um deles na Agenda.`,
+      to: '/agenda',
+      tone: 'danger',
+    });
+  }
+
+  if (overloaded) {
+    suggestions.push({
+      id: 'overload',
+      kind: 'focus',
+      title: 'Dia cheio pelo que já está marcado',
+      reason: `Compromissos e estimativas de hoje somam ${minutesLabel(plannedMinutes)}. Considere adiar algo de menor prioridade; eu não mudo nada sem você pedir.`,
+      to: '/',
+      tone: 'warn',
+    });
+  }
 
   for (const task of overdue.slice(0, 2)) {
     suggestions.push({
@@ -141,10 +207,16 @@ export function buildOrganizerBrief(snapshot: AssistantSnapshot): OrganizerBrief
     today: todayTasks.length,
     habitsLeft: habitsLeft.length,
     assignmentsSoon: assignmentsSoon.length,
+    conflicts: conflicts.length,
+    plannedMinutes,
   };
 
   let headline: string;
-  if (counts.overdue > 0) {
+  if (counts.conflicts > 0) {
+    headline = `${counts.conflicts} conflito${counts.conflicts === 1 ? '' : 's'} de horário na agenda de hoje pede${counts.conflicts === 1 ? '' : 'm'} uma decisão.`;
+  } else if (overloaded) {
+    headline = `Hoje já soma ${minutesLabel(plannedMinutes)} entre compromissos e tarefas. Vale escolher o que fica para depois.`;
+  } else if (counts.overdue > 0) {
     headline = `${counts.overdue} tarefa${counts.overdue === 1 ? '' : 's'} atrasada${counts.overdue === 1 ? '' : 's'} pede${counts.overdue === 1 ? '' : 'm'} uma decisão primeiro.`;
   } else if (counts.assignmentsSoon > 0) {
     headline = `${counts.assignmentsSoon} entrega${counts.assignmentsSoon === 1 ? '' : 's'} nos próximos 3 dias.`;
@@ -158,5 +230,5 @@ export function buildOrganizerBrief(snapshot: AssistantSnapshot): OrganizerBrief
     headline = 'Nada urgente agora: nenhuma tarefa pendente.';
   }
 
-  return { date: today, headline, counts, suggestions: top };
+  return { date: today, headline, counts, overloaded, suggestions: top };
 }

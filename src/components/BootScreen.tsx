@@ -23,7 +23,7 @@ export function BootScreen({ stage = 0, slow = false }: { stage?: number; slow?:
   return (
     <main className="boot-screen">
       <div className="boot-inner">
-        <BrandLogo size="md" subtitle="Organização pessoal" />
+        <BrandLogo size="md" />
 
         <div className="boot-heading">
           <p className="dash-overline mt-7">{dateLine}</p>

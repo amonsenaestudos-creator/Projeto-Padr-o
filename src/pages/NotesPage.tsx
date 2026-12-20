@@ -1,11 +1,13 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useNoteStore } from '@/stores/noteStore';
 import type { Note } from '@/types';
 import type { NoteInput } from '@/services/notes';
 import { cn, formatDateBR } from '@/utils/date';
-import { SkeletonList, PageHeader } from '@/components/ui';
+import { ConfirmDialog, SkeletonList, PageHeader } from '@/components/ui';
 import { listDeletedNotes, restoreDeletedNote } from '@/services/notes';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { NoteRelations } from '@/components/LinkedKnowledge';
 
 const categories: [string, string][] = [
   ['personal', 'Pessoal'], ['study', 'Estudos'], ['school', 'Escola'], ['ideas', 'Ideias'], ['work', 'Trabalho'], ['other', 'Outros'],
@@ -29,9 +31,26 @@ export function NotesPage() {
   const [deleted, setDeleted] = useState<Array<{ id: string; label: string; deletedAt: string }>>(() => listDeletedNotes());
   const [trashOpen, setTrashOpen] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
+  const [formDirty, setFormDirty] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { setDeleted(listDeletedNotes()); }, [notes]);
+
+  // Acesso direto vindo de um backlink (/anotacoes?note=ID): abre a anotação.
+  useEffect(() => {
+    const noteId = searchParams.get('note');
+    if (!noteId || notes.length === 0) return;
+    const target = notes.find((n) => n.id === noteId);
+    if (target) {
+      setEditing(target);
+      setFormOpen(true);
+      setFormDirty(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    setSearchParams({}, { replace: true });
+  }, [searchParams, notes, setSearchParams]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -42,7 +61,9 @@ export function NotesPage() {
     });
   }, [notes, search, category]);
 
-  const closeForm = () => { setFormOpen(false); setEditing(null); };
+  const closeForm = () => { setFormOpen(false); setEditing(null); setFormDirty(false); };
+  const requestClose = () => { if (formDirty) setConfirmClose(true); else closeForm(); };
+  const openForm = (note: Note | null) => { setEditing(note); setFormOpen(true); setFormDirty(false); };
 
   return (
     <div className="space-y-6">
@@ -51,7 +72,7 @@ export function NotesPage() {
         title="Anotações"
         description="Um lugar simples para tirar ideias da cabeça e guardar o que importa."
         actions={(
-          <button className="btn-primary self-start sm:self-auto" onClick={() => { setEditing(null); setFormOpen(true); }}>Nova anotação</button>
+          <button className="btn-primary self-start sm:self-auto" onClick={() => openForm(null)}>Nova anotação</button>
         )}
       />
 
@@ -62,17 +83,19 @@ export function NotesPage() {
               <p className="section-title">{editing ? 'Edição' : 'Captura'}</p>
               <h2 className="mt-1.5 text-lg font-semibold">{editing ? 'Editar anotação' : 'Nova anotação'}</h2>
             </div>
-            <button className="btn-ghost text-xs" onClick={closeForm}>Fechar</button>
+            <button className="btn-ghost text-xs" onClick={requestClose}>Fechar</button>
           </div>
           <NoteForm
             initial={editing}
-            onCancel={closeForm}
+            onDirtyChange={setFormDirty}
+            onCancel={requestClose}
             onSubmit={async (input) => {
               if (editing) await update(editing.id, input);
               else await create(input);
               closeForm();
             }}
           />
+          {editing && <NoteRelations noteId={editing.id} />}
         </div>
       )}
 
@@ -98,7 +121,7 @@ export function NotesPage() {
           <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-[var(--text-muted)]">
             Escreva uma ideia, um resumo de aula ou uma lista rápida. Você pode fixar o que precisar lembrar mais.
           </p>
-          <button className="btn-primary mt-4" onClick={() => { setEditing(null); setFormOpen(true); }}>Criar primeira anotação</button>
+          <button className="btn-primary mt-4" onClick={() => openForm(null)}>Criar primeira anotação</button>
         </div>
       )}
 
@@ -143,7 +166,7 @@ export function NotesPage() {
               <p className="mt-3 text-[11px] text-[var(--text-soft)]">Atualizada em {formatDateBR(n.updatedAt.slice(0, 10))}</p>
 
               <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-[var(--border)] pt-3">
-                <button className="btn-ghost px-2.5 py-1.5 text-xs" onClick={() => { setEditing(n); setFormOpen(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Editar</button>
+                <button className="btn-ghost px-2.5 py-1.5 text-xs" onClick={() => { openForm(n); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Editar</button>
                 {confirmId === n.id ? (
                   <span className="inline-flex items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] px-2.5 py-1 text-xs">
                     <span>Excluir? Dá para restaurar.</span>
@@ -158,6 +181,17 @@ export function NotesPage() {
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmClose}
+        title="Descartar alterações?"
+        description="Há mudanças não salvas nesta anotação. Se fechar agora, elas serão perdidas."
+        confirmLabel="Descartar"
+        cancelLabel="Continuar editando"
+        tone="danger"
+        onConfirm={() => { setConfirmClose(false); closeForm(); }}
+        onCancel={() => setConfirmClose(false)}
+      />
 
       {deleted.length > 0 && (
         <section className="card p-4 md:p-5" aria-label="Anotações excluídas recentemente">
@@ -201,7 +235,7 @@ export function NotesPage() {
   );
 }
 
-function NoteForm({ initial, onCancel, onSubmit }: { initial: Note | null; onCancel: () => void; onSubmit: (i: NoteInput) => Promise<void> }) {
+function NoteForm({ initial, onCancel, onSubmit, onDirtyChange }: { initial: Note | null; onCancel: () => void; onSubmit: (i: NoteInput) => Promise<void>; onDirtyChange?: (dirty: boolean) => void }) {
   const [title, setTitle] = useState(initial?.title ?? '');
   const [content, setContent] = useState(initial?.content ?? '');
   const [category, setCategory] = useState(initial?.category ?? 'personal');
@@ -214,6 +248,7 @@ function NoteForm({ initial, onCancel, onSubmit }: { initial: Note | null; onCan
     || category !== (initial?.category ?? 'personal') || tags !== (initial?.tags.join(', ') ?? '')
     || pinned !== (initial?.pinned ?? false);
   useUnsavedChanges(dirty && !submitting);
+  useEffect(() => { onDirtyChange?.(dirty && !submitting); }, [dirty, submitting, onDirtyChange]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

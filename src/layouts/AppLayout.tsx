@@ -47,7 +47,10 @@ export function AppLayout() {
   const isDashboard = location.pathname === '/';
   const identity = parseIdentity(useSettingsStore((s) => s.values));
   const userName = identity.name;
-  const workspaceName = identity.workspaceName || 'Central de Rotina';
+  const customWorkspace = identity.workspaceName && !/^(ritmo|central de rotina)$/i.test(identity.workspaceName)
+    ? identity.workspaceName
+    : '';
+  const workspaceName = customWorkspace || 'ORBE';
   const hiddenRaw = useSettingsStore((s) => s.values.nav_hidden);
   const setSetting = useSettingsStore((s) => s.setSetting);
   const hiddenNav = parseHiddenNav(hiddenRaw);
@@ -321,7 +324,7 @@ export function AppLayout() {
                   <span className="hidden text-xs font-medium lg:inline">Buscar</span>
                   <kbd className="hidden rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-[10px] font-semibold lg:inline">Ctrl K</kbd>
                 </button>
-                <ConnectionBadge className="hidden lg:inline-flex" />
+                <ConnectionBadge className="hidden sm:inline-flex lg:inline-flex" />
                 <Link
                   to={`/ajuda?de=${encodeURIComponent(location.pathname)}`}
                   className="hidden h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-elev)] text-[var(--text-muted)] transition-colors hover:text-[var(--text)] sm:flex"
@@ -383,7 +386,7 @@ function pageMeta(pathname: string): { title: string; subtitle?: string } {
     '/glowup': { title: 'Glow Up', subtitle: 'Cabelo, pele e autocuidado' },
     '/bloqueios': { title: 'Bloqueios fixos', subtitle: 'Aulas, ônibus, igreja, descanso' },
   };
-  return map[pathname] ?? { title: 'Central de Rotina', subtitle: 'Organização pessoal' };
+  return map[pathname] ?? { title: 'ORBE', subtitle: 'Sua vida, conectada.' };
 }
 
 function capitalizeFirst(s: string) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }

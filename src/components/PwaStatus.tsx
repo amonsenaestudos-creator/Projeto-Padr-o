@@ -12,7 +12,7 @@ export function ConnectionBadge({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        'items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-elev)] px-3 py-1.5 text-[11.5px] font-medium',
+        'inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-elev)] px-2 sm:px-3 py-1.5 text-[11.5px] font-medium',
         online ? 'text-[var(--text-muted)]' : 'text-[var(--warn)]',
         className,
       )}
@@ -25,7 +25,8 @@ export function ConnectionBadge({ className }: { className?: string }) {
       ) : (
         <WifiOff className="h-3 w-3" aria-hidden="true" />
       )}
-      {online ? 'Salvo neste aparelho' : 'Sem conexão · salvo aqui'}
+      <span className="hidden sm:inline">{online ? 'Salvo neste aparelho' : 'Sem conexão · salvo aqui'}</span>
+      <span className="sm:hidden" aria-hidden="true">{online ? 'Local' : 'Offline'}</span>
     </span>
   );
 }

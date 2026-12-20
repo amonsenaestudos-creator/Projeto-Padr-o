@@ -9,6 +9,7 @@ import type { SubjectWithData, FormulaType, AttendanceRow } from '@/types';
 import { cn, todayISO } from '@/utils/date';
 import { PageHeader } from '@/components/ui';
 import { SkeletonList } from '@/components/ui';
+import { LinkedKnowledge } from '@/components/LinkedKnowledge';
 
 const COLORS = ['#63b995', '#7f9fd4', '#c9a45f', '#c47a7a', '#a48fd0', '#8a9aa5'];
 const formulaLabel: Record<FormulaType, string> = { arithmetic: 'Média aritmética', weighted: 'Média ponderada', sum: 'Soma de pontos', custom: 'Fórmula personalizada' };
@@ -238,10 +239,15 @@ function SubjectCard({ subject: s, open, minAttendance, confirmId, onToggle, onE
       </div>
 
       {open && (
-        <div className="mt-5 grid gap-5 border-t border-[var(--border)] pt-5 lg:grid-cols-2">
-          <GradeSection subject={s} onAddGrade={onAddGrade} onDeleteGrade={onDeleteGrade} />
-          <AttendanceSection subject={s} onAttendance={onAttendance} />
-        </div>
+        <>
+          <div className="mt-5 grid gap-5 border-t border-[var(--border)] pt-5 lg:grid-cols-2">
+            <GradeSection subject={s} onAddGrade={onAddGrade} onDeleteGrade={onDeleteGrade} />
+            <AttendanceSection subject={s} onAttendance={onAttendance} />
+          </div>
+          <div className="mt-5 border-t border-[var(--border)] pt-4">
+            <LinkedKnowledge targetType="subject" targetId={s.id} />
+          </div>
+        </>
       )}
     </article>
   );

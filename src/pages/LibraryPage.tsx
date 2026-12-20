@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   BookOpen, Download, ExternalLink, FileText, FolderOpen, Image as ImageIcon, Link2, Loader2, Pencil, Plus, Search,
   Share2, Star, Tag, Trash2, Upload, X,
@@ -9,18 +10,13 @@ import {
   listLibrary, listLinks, normalizeTags, openLibraryFile, removeLink, toggleLibraryFavorite, updateLibraryItem,
   type ItemLink, type LibraryItem, type LibraryKind, type LibraryLinkTarget,
 } from '@/services/library';
+import { loadLinkCandidates } from '@/services/links';
 import { MAX_FILE_BYTES, MAX_TOTAL_BYTES, fileUsage, putFile } from '@/services/fileStore';
 import { formatBytes } from '@/utils/bytes';
-import { listTasks } from '@/services/tasks';
-import { listProjects } from '@/services/projects';
-import { listSubjects } from '@/services/academics';
-import { listEvents } from '@/services/events';
-import { listLeisure } from '@/services/life';
-import { listAssignments } from '@/services/assignments';
 import { cn, todayISO } from '@/utils/date';
 
 const KINDS: LibraryKind[] = ['link', 'note', 'file', 'pdf', 'image'];
-const TARGETS: LibraryLinkTarget[] = ['task', 'event', 'subject', 'project', 'assignment', 'leisure'];
+const TARGETS: LibraryLinkTarget[] = ['task', 'event', 'subject', 'project', 'assignment', 'leisure', 'note'];
 
 const KIND_ICON: Record<LibraryKind, typeof Link2> = {
   link: Link2,
@@ -30,18 +26,7 @@ const KIND_ICON: Record<LibraryKind, typeof Link2> = {
   image: ImageIcon,
 };
 
-interface Candidate { id: string; label: string }
-
-async function loadCandidates(target: LibraryLinkTarget): Promise<Candidate[]> {
-  if (target === 'task') return (await listTasks()).map((task) => ({ id: task.id, label: task.title }));
-  if (target === 'project') return (await listProjects()).map((project) => ({ id: project.id, label: project.name }));
-  if (target === 'subject') return (await listSubjects()).map((subject) => ({ id: subject.id, label: subject.name }));
-  if (target === 'assignment') return (await listAssignments()).map((item) => ({ id: item.id, label: item.title }));
-  if (target === 'leisure') return (await listLeisure()).map((item) => ({ id: item.id, label: item.title }));
-  const today = todayISO();
-  const year = Number(today.slice(0, 4));
-  return (await listEvents(`${year - 1}-01-01`, `${year + 1}-12-31`)).map((event) => ({ id: event.id, label: `${event.title} · ${event.startDate}` }));
-}
+type Candidate = Awaited<ReturnType<typeof loadLinkCandidates>>[number];
 
 export function LibraryPage() {
   const [items, setItems] = useState<LibraryItem[]>([]);
@@ -97,8 +82,18 @@ export function LibraryPage() {
     if (!detail) return;
     setCandidates([]);
     setTargetQuery('');
-    void loadCandidates(targetType).then(setCandidates).catch(() => setCandidates([]));
+    void loadLinkCandidates(targetType).then(setCandidates).catch(() => setCandidates([]));
   }, [detail, targetType]);
+
+  // Acesso direto vindo de um backlink (/biblioteca?item=ID): abre o detalhe.
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    const itemId = searchParams.get('item');
+    if (!itemId || items.length === 0) return;
+    const target = items.find((entry) => entry.id === itemId);
+    if (target) { setDetail(target); setError(null); setFeedback(null); }
+    setSearchParams({}, { replace: true });
+  }, [searchParams, items, setSearchParams]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();

@@ -168,10 +168,22 @@ export async function toggleLibraryFavorite(id: string): Promise<void> {
   await db.run('UPDATE library_items SET favorite = ?, updated_at = ? WHERE id = ?', [Number(rows[0].favorite) === 1 ? 0 : 1, nowIso(), id]);
 }
 
+/** Evento disparado sempre que um vínculo muda, para as telas recarregarem os backlinks. */
+export const LINKS_CHANGED_EVENT = 'orbe:links-changed';
+
+export function notifyLinksChanged(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(LINKS_CHANGED_EVENT));
+}
+
+export async function deleteLinksForItem(itemId: string, itemType: 'library' | 'note' = 'library'): Promise<void> {
+  await db.run('DELETE FROM item_links WHERE item_type = ? AND item_id = ?', [itemType, itemId]);
+}
+
 export async function deleteLibraryItem(item: LibraryItem): Promise<void> {
-  await db.run('DELETE FROM item_links WHERE item_type = ? AND item_id = ?', ['library', item.id]);
+  await deleteLinksForItem(item.id, 'library');
   await db.run('DELETE FROM library_items WHERE id = ?', [item.id]);
   await deleteFile(item.fileKey);
+  notifyLinksChanged();
 }
 
 /** Baixa o arquivo do item (quando existir). */
@@ -218,10 +230,12 @@ export async function addLink(input: { itemId: string; itemType?: 'library' | 'n
     'INSERT INTO item_links (id, item_id, item_type, target_type, target_id, target_label, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     [createId(), input.itemId, input.itemType ?? 'library', input.targetType, input.targetId, input.targetLabel.slice(0, 160), nowIso()],
   );
+  notifyLinksChanged();
 }
 
 export async function removeLink(id: string): Promise<void> {
   await db.run('DELETE FROM item_links WHERE id = ?', [id]);
+  notifyLinksChanged();
 }
 
 /** Itens (biblioteca + anotações) ligados a uma entidade. */

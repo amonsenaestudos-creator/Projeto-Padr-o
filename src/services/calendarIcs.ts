@@ -108,7 +108,7 @@ export function buildIcs(events: Array<Pick<EventItem, 'id' | 'title' | 'startDa
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Central de Rotina//PT-BR//',
+    'PRODID:-//ORBE//PT-BR//',
     'CALSCALE:GREGORIAN',
   ];
   for (const event of events) {
