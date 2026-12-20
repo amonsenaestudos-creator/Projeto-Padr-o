@@ -6,6 +6,7 @@
 export interface RecentDeletionMap {
   task: unknown;
   event: unknown;
+  note: unknown;
 }
 
 export type RecentDeletionKind = keyof RecentDeletionMap;

@@ -77,6 +77,17 @@ export const HELP_TOPICS: HelpTopic[] = [
     keywords: ['estudo', 'disciplina', 'nota', 'media', 'frequencia', 'prova', 'suap', 'periodo'],
   },
   {
+    id: 'flashcards', title: 'Flashcards e repetição espaçada', route: '/flashcards',
+    summary: 'Cartões de pergunta e resposta com revisão agendada por um algoritmo SM-2 simplificado e explicado.',
+    bullets: [
+      'Cada resposta (“de novo”, “difícil”, “bom”, “fácil”) recalcula a facilidade, o intervalo e a próxima data.',
+      'A revisão do dia mostra só cartões vencidos; nada é marcado como aprendido automaticamente.',
+      '“Reiniciar” apaga o agendamento, não o conteúdo nem o histórico de revisões.',
+      'Cartões e revisões entram no backup completo.',
+    ],
+    keywords: ['flashcard', 'cartao', 'repeticao', 'espacada', 'sm2', 'memoria', 'revisao', 'estudo'],
+  },
+  {
     id: 'trabalhos', title: 'Trabalhos', route: '/trabalhos', summary: 'Entregas com prazo, prioridade, etapas e progresso.',
     bullets: ['Etapas marcam o andamento real.', 'Prazos próximos aparecem no painel e nos avisos.'],
     keywords: ['trabalho', 'entrega', 'prazo', 'etapa', 'tcc'],

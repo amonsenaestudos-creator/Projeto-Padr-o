@@ -1,54 +1,12 @@
 ﻿import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import {
-  AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ChevronRight, ClipboardCheck,
-  BookMarked, CircleHelp, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Music2, Palette, Plug, Scissors, Search,
-  Settings, SlidersHorizontal, UserRound, Wallet,
-} from 'lucide-react';
+import { ChevronRight, Eye, EyeOff, Search } from 'lucide-react';
+import { MENU_ITEMS, MENU_SECTIONS } from '@/config/navItems';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { parseHiddenNav, toggleHiddenNav } from '@/utils/menuPrefs';
 import { cn } from '@/utils/date';
 import { PageHeader } from '@/components/ui';
 import { useRecentPages } from '@/hooks/useRecentPages';
-
-const SECTIONS = ['Dia a dia', 'Vida', 'Estudos', 'Captura', 'Sistema', 'Seu espaço'] as const;
-
-const items = [
-  { to: '/', title: 'Meu dia', description: 'Painel com foco atual, atenção e visão do dia.', icon: Home, section: 'Dia a dia' },
-  { to: '/tarefas', title: 'Tarefas', description: 'Pendências, prazos, prioridades e subtarefas.', icon: ListChecks, section: 'Dia a dia' },
-  { to: '/agenda', title: 'Agenda', description: 'Aulas, provas, compromissos e eventos.', icon: CalendarDays, section: 'Dia a dia' },
-  { to: '/planejamento', title: 'Planejamento', description: 'Rotinas por dia da semana, carga e plano do dia.', icon: CalendarRange, section: 'Dia a dia' },
-  { to: '/bloqueios', title: 'Bloqueios fixos', description: 'Aulas, ônibus, igreja, descanso e indisponibilidade.', icon: CalendarClock, section: 'Dia a dia' },
-
-  { to: '/habitos', title: 'Hábitos', description: 'Consistência diária sem pressão.', icon: HeartPulse, section: 'Vida' },
-  { to: '/treinos', title: 'Treinos', description: 'Fichas de exercícios e sessões registradas.', icon: Dumbbell, section: 'Vida' },
-  { to: '/diario', title: 'Diário', description: 'Como foi o dia, humor e energia.', icon: BookHeart, section: 'Vida' },
-  { to: '/financas', title: 'Finanças', description: 'Receitas, gastos, orçamento e metas.', icon: Wallet, section: 'Vida' },
-  { to: '/desenvolvimento', title: 'Desenvolvimento', description: 'Trilhas de aprendizado, habilidades e horas de estudo.', icon: Code2, section: 'Vida' },
-  { to: '/lazer', title: 'Lazer', description: 'Jogos, filmes, lugares e o que fazer quando estiver livre.', icon: Gamepad2, section: 'Vida' },
-  { to: '/musica', title: 'Música', description: 'Playlists por contexto com links; o som abre no player oficial.', icon: Music2, section: 'Vida' },
-  { to: '/biblioteca', title: 'Biblioteca', description: 'PDFs, imagens, links e anotações com pastas, etiquetas e vínculos.', icon: BookMarked, section: 'Vida' },
-  { to: '/projetos', title: 'Projetos', description: 'Objetivos com etapas, prazos e tarefas ligadas.', icon: FolderKanban, section: 'Vida' },
-  { to: '/glowup', title: 'Glow Up', description: 'Cortes de cabelo, pele e autocuidado.', icon: Scissors, section: 'Vida' },
-
-  { to: '/estudos', title: 'Estudos', description: 'Disciplinas, notas por unidade (SUAP) e frequência.', icon: BookOpen, section: 'Estudos' },
-  { to: '/trabalhos', title: 'Trabalhos', description: 'Entregas, etapas e prazos acadêmicos.', icon: BriefcaseBusiness, section: 'Estudos' },
-
-  { to: '/caixa', title: 'Caixa de entrada', description: 'Capture ideias e organize depois.', icon: Inbox, section: 'Captura' },
-  { to: '/anotacoes', title: 'Anotações', description: 'Ideias, resumos e registros rápidos.', icon: FileText, section: 'Captura' },
-  { to: '/revisao', title: 'Revisão', description: 'Fechamento do dia e planejamento da semana.', icon: ClipboardCheck, section: 'Captura' },
-
-  { to: '/relatorios', title: 'Relatórios', description: 'Leitura clara do seu progresso em 7, 30 ou 90 dias.', icon: BarChart3, section: 'Sistema' },
-  { to: '/historico', title: 'Histórico', description: 'Ações importantes e mudanças registradas.', icon: History, section: 'Sistema' },
-  { to: '/alarmes', title: 'Alarmes', description: 'Alarmes nativos do Android.', icon: AlarmClock, section: 'Sistema' },
-  { to: '/dados', title: 'Dados & IA', description: 'Exportar, importar do ChatGPT e backup completo.', icon: Database, section: 'Sistema' },
-  { to: '/integracoes', title: 'Integrações', description: 'Embeds oficiais, APIs públicas e importação de arquivos — sem OAuth fingido.', icon: Plug, section: 'Sistema' },
-  { to: '/meu-espaco', title: 'Meu Espaço', description: 'Seu perfil, metas, atalhos, estatísticas e a barra do celular.', icon: UserRound, section: 'Seu espaço' },
-  { to: '/configuracoes', title: 'Configurações', description: 'Tema, preferências e backup local.', icon: Settings, section: 'Seu espaço' },
-  { to: '/ajuda', title: 'Ajuda', description: 'Como usar cada módulo, perguntas frequentes e glossário.', icon: CircleHelp, section: 'Seu espaço' },
-  { to: '/temas', title: 'Temas', description: 'Galeria de temas, favoritos e editor visual.', icon: Palette, section: 'Seu espaço' },
-  { to: '/personalizar', title: 'Personalizar', description: 'Aparência, painéis, perfis, assistente e notificações.', icon: SlidersHorizontal, section: 'Seu espaço' },
-];
 
 export function MenuPage() {
   const hiddenRaw = useSettingsStore((s) => s.values.nav_hidden);
@@ -58,8 +16,8 @@ export function MenuPage() {
   const [query, setQuery] = useState('');
   const { recent } = useRecentPages(location.pathname);
   const recentItems = recent
-    .map((to) => items.find((item) => item.to === to))
-    .filter((item): item is (typeof items)[number] => Boolean(item));
+    .map((to) => MENU_ITEMS.find((item) => item.to === to))
+    .filter((item): item is (typeof MENU_ITEMS)[number] => Boolean(item));
 
   const toggle = (to: string) => {
     void setSetting('nav_hidden', JSON.stringify(toggleHiddenNav(hidden, to)));
@@ -67,8 +25,8 @@ export function MenuPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter((i) => `${i.title} ${i.description} ${i.section}`.toLowerCase().includes(q));
+    if (!q) return MENU_ITEMS;
+    return MENU_ITEMS.filter((i) => `${i.title} ${i.description} ${i.section}`.toLowerCase().includes(q));
   }, [query]);
 
   return (
@@ -119,7 +77,7 @@ export function MenuPage() {
         </div>
       )}
 
-      {SECTIONS.map((section) => {
+      {MENU_SECTIONS.map((section) => {
         const sectionItems = filtered.filter((i) => i.section === section);
         if (sectionItems.length === 0) return null;
         return (

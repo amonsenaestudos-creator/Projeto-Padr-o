@@ -436,6 +436,34 @@ CREATE TABLE IF NOT EXISTS learning_sessions (
   FOREIGN KEY(track_id) REFERENCES learning_tracks(id) ON DELETE SET NULL
 );
 
+CREATE TABLE IF NOT EXISTS flashcards (
+  id TEXT PRIMARY KEY,
+  subject_id TEXT,
+  front TEXT NOT NULL,
+  back TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT '',
+  ease REAL NOT NULL DEFAULT 2.5,
+  interval_days INTEGER NOT NULL DEFAULT 0,
+  repetitions INTEGER NOT NULL DEFAULT 0,
+  lapses INTEGER NOT NULL DEFAULT 0,
+  due_date TEXT NOT NULL,
+  last_reviewed_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(subject_id) REFERENCES subjects(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS flashcard_reviews (
+  id TEXT PRIMARY KEY,
+  card_id TEXT NOT NULL,
+  reviewed_at TEXT NOT NULL,
+  rating TEXT NOT NULL,
+  previous_interval INTEGER NOT NULL DEFAULT 0,
+  next_interval INTEGER NOT NULL DEFAULT 0,
+  ease REAL NOT NULL DEFAULT 2.5,
+  FOREIGN KEY(card_id) REFERENCES flashcards(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS skills (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -503,6 +531,9 @@ CREATE INDEX IF NOT EXISTS idx_glowup_cuts_date ON glowup_cuts(date);
 CREATE INDEX IF NOT EXISTS idx_exercise_logs_exercise ON exercise_logs(exercise_id, date);
 CREATE INDEX IF NOT EXISTS idx_finance_tx_date ON finance_transactions(date);
 CREATE INDEX IF NOT EXISTS idx_learning_steps_track ON learning_steps(track_id);
+CREATE INDEX IF NOT EXISTS idx_flashcards_due ON flashcards(due_date);
+CREATE INDEX IF NOT EXISTS idx_flashcard_reviews_card ON flashcard_reviews(card_id);
+CREATE INDEX IF NOT EXISTS idx_flashcard_reviews_date ON flashcard_reviews(reviewed_at);
 CREATE INDEX IF NOT EXISTS idx_learning_sessions_track ON learning_sessions(track_id);
 CREATE INDEX IF NOT EXISTS idx_leisure_status ON leisure_items(status);
 CREATE INDEX IF NOT EXISTS idx_journal_date ON journal_entries(date);

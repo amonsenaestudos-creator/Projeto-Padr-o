@@ -16,6 +16,7 @@ export const MOBILE_NAV_OPTIONS: MobileNavOption[] = [
   { key: '/agenda', label: 'Agenda' },
   { key: '/habitos', label: 'Hábitos' },
   { key: '/estudos', label: 'Estudos' },
+  { key: '/flashcards', label: 'Flashcards' },
   { key: '/financas', label: 'Finanças' },
   { key: '/projetos', label: 'Projetos' },
   { key: '/musica', label: 'Música' },

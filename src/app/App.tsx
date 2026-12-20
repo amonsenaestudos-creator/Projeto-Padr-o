@@ -6,6 +6,7 @@ const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ 
 const TasksPage = lazy(() => import('@/pages/TasksPage').then((m) => ({ default: m.TasksPage })));
 const AgendaPage = lazy(() => import('@/pages/AgendaPage').then((m) => ({ default: m.AgendaPage })));
 const StudiesPage = lazy(() => import('@/pages/StudiesPage').then((m) => ({ default: m.StudiesPage })));
+const FlashcardsPage = lazy(() => import('@/pages/FlashcardsPage').then((m) => ({ default: m.FlashcardsPage })));
 const MenuPage = lazy(() => import('@/pages/MenuPage').then((m) => ({ default: m.MenuPage })));
 const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const MySpacePage = lazy(() => import('@/pages/MySpacePage').then((m) => ({ default: m.MySpacePage })));
@@ -277,6 +278,7 @@ export function App() {
         <Route path="/tarefas" element={<TasksPage />} />
         <Route path="/agenda" element={<AgendaPage />} />
         <Route path="/estudos" element={<StudiesPage />} />
+        <Route path="/flashcards" element={<FlashcardsPage />} />
         <Route path="/menu" element={<MenuPage />} />
         <Route path="/planejamento" element={<PlanningPage />} />
         <Route path="/dados" element={<DataPage />} />

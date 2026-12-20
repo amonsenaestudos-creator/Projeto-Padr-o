@@ -341,4 +341,4 @@ Tudo menos OAuth, como pedido. `tsc`, suíte de testes e build verdes; deploy no
 | Web Share Target (receber compartilhamentos) | `share_target` no manifest + handler POST no service worker; precisa teste em Android |
 | Gestos de navegação e háptica nativa | Plugin Capacitor + teste físico |
 | Widgets Android, notificação com app fechado | Código nativo Kotlin + permissões |
-| Flashcards, agenda mensal/anual, diário com fotos | Próximas modelagens |
+| Agenda anual, diário com fotos, anexos no backup | Fases futuras (arquivos ficam no IndexedDB) |

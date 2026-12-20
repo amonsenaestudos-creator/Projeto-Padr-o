@@ -10,6 +10,8 @@ import { useAssignmentStore } from '@/stores/assignmentStore';
 import { useHabitStore } from '@/stores/habitStore';
 import { useRoutineStore } from '@/stores/routineStore';
 import { useProjectStore } from '@/stores/projectStore';
+import { projectProgress } from '@/services/projects';
+import { getBackupAge, type BackupAge } from '@/services/backup';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { listLeisure, listTransactions } from '@/services/life';
 import { describeParsed, parseTaskText } from '@/services/assistant';
@@ -36,14 +38,16 @@ const eventTypeLabel: Record<string, string> = {
   class: 'Aula', exam: 'Prova', assignment: 'Trabalho', appointment: 'Compromisso', workout: 'Treino', personal: 'Pessoal', other: 'Evento',
 };
 
-type DashWidgetId = 'habits' | 'quick' | 'attention' | 'focus' | 'balance' | 'plan' | 'timeline' | 'deadlines';
+type DashWidgetId = 'habits' | 'quick' | 'attention' | 'resume' | 'focus' | 'balance' | 'plan' | 'timeline' | 'week' | 'deadlines';
 const DASH_WIDGETS: Array<{ id: DashWidgetId; label: string; hint: string }> = [
   { id: 'attention', label: 'Preciso da sua atenção', hint: 'Atrasos, prazos, conflitos e pendências' },
+  { id: 'resume', label: 'Retomar de onde parou', hint: 'Tarefas em andamento, adiadas e projetos começados' },
   { id: 'habits', label: 'Hábitos de hoje', hint: 'Marcar hábitos sem sair do painel' },
   { id: 'focus', label: 'Foco agora + captura rápida', hint: 'Prioridade do momento e adicionar tarefa' },
   { id: 'plan', label: 'Plano sugerido do dia', hint: 'Blocos livres com bloqueios fixos respeitados' },
   { id: 'timeline', label: 'Agenda e rotina de hoje', hint: 'Linha do tempo e próximas prioridades' },
   { id: 'balance', label: 'Equilíbrio das áreas', hint: 'Estudo, projetos, treino, autocuidado e casa — onde você passou mais ou menos tempo' },
+  { id: 'week', label: 'Próximos 7 dias', hint: 'Eventos, tarefas e entregas da semana, dia a dia' },
   { id: 'quick', label: 'Visão rápida', hint: 'Projetos, saldo do mês e lazer' },
   { id: 'deadlines', label: 'Próximos prazos e atalhos', hint: 'Trabalhos, atalhos do modo e menu' },
 ];
@@ -65,6 +69,17 @@ function parseDashLayout(raw: string | undefined): { order: DashWidgetId[]; hidd
           return rest;
         })()
       : merged;
+    // Widgets novos entram em posições úteis mesmo para quem já tinha layout salvo.
+    if (orderRaw.length > 0) {
+      if (!orderRaw.includes('resume')) {
+        const at = order.indexOf('attention');
+        order.splice(at >= 0 ? at + 1 : 0, 0, 'resume');
+      }
+      if (!orderRaw.includes('week')) {
+        const at = order.indexOf('deadlines');
+        order.splice(at >= 0 ? at : order.length, 0, 'week');
+      }
+    }
     const hidden = Array.isArray(parsed.hidden) ? [...new Set(parsed.hidden.filter(isId))] : [];
     return { order, hidden };
   } catch {
@@ -174,6 +189,9 @@ export function DashboardPage() {
   const loadProjects = useProjectStore((s) => s.load);
   const [finMonth, setFinMonth] = useState<{ income: number; expense: number }>({ income: 0, expense: 0 });
   const [leisureWishlist, setLeisureWishlist] = useState(0);
+  const [backupAge, setBackupAge] = useState<BackupAge | null>(null);
+
+  useEffect(() => { void getBackupAge().then(setBackupAge).catch(() => undefined); }, []);
 
   useEffect(() => {
     const month = todayISO().slice(0, 7);
@@ -205,7 +223,7 @@ export function DashboardPage() {
   const today = todayISO();
 
   useEffect(() => {
-    void loadEvents(today, today);
+    void loadEvents(today, addDays(today, 6));
     void loadAssignments();
     void loadHabits();
     void loadRoutines(today);
@@ -328,6 +346,53 @@ export function DashboardPage() {
     }
     return null;
   }, [dashboard, todayEvents, assignments, habits, now, today]);
+
+  /** Retomar: o que já começou e ficou no meio do caminho. Nada é alterado. */
+  const resumeItems = useMemo(() => {
+    const openTasks = tasks
+      .filter((task) => task.status === 'in_progress' || (task.status === 'postponed' && task.dueDate && task.dueDate <= today))
+      .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
+      .slice(0, 3)
+      .map((task) => ({
+        key: `t:${task.id}`,
+        title: task.title,
+        detail: task.status === 'in_progress'
+          ? `Em andamento${task.dueDate ? ` · prazo ${formatDateBR(task.dueDate)}` : ''}`
+          : `Adiada${task.dueDate ? ` · era para ${formatDateBR(task.dueDate)}` : ''}`,
+        to: '/tarefas',
+      }));
+    const startedProjects = projects
+      .filter((project) => project.status === 'active')
+      .map((project) => ({ project, progress: projectProgress(project) }))
+      .filter(({ progress }) => progress.total > 0 && progress.done > 0 && progress.done < progress.total)
+      .sort((a, b) => (b.project.updatedAt ?? '').localeCompare(a.project.updatedAt ?? ''))
+      .slice(0, 2)
+      .map(({ project, progress }) => ({
+        key: `p:${project.id}`,
+        title: project.name,
+        detail: `Projeto em andamento · ${progress.done}/${progress.total} etapas (${progress.pct}%)`,
+        to: '/projetos',
+      }));
+    return [...openTasks, ...startedProjects].slice(0, 4);
+  }, [tasks, projects, today]);
+
+  /** Próximos 7 dias: só o que existe de verdade em eventos, tarefas e entregas. */
+  const weekAhead = useMemo(() => {
+    const days = Array.from({ length: 7 }, (_, index) => addDays(today, index));
+    return days.map((date) => {
+      const events = allEvents
+        .filter((event) => event.startDate === date)
+        .map((event) => event.title);
+      const dueTasks = tasks
+        .filter((task) => task.dueDate === date && task.status !== 'completed' && task.status !== 'cancelled')
+        .map((task) => task.title);
+      const dueAssignments = assignments
+        .filter((item) => item.dueDate === date && !isAssignmentDone(item))
+        .map((item) => item.title);
+      const items = [...events, ...dueTasks, ...dueAssignments];
+      return { date, items, count: items.length, isToday: date === today };
+    });
+  }, [allEvents, tasks, assignments, today]);
 
   /** Dias desde a visita anterior (para reconhecer quem ficou fora). */
   const daysAway = useMemo(() => {
@@ -516,6 +581,21 @@ export function DashboardPage() {
 
       {!identity.onboarded && <IdentityCard variant="prompt" />}
 
+      {backupAge?.stale && !isFresh && (
+        <section aria-label="Situação do backup" className="card flex flex-wrap items-center justify-between gap-3 border-[color-mix(in_srgb,var(--warn)_28%,var(--border))] p-3.5">
+          <div className="flex min-w-0 items-start gap-2.5">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] text-[var(--warn)]">
+              <TriangleAlert className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium">Seus dados só existem neste aparelho</p>
+              <p className="mt-0.5 text-[11.5px] leading-5 text-[var(--text-muted)]">{backupAge.label}</p>
+            </div>
+          </div>
+          <Link to="/dados" className="btn-secondary !min-h-9 shrink-0 !px-3 text-xs">Exportar backup</Link>
+        </section>
+      )}
+
       {nextStep && !isFresh && (
         <section aria-label="Próximo passo recomendado" className="card flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="flex min-w-0 items-start gap-3">
@@ -688,6 +768,31 @@ export function DashboardPage() {
       )}
 
       {/* ------------------------------ Foco + captura ------------------------ */}
+      {widgetVisible('resume') && resumeItems.length > 0 && (
+        <section aria-label="Retomar de onde parou" className="card p-4 md:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Retomar de onde parou</h2>
+              <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">Coisas que você já começou. Elas continuam como estavam — nada foi concluído por você.</p>
+            </div>
+            <Link to="/tarefas" className="btn-ghost !min-h-8 text-xs">Ver tarefas <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+          </div>
+          <ul className="mt-3 divide-y divide-[var(--border)]">
+            {resumeItems.map((item) => (
+              <li key={item.key}>
+                <Link to={item.to} className="flex items-center justify-between gap-3 py-2.5 text-left hover:text-[var(--accent)]">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13.5px] font-medium">{item.title}</span>
+                    <span className="mt-0.5 block truncate text-[11.5px] text-[var(--text-muted)]">{item.detail}</span>
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-soft)]" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {widgetVisible('focus') && (
         <section
           style={widgetStyle('focus')}
@@ -908,6 +1013,38 @@ export function DashboardPage() {
                     </li>
                   ))}
                 </ul>
+              </section>
+            )}
+
+            {widgetVisible('week') && (
+              <section aria-label="Próximos 7 dias" style={widgetStyle('week')} className="card p-4 md:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Próximos 7 dias</h2>
+                    <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">Eventos, tarefas com prazo e entregas. Dias vazios continuam vazios.</p>
+                  </div>
+                  <Link to="/agenda" className="btn-ghost !min-h-8 text-xs">Abrir agenda <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+                </div>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                  {weekAhead.map((day) => (
+                    <div key={day.date} className={cn('rounded-[12px] border border-[var(--border)] p-2.5', day.isToday && 'border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] bg-[var(--accent-soft)]')}>
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-soft)]">
+                        {day.isToday ? 'Hoje' : weekdayName(new Date(`${day.date}T12:00:00`))}
+                      </p>
+                      <p className="text-[12px] text-[var(--text-muted)]">{formatDateBR(day.date)}</p>
+                      {day.count === 0 ? (
+                        <p className="mt-1.5 text-[11.5px] text-[var(--text-soft)]">Livre</p>
+                      ) : (
+                        <ul className="mt-1.5 space-y-1">
+                          {day.items.slice(0, 2).map((title, index) => (
+                            <li key={`${day.date}:${index}`} className="truncate text-[12px]">{title}</li>
+                          ))}
+                          {day.count > 2 && <li className="text-[11px] text-[var(--text-soft)]">+{day.count - 2} item(ns)</li>}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </section>
             )}
 

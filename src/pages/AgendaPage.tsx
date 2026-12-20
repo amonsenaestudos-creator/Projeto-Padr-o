@@ -45,7 +45,7 @@ export function AgendaPage() {
   const restoreDeleted = useEventStore((s) => s.restoreDeleted);
 
   const [selected, setSelected] = useState(todayISO());
-  const [view, setView] = useState<'day' | 'week'>(() => parseCustomization(useSettingsStore.getState().values.customization, useSettingsStore.getState().values).modules.agenda.defaultView);
+  const [view, setView] = useState<'day' | 'week' | 'month'>(() => parseCustomization(useSettingsStore.getState().values.customization, useSettingsStore.getState().values).modules.agenda.defaultView);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<EventItem | null>(null);
   const [formDirty, setFormDirty] = useState(false);
@@ -105,8 +105,14 @@ export function AgendaPage() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }, [selected]);
 
-  const rangeFrom = view === 'week' ? weekStart : selected;
-  const rangeTo = view === 'week' ? addDays(weekStart, 6) : selected;
+  const monthStart = useMemo(() => `${selected.slice(0, 7)}-01`, [selected]);
+  const monthEnd = useMemo(() => {
+    const [year, month] = selected.split('-').map(Number);
+    const last = new Date(year ?? 2026, month ?? 1, 0).getDate();
+    return `${selected.slice(0, 7)}-${String(last).padStart(2, '0')}`;
+  }, [selected]);
+  const rangeFrom = view === 'month' ? monthStart : view === 'week' ? weekStart : selected;
+  const rangeTo = view === 'month' ? monthEnd : view === 'week' ? addDays(weekStart, 6) : selected;
 
   useEffect(() => {
     void loadRange(rangeFrom, rangeTo);
@@ -118,6 +124,33 @@ export function AgendaPage() {
   );
 
   const weekDays = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
+
+  /** Calendário mensal: apenas quadrículas dos dias reais do mês. */
+  const monthCells = useMemo(() => {
+    const [year, month] = selected.split('-').map(Number);
+    const first = new Date(year ?? 2026, (month ?? 1) - 1, 1);
+    const lead = (first.getDay() + 6) % 7;
+    const total = new Date(year ?? 2026, month ?? 1, 0).getDate();
+    const cells: Array<{ date: string; day: number } | null> = Array.from({ length: lead }, () => null);
+    for (let day = 1; day <= total; day += 1) {
+      cells.push({ date: `${selected.slice(0, 7)}-${String(day).padStart(2, '0')}`, day });
+    }
+    return cells;
+  }, [selected]);
+  const monthLabel = useMemo(
+    () => new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(`${monthStart}T12:00:00`)),
+    [monthStart],
+  );
+  const eventsByDay = useMemo(() => {
+    const map = new Map<string, EventItem[]>();
+    for (const event of events) {
+      const list = map.get(event.startDate) ?? [];
+      list.push(event);
+      map.set(event.startDate, list);
+    }
+    for (const list of map.values()) list.sort((a, b) => (a.startTime ?? '99').localeCompare(b.startTime ?? '99'));
+    return map;
+  }, [events]);
 
   return (
     <div className="space-y-6">
@@ -135,12 +168,17 @@ export function AgendaPage() {
       <div className="card p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex min-w-0 items-center gap-1.5">
-            <button type="button" className="icon-btn" onClick={() => setSelected(addDays(selected, view === 'week' ? -7 : -1))} aria-label={view === 'week' ? 'Semana anterior' : 'Dia anterior'}>
+            <button type="button" className="icon-btn" onClick={() => {
+              if (view === 'month') {
+                const [year, month] = selected.split('-').map(Number);
+                setSelected(`${month === 1 ? (year ?? 2026) - 1 : year}-${String(month === 1 ? 12 : (month ?? 1) - 1).padStart(2, '0')}-01`);
+              } else setSelected(addDays(selected, view === 'week' ? -7 : -1));
+            }} aria-label={view === 'month' ? 'Mês anterior' : view === 'week' ? 'Semana anterior' : 'Dia anterior'}>
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
             <div className="min-w-0 flex-1 text-center">
               <p className="truncate text-sm font-semibold">
-                {view === 'day' ? formatDateBR(selected) : `${formatDateBR(weekStart)} — ${formatDateBR(addDays(weekStart, 6))}`}
+                {view === 'month' ? monthLabel : view === 'day' ? formatDateBR(selected) : `${formatDateBR(weekStart)} — ${formatDateBR(addDays(weekStart, 6))}`}
               </p>
               <button
                 type="button"
@@ -151,7 +189,12 @@ export function AgendaPage() {
                 {selected === todayISO() ? 'Hoje' : 'Ir para hoje'}
               </button>
             </div>
-            <button type="button" className="icon-btn" onClick={() => setSelected(addDays(selected, view === 'week' ? 7 : 1))} aria-label={view === 'week' ? 'Próxima semana' : 'Próximo dia'}>
+            <button type="button" className="icon-btn" onClick={() => {
+              if (view === 'month') {
+                const [year, month] = selected.split('-').map(Number);
+                setSelected(`${month === 12 ? (year ?? 2026) + 1 : year}-${String(month === 12 ? 1 : (month ?? 1) + 1).padStart(2, '0')}-01`);
+              } else setSelected(addDays(selected, view === 'week' ? 7 : 1));
+            }} aria-label={view === 'month' ? 'Próximo mês' : view === 'week' ? 'Próxima semana' : 'Próximo dia'}>
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
@@ -159,7 +202,7 @@ export function AgendaPage() {
             label="Visualização da agenda"
             value={view}
             onChange={setView}
-            options={[{ value: 'day', label: 'Dia' }, { value: 'week', label: 'Semana' }]}
+            options={[{ value: 'day', label: 'Dia' }, { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mês' }]}
           />
         </div>
       </div>
@@ -302,6 +345,51 @@ export function AgendaPage() {
             ))}
           </div>
         </div>
+      ) : view === 'month' ? (
+        <section className="card p-3 md:p-5" aria-label={`Calendário de ${monthLabel}`}>
+          <div className="grid grid-cols-7 gap-1 text-center">
+            {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((label) => (
+              <span key={label} className="pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--text-soft)]">{label}</span>
+            ))}
+            {monthCells.map((cell, index) => {
+              if (!cell) return <span key={`empty-${index}`} aria-hidden="true" />;
+              const list = eventsByDay.get(cell.date) ?? [];
+              const isToday = cell.date === todayISO();
+              const isSelected = cell.date === selected;
+              return (
+                <button
+                  key={cell.date}
+                  type="button"
+                  onClick={() => { setSelected(cell.date); }}
+                  onDoubleClick={() => { setSelected(cell.date); setView('day'); }}
+                  aria-label={`${formatDateBR(cell.date)}: ${list.length} ${list.length === 1 ? 'evento' : 'eventos'}`}
+                  className={cn(
+                    'flex min-h-[72px] flex-col items-stretch gap-1 rounded-[10px] border p-1.5 text-left align-top transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
+                    isSelected ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] hover:border-[var(--border-strong)]',
+                    !isSelected && isToday && 'border-[color-mix(in_srgb,var(--accent)_40%,var(--border))]',
+                  )}
+                >
+                  <span className={cn('text-[12px] font-semibold tabular', isToday ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]')}>{cell.day}</span>
+                  {list.slice(0, 2).map((event) => (
+                    <span key={event.id} className="flex min-w-0 items-center gap-1">
+                      <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', typeMeta[event.type].dot)} aria-hidden="true" />
+                      <span className="truncate text-[10.5px] leading-3">{event.startTime ? `${event.startTime.slice(0, 5)} ` : ''}{event.title}</span>
+                    </span>
+                  ))}
+                  {list.length > 2 && <span className="text-[10px] font-medium text-[var(--accent)]">+{list.length - 2}</span>}
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+            <p className="text-[11.5px] text-[var(--text-muted)]">
+              Toque em um dia para selecionar e toque duas vezes para abrir a programação do dia.
+            </p>
+            <button type="button" className="btn-secondary !min-h-9 !px-3 text-xs" onClick={() => setView('day')}>
+              Abrir {formatDateBR(selected)}
+            </button>
+          </div>
+        </section>
       ) : (
         <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:px-0 md:grid-cols-4 xl:grid-cols-7">
           {weekDays.map((d) => {
