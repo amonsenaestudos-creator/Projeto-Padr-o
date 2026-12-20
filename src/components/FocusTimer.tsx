@@ -17,7 +17,7 @@ function clock(seconds: number): string {
  * Timer de foco.
  *
  * Não bloqueia aplicativos, não notifica com o app fechado e não altera tarefas.
- * Ao terminar, registra a sessão (minutos reais) — e nada mais.
+ * Ao terminar, registra a sessão (minutos reais), e nada mais.
  */
 export function FocusTimer({ playlistId }: { playlistId?: string | null }) {
   const hapticsEnabled = useSettingsStore((s) => s.values.haptics_enabled !== 'false');

@@ -217,7 +217,7 @@ export function MySpacePage() {
       <PageHeader
         eyebrow="Você"
         title="Meu Espaço"
-        description="Seu perfil, suas metas, seus atalhos e a cara do app. Tudo salvo só neste aparelho — nada é enviado para fora."
+        description="Seu perfil, suas metas, seus atalhos e a cara do app. Tudo salvo só neste aparelho, nada é enviado para fora."
         actions={(
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-secondary text-xs" onClick={exportProfileFile}>
@@ -430,7 +430,7 @@ export function MySpacePage() {
             ) : (
               <p className="mt-3 text-[13px] text-[var(--text-muted)]">Calculando…</p>
             )}
-            <p className="mt-2 text-[11px] text-[var(--text-soft)]">Números reais do banco local — nada é estimado.</p>
+            <p className="mt-2 text-[11px] text-[var(--text-soft)]">Números reais do banco local, nada é estimado.</p>
           </section>
 
           {/* Atividade ----------------------------------------------------- */}

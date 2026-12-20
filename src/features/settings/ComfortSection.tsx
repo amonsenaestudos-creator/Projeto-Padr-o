@@ -30,7 +30,7 @@ export function ComfortSection() {
   };
 
   const shareApp = async () => {
-    const text = 'Central de Rotina — organizador pessoal offline, feito para o dia a dia.';
+    const text = 'Central de Rotina, organizador pessoal offline, feito para o dia a dia.';
     try {
       if (navigator.share) { await navigator.share({ title: 'Central de Rotina', text, url: window.location.origin }); return; }
       await navigator.clipboard.writeText(`${text} ${window.location.origin}`);
@@ -68,7 +68,7 @@ export function ComfortSection() {
             <p className="mt-0.5 text-[11px] leading-4 text-[var(--text-muted)]">
               {supportsHaptics
                 ? 'Um toque curto ao salvar capturas, concluir sessões de foco e marcar hábitos. Só onde o navegador suporta.'
-                : 'Este navegador/aparelho não expõe vibração — nada acontece, e o app não finge que vibrou.'}
+                : 'Este navegador/aparelho não expõe vibração, nada acontece, e o app não finge que vibrou.'}
             </p>
           </div>
           <button

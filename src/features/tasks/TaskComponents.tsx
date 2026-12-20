@@ -134,8 +134,8 @@ export function TaskForm({
         <div>
           <label className="label" htmlFor="flexibility">Flexibilidade do horário</label>
           <select id="flexibility" className="input" {...register('flexibility')}>
-            <option value="flexible">Flexível — o plano escolhe um horário livre</option>
-            <option value="fixed">Fixo — só no horário preferido</option>
+            <option value="flexible">Flexível, o plano escolhe um horário livre</option>
+            <option value="fixed">Fixo, só no horário preferido</option>
           </select>
         </div>
       </div>
@@ -211,7 +211,7 @@ export function TaskForm({
           )}
         </div>
         <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
-          Ao concluir, a próxima ocorrência é criada automaticamente. Se o horário passar muito (padrão: 3h), a ocorrência é marcada como feita sozinha para não acumular atrasos — ajuste em Configurações. Tarefas comuns não são alteradas.
+          Ao concluir, a próxima ocorrência é criada automaticamente. Se o horário passar muito (padrão: 3h), a ocorrência é marcada como feita sozinha para não acumular atrasos, ajuste em Configurações. Tarefas comuns não são alteradas.
         </p>
       </div>
 

@@ -111,7 +111,7 @@ export function repCeiling(reps: string): number | null {
  * Nunca obriga: só indica o próximo passo possível.
  */
 export function progressionHint(exercise: Pick<Exercise, 'reps'>, last: ExerciseLog | null): string {
-  if (!last || last.weight === null) return 'Sem registro de carga ainda — anote a que usou hoje.';
+  if (!last || last.weight === null) return 'Sem registro de carga ainda, anote a que usou hoje.';
   const ceiling = repCeiling(exercise.reps);
   const done = repCeiling(last.reps);
   const load = `${last.weight.toLocaleString('pt-BR')} kg`;

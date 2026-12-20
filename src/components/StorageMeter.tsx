@@ -59,7 +59,7 @@ export function StorageMeter() {
       )}
       <p className="mt-2 text-[11px] leading-4 text-[var(--text-muted)]">
         {state.photos > 0 ? `${state.photos} foto(s) no aparelho. ` : ''}
-        Fotos e anexos não entram no backup JSON — vale exportar o backup de vez em quando.
+        Fotos e anexos não entram no backup JSON, vale exportar o backup de vez em quando.
       </p>
       <button
         type="button"

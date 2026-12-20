@@ -7,7 +7,7 @@ import { cn } from '@/utils/date';
 
 /**
  * Avatar do usuário: um ícone de traço (lucide) sobre um fundo tingido pelo
- * acento. Sem emoji, sem upload — combina com o resto do app e não pesa.
+ * acento. Sem emoji, sem upload, combina com o resto do app e não pesa.
  */
 export const AVATAR_ICONS: Record<AvatarKey, LucideIcon> = {
   leaf: Leaf,

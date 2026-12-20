@@ -99,7 +99,7 @@ export function FinancePage() {
       <PageHeader
         eyebrow="Dinheiro"
         title="Finanças"
-        description="Registre entradas e gastos manualmente. O saldo é sempre calculado pelas movimentações — sem número mágico e sem banco conectado."
+        description="Registre entradas e gastos manualmente. O saldo é sempre calculado pelas movimentações, sem número mágico e sem banco conectado."
       />
 
       <section aria-label="Resumo financeiro" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -230,7 +230,7 @@ function GoalCard({ goal, onChanged }: { goal: FinanceGoal; onChanged: () => Pro
         <input className="input !min-h-9 flex-1 text-sm" inputMode="decimal" placeholder="Guardar R$ (ex.: 20)" value={value} onChange={(e) => setValue(e.target.value)} aria-label={`Valor para guardar em ${goal.name}`} />
         <button className="btn-secondary !min-h-9 shrink-0 text-xs" onClick={() => void contribute()}>Guardar</button>
       </div>
-      <p className="mt-1 text-[11px] text-[var(--text-muted)]">{pct}% da meta{goal.saved >= goal.target ? ' — você conseguiu!' : ''}</p>
+      <p className="mt-1 text-[11px] text-[var(--text-muted)]">{pct}% da meta{goal.saved >= goal.target ? ', você conseguiu!' : ''}</p>
     </div>
   );
 }

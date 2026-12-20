@@ -49,7 +49,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { to: '/historico', title: 'Histórico', description: 'Ações importantes e mudanças registradas.', icon: History, section: 'Sistema' },
   { to: '/alarmes', title: 'Alarmes', description: 'Alarmes nativos do Android.', icon: AlarmClock, section: 'Sistema' },
   { to: '/dados', title: 'Dados & IA', description: 'Exportar, importar do ChatGPT e backup completo.', icon: Database, section: 'Sistema' },
-  { to: '/integracoes', title: 'Integrações', description: 'Embeds oficiais, APIs públicas e importação de arquivos — sem OAuth fingido.', icon: Plug, section: 'Sistema' },
+  { to: '/integracoes', title: 'Integrações', description: 'Embeds oficiais, APIs públicas e importação de arquivos, sem OAuth fingido.', icon: Plug, section: 'Sistema' },
   { to: '/meu-espaco', title: 'Meu Espaço', description: 'Seu perfil, metas, atalhos, estatísticas e a barra do celular.', icon: UserRound, section: 'Seu espaço' },
   { to: '/configuracoes', title: 'Configurações', description: 'Tema, preferências e backup local.', icon: Settings, section: 'Seu espaço' },
   { to: '/ajuda', title: 'Ajuda', description: 'Como usar cada módulo, perguntas frequentes e glossário.', icon: CircleHelp, section: 'Seu espaço' },

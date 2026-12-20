@@ -105,7 +105,7 @@ export function TasksPage() {
       });
       const when = describeParsed(parsed, today);
       setQuickTitle('');
-      save.show(when ? `“${parsed.title}” — ${when}.` : 'Tarefa criada com prazo para hoje.', 'ok');
+      save.show(when ? `“${parsed.title}”, ${when}.` : 'Tarefa criada com prazo para hoje.', 'ok');
     } catch (err) {
       save.error(err, 'Não foi possível salvar a tarefa. Tente de novo.');
     } finally {

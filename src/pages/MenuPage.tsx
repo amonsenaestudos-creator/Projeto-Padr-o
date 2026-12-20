@@ -34,7 +34,7 @@ export function MenuPage() {
       <PageHeader
         eyebrow="Navegação"
         title="Menu"
-        description="Todos os módulos organizados por área. Use o olho para ocultar do menu lateral o que você não usa agora — nada é apagado e você pode mostrar de novo quando quiser."
+        description="Todos os módulos organizados por área. Use o olho para ocultar do menu lateral o que você não usa agora, nada é apagado e você pode mostrar de novo quando quiser."
       />
 
       {recentItems.length > 0 && !query && (

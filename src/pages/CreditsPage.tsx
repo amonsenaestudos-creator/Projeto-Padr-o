@@ -81,7 +81,7 @@ export function CreditsPage() {
       <section className="card p-4">
         <p className="flex items-center gap-1.5 text-[13px] font-medium"><Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" /> Um detalhe escondido</p>
         <p className="mt-1 text-[12.5px] leading-5 text-[var(--text-muted)]">
-          Existe uma conquista que não aparece na lista até ser encontrada. Ela não muda nada no app — é só um aceno para quem gosta de procurar.
+          Existe uma conquista que não aparece na lista até ser encontrada. Ela não muda nada no app, é só um aceno para quem gosta de procurar.
         </p>
         <button
           className="btn-ghost mt-2 !min-h-8 !px-3 !text-[11.5px]"

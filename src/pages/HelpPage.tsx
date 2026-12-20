@@ -57,7 +57,7 @@ export function HelpPage() {
       <PageHeader
         eyebrow="Ajuda"
         title="Central de ajuda"
-        description="Como cada módulo funciona, perguntas frequentes e o que depende de aparelho, permissão ou integração — sem promessas que o app não cumpre."
+        description="Como cada módulo funciona, perguntas frequentes e o que depende de aparelho, permissão ou integração, sem promessas que o app não cumpre."
         actions={(
           <>
             <Link to="/boas-vindas" className="btn-secondary">
@@ -112,7 +112,7 @@ export function HelpPage() {
           <div className="empty-state">
             <CircleHelp className="h-5 w-5" aria-hidden="true" />
             <p className="font-medium text-[var(--text)]">Nenhum tópico com esse termo</p>
-            <p className="text-sm text-[var(--text-muted)]">Use uma palavra do dia a dia — “gasto”, “prova”, “offline”.</p>
+            <p className="text-sm text-[var(--text-muted)]">Use uma palavra do dia a dia, “gasto”, “prova”, “offline”.</p>
           </div>
         ) : (
           <div className="grid gap-3 md:grid-cols-2">{topics.map(renderTopic)}</div>

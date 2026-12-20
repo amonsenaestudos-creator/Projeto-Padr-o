@@ -6,11 +6,11 @@ import { EXCHANGE_FORMAT, EXCHANGE_VERSION } from './dataTransfer';
  * Usado no prompt que pede à IA um JSON completo com todas as áreas do app.
  */
 export const BACKUP_TABLE_DOCS: Record<string, string> = {
-  settings: 'key (PK), value (texto), updated_at — preferências: theme, accent_color, day_start, sleep_time, academic_min_grade, attendance_min_percent, user_name, workspace_name, assistant_name, ui_bg, ui_density, ui_style, greeting_tone, user_avatar, notifications_enabled, sound_enabled, vibration_enabled, auto_done_enabled, auto_done_after_minutes, life_mode, nav_hidden, nav_sections_collapsed, dash_layout, glowup_*',
+  settings: 'key (PK), value (texto), updated_at, preferências: theme, accent_color, day_start, sleep_time, academic_min_grade, attendance_min_percent, user_name, workspace_name, assistant_name, ui_bg, ui_density, ui_style, greeting_tone, user_avatar, notifications_enabled, sound_enabled, vibration_enabled, auto_done_enabled, auto_done_after_minutes, life_mode, nav_hidden, nav_sections_collapsed, dash_layout, glowup_*',
   routines: 'id, title, description, days_of_week (JSON [0..6], 0=domingo), color, active (0/1), created_at, updated_at',
   routine_activities: 'id, routine_id (FK routines), title, start_time (HH:mm), end_time (HH:mm), kind (focus|study|meal|exercise|rest|custom), notes, sort_order, created_at, updated_at',
-  routine_logs: 'id, routine_id (FK), activity_id (FK routine_activities), date (AAAA-MM-DD), status (done|skipped|postponed), moved_to_time (HH:mm|null), created_at, updated_at — único por (activity_id, date)',
-  plan_blocks: 'id, date, start_time, end_time, title, kind (task|assignment|habit|custom|break), ref_id, detail, done (0/1), created_at, updated_at — blocos gerados/planejados do dia',
+  routine_logs: 'id, routine_id (FK), activity_id (FK routine_activities), date (AAAA-MM-DD), status (done|skipped|postponed), moved_to_time (HH:mm|null), created_at, updated_at, único por (activity_id, date)',
+  plan_blocks: 'id, date, start_time, end_time, title, kind (task|assignment|habit|custom|break), ref_id, detail, done (0/1), created_at, updated_at, blocos gerados/planejados do dia',
   tasks: 'id, title, description, due_date (AAAA-MM-DD|null), due_time (HH:mm|null), priority (low|medium|high|urgent), category (school|study|home|personal|workout|other), status (pending|in_progress|completed|postponed|cancelled), repeat_rule (none|daily|weekly|monthly|weekdays|custom), repeat_days (JSON [0..6]|null), reminder_minutes, estimated_minutes, preferred_time (HH:mm|null), available_days (JSON [0..6]|null), flexibility (fixed|flexible), project_id (FK projects|null), original_due_date, postpone_count (0/1), completed_at, created_at, updated_at',
   subtasks: 'id, task_id (FK tasks), title, completed (0/1), sort_order, created_at, updated_at',
   events: 'id, title, description, type (class|exam|assignment|appointment|workout|personal|other), start_date, start_time, end_date, end_time, location, related_subject_id (FK subjects|null), created_at, updated_at',
@@ -32,8 +32,8 @@ export const BACKUP_TABLE_DOCS: Record<string, string> = {
   project_steps: 'id, project_id (FK projects), title, completed (0/1), sort_order, created_at, updated_at',
   project_notes: 'id, project_id (FK projects), content, created_at, updated_at',
   inbox_items: 'id, content, kind (idea|reminder|task|event|note|problem), status (pending|processed|archived), processed_to, created_at, updated_at',
-  fixed_blocks: 'id, title, kind (class|commute|commitment|rest|unavailable|custom), weekdays (JSON [0..6]), start_time (HH:mm), end_time (HH:mm), location, subject_id (FK subjects|null), active (0/1), created_at, updated_at — bloqueios fixos de horário, nunca tarefas',
-  activity_log: 'id, entity, entity_id, action, summary, created_at — histórico gerado pelo app',
+  fixed_blocks: 'id, title, kind (class|commute|commitment|rest|unavailable|custom), weekdays (JSON [0..6]), start_time (HH:mm), end_time (HH:mm), location, subject_id (FK subjects|null), active (0/1), created_at, updated_at, bloqueios fixos de horário, nunca tarefas',
+  activity_log: 'id, entity, entity_id, action, summary, created_at, histórico gerado pelo app',
   finance_transactions: 'id, type (income|expense), amount, category (mesada|presentes|trabalhos|outros para receita; alimentacao|transporte|lazer|tecnologia|vestuario|saude|educacao|outros para despesa), description, date, method (pix|dinheiro|debito|credito|outro), notes, created_at',
   finance_budgets: 'id (= categoria de despesa), monthly_limit, updated_at',
   finance_goals: 'id, name, target, saved, deadline (AAAA-MM-DD|null), notes, created_at, updated_at',
@@ -72,7 +72,7 @@ REGRAS:
 DICIONÁRIO DAS TABELAS (colunas e valores aceitos):
 ${Object.entries(BACKUP_TABLE_DOCS).map(([table, doc]) => `- ${table}: ${doc}`).join('\n')}`;
 
-export const FULL_AI_PROMPT_INTRO = `Prompt para IA — Central de Rotina (todas as áreas)
+export const FULL_AI_PROMPT_INTRO = `Prompt para IA, Central de Rotina (todas as áreas)
 
 Copie o texto abaixo em um arquivo .txt ou cole direto no ChatGPT/Claude/Gemini junto com o pedido. O prompt já inclui o seu backup completo atual (todas as tabelas do app) e as instruções para a IA devolver um JSON completo, no mesmo formato, para você restaurar em Dados & IA > Backup completo.`;
 
@@ -82,7 +82,7 @@ export const GENERATION_PROFILE = `PERFIL DO DONO DO APP (use como base para ger
 - Rotina em período letivo: acorda ~05:00, sai de casa 05:50, chega ao IFBA ~07:00, aulas terminam 12:40, chega em casa ~14:00 (quarta-feira ~16:00). Dorme ~21:30.
 - Domingo: igreja das 09:00 às 12:00.
 - Férias: rotina flexível, com programação, projetos, saúde, organização, leitura e lazer.
-- Estuda programação (HTML, CSS, JavaScript, TypeScript, React), tem projetos pessoais (Central de Rotina e Pegasus XYZ — projeto de história) e quer treinar em casa 3x por semana (segunda, quarta e sexta).
+- Estuda programação (HTML, CSS, JavaScript, TypeScript, React), tem projetos pessoais (Central de Rotina e Pegasus XYZ, projeto de história) e quer treinar em casa 3x por semana (segunda, quarta e sexta).
 - Quer acompanhar notas/frequência, trabalhos, hábitos, sono, finanças básicas, leitura/lazer e tempo livre sem sobrecarga.
 - Períodos acadêmicos: manter o 1º ano de 2026 e cadastrar o 2º ano de 2027 sem apagar o anterior.`;
 
@@ -103,7 +103,7 @@ export const GENERATION_MINIMUMS = `METAS MÍNIMAS DE DADOS (gere pelo menos iss
 - leisure_items: 12 itens (jogos, filmes, séries, livros, lugares, atividades) com status e notas.
 - journal_entries: 14 registros diários com humor, energia 1–5 e texto curto.`;
 
-export const FULL_GENERATION_PROMPT_RULES = `Você é meu gerador de dados pessoais. Sua tarefa é GERAR ABSOLUTAMENTE TODOS OS DADOS do aplicativo "Central de Rotina", preenchendo TODAS as tabelas com informações realistas, coerentes e interligadas — não apenas organizar o que já existe.
+export const FULL_GENERATION_PROMPT_RULES = `Você é meu gerador de dados pessoais. Sua tarefa é GERAR ABSOLUTAMENTE TODOS OS DADOS do aplicativo "Central de Rotina", preenchendo TODAS as tabelas com informações realistas, coerentes e interligadas, não apenas organizar o que já existe.
 
 ${GENERATION_PROFILE}
 
@@ -127,7 +127,7 @@ REGRAS DE GERAÇÃO (têm prioridade sobre qualquer regra de "não inventar"):
 - Datas: AAAA-MM-DD. Horários: HH:mm (24h). Booleanos: 1 ou 0. Listas (tags, repeat_days, weekdays, days_of_week, available_days) são gravadas como TEXTO JSON, ex.: "[1,3,5]".
 - Use como "hoje" a data 2026-12-18 (férias). Distribua prazos, eventos, notas e registros entre 2026-02 e 2027-06, com foco em dez/2026–mar/2027.
 - Notas escolares: 3 unidades, 3 avaliações de 10 por unidade; preencha scores plausíveis entre 6 e 10 nas avaliações já ocorridas, e use null nas futuras. Não deixe todas as notas iguais; crie variação realista. Inclua avaliações do tipo prova, trabalho e atividade.
-- Disciplinas do 2º ano (2027): Língua Portuguesa, Matemática, Física, Química, Biologia, História, Geografia, Filosofia/Sociologia e Inglês/Técnico — adapte nomes ao IFBA. Professores com nomes fictícios.
+- Disciplinas do 2º ano (2027): Língua Portuguesa, Matemática, Física, Química, Biologia, História, Geografia, Filosofia/Sociologia e Inglês/Técnico, adapte nomes ao IFBA. Professores com nomes fictícios.
 - Finanças: transações MANUAIS de exemplo (mesada, presentes, pequenos trabalhos; gastos com transporte, alimentação, lazer, tecnologia). Não há banco conectado; o saldo é calculado. Orçamentos por categoria e metas com valores plausíveis para um estudante.
 - fixed_blocks são bloqueios fixos de horário (aulas, ônibus, igreja, indisponível, sono): NUNCA os transforme em tarefas. Use exatamente a rotina do perfil.
 - Tarefas de projeto continuam sendo as mesmas tarefas da lista geral (tasks.project_id), sem duplicar. Hábitos e treinos sem cobrança e sem aumento automático de intensidade.
@@ -139,7 +139,7 @@ REGRAS DE GERAÇÃO (têm prioridade sobre qualquer regra de "não inventar"):
 DICIONÁRIO DAS TABELAS (colunas e valores aceitos):
 ${Object.entries(BACKUP_TABLE_DOCS).map(([table, doc]) => `- ${table}: ${doc}`).join('\n')}`;
 
-export const AI_EVERYTHING_PROMPT_INTRO = `Prompt mestre — gerar TUDO com IA
+export const AI_EVERYTHING_PROMPT_INTRO = `Prompt mestre, gerar TUDO com IA
 
 Este prompt pede à IA para criar absolutamente todos os dados de todas as áreas do app (estudos, tarefas, projetos, rotinas, bloqueios, hábitos, treinos, finanças, desenvolvimento, lazer, diário, caixa de entrada, plano, alarmes, anotações, histórico e preferências), usando o perfil e a rotina reais como base. A resposta é um backup completo restaurável. Revise antes de restaurar: a restauração substitui os dados atuais.`;
 

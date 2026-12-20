@@ -39,6 +39,6 @@ describe('música: links e players', () => {
       id: 't', playlistId: 'p', title: 'Sol', artist: 'Banda', url: 'https://x.com/1', source: 'link',
       favorite: true, position: 1, createdAt: '2026-01-01', updatedAt: '2026-01-01',
     };
-    expect(playlistAsText('Foco', [track])).toContain('1. Sol — Banda');
+    expect(playlistAsText('Foco', [track])).toContain('1. Sol, Banda');
   });
 });

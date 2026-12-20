@@ -2,6 +2,7 @@
 import { TriangleAlert } from 'lucide-react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AppLayout } from '@/layouts/AppLayout';
+import { BootScreen } from '@/components/BootScreen';
 const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const TasksPage = lazy(() => import('@/pages/TasksPage').then((m) => ({ default: m.TasksPage })));
 const AgendaPage = lazy(() => import('@/pages/AgendaPage').then((m) => ({ default: m.AgendaPage })));
@@ -69,6 +70,7 @@ export function App() {
   const customizationRaw = useSettingsStore((s) => s.values.customization);
   const settingsValues = useSettingsStore((s) => s.values);
   const [slowInit, setSlowInit] = useState(false);
+  const [bootStage, setBootStage] = useState(0);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
 
   useEffect(() => {
@@ -144,7 +146,9 @@ export function App() {
     (async () => {
       try {
         await db.init();
+        if (mounted) setBootStage(1);
         await loadSettings();
+        if (mounted) setBootStage(2);
         // Apply persisted theme preference if present
         const savedTheme = useSettingsStore.getState().values.theme;
         if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
@@ -172,6 +176,7 @@ export function App() {
         };
         await runMaintenance().catch(() => undefined);
         await loadTasks();
+        if (mounted) setBootStage(3);
         void Promise.allSettled([
           useFixedBlockStore.getState().load(),
           useProjectStore.getState().load(),
@@ -208,36 +213,7 @@ export function App() {
   }, [loadSettings, loadTasks, setDbError, setReady]);
 
   if (!ready) {
-    return (
-      <div className="app-shell flex min-h-screen items-center justify-center bg-[var(--bg)] px-6 text-[var(--text)]">
-        <div className="w-full max-w-md text-center">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--bg-elev)] shadow-soft">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)]">
-              <span className="text-sm font-bold tracking-tight">CR</span>
-            </div>
-          </div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">Central de Rotina</p>
-          <h1 className="mt-3 text-2xl font-semibold tracking-tight">Preparando seu espaço</h1>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">Carregando banco de dados local e preferências.</p>
-
-          <div className="mx-auto mt-6 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-[var(--bg-muted)]">
-            <div className="h-full w-1/3 animate-pulse rounded-full bg-[var(--accent)]" />
-          </div>
-
-          {slowInit && (
-            <div className="mt-6 card-flat p-4 text-left">
-              <p className="text-sm font-medium">Isso está demorando mais que o esperado</p>
-              <p className="mt-1 text-sm text-[var(--text-muted)]">
-                O armazenamento local pode estar inicializando lentamente no navegador. Se continuar travado, tente recarregar a página.
-              </p>
-              <button className="btn-secondary mt-3" onClick={() => window.location.reload()}>
-                Recarregar
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    );
+    return <BootScreen stage={bootStage} slow={slowInit} />;
   }
 
   if (dbError) {

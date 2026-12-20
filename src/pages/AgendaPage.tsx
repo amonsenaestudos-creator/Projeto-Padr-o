@@ -178,7 +178,7 @@ export function AgendaPage() {
             </button>
             <div className="min-w-0 flex-1 text-center">
               <p className="truncate text-sm font-semibold">
-                {view === 'month' ? monthLabel : view === 'day' ? formatDateBR(selected) : `${formatDateBR(weekStart)} — ${formatDateBR(addDays(weekStart, 6))}`}
+                {view === 'month' ? monthLabel : view === 'day' ? formatDateBR(selected) : `${formatDateBR(weekStart)}, ${formatDateBR(addDays(weekStart, 6))}`}
               </p>
               <button
                 type="button"

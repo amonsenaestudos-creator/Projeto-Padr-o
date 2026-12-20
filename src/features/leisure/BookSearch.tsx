@@ -40,7 +40,7 @@ export function BookSearch({ onPick }: Props) {
         <div className="flex flex-1 gap-2">
           <input
             className="input !min-h-9 !py-1.5 text-sm" maxLength={120}
-            placeholder="Título ou autor — ex.: Torto Arado"
+            placeholder="Título ou autor, ex.: Torto Arado"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void search(); } }}
@@ -81,7 +81,7 @@ export function BookSearch({ onPick }: Props) {
       )}
 
       <p className="mt-2 text-[10.5px] leading-4 text-[var(--text-soft)]">
-        Só o texto da busca é enviado para openlibrary.org. Escolher um livro preenche o nome e o link aqui — nada é salvo até você confirmar.
+        Só o texto da busca é enviado para openlibrary.org. Escolher um livro preenche o nome e o link aqui, nada é salvo até você confirmar.
       </p>
     </div>
   );

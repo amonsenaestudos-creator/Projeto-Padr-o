@@ -25,7 +25,7 @@ const LINKS = [
  * Acesso rápido do celular ao seu espaço.
  *
  * Antes, Temas e Personalizar só existiam no menu lateral (que é escondido no
- * celular) — dava para chegar digitando a URL, mas não pela interface. Este
+ * celular), dava para chegar digitando a URL, mas não pela interface. Este
  * botão de avatar no topo abre uma folha com o que é "seu": perfil, temas,
  * personalização e configurações.
  */
@@ -57,7 +57,7 @@ export function MobilePersonalizationMenu() {
         <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Seu espaço" description="Perfil, temas e personalização — tudo salvo neste aparelho.">
+      <Modal open={open} onClose={() => setOpen(false)} title="Seu espaço" description="Perfil, temas e personalização, tudo salvo neste aparelho.">
         <div className="space-y-3">
           <Link
             to="/meu-espaco"

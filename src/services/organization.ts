@@ -206,7 +206,7 @@ export function suggestReplan(input: ReplanInput): ReplanResult {
     actions.push({
       id: `postpone:${r.task.id}`,
       kind: 'postpone', taskId: r.task.id, title: r.task.title, minutes, proposedDate: tomorrow,
-      rationale: `Não coube no tempo livre restante de hoje (~${freeMinutesToday} min livres, precisa de ~${minutes} min). Sugestão: mover para ${formatDateBR(tomorrow)} — nada muda sem você confirmar.`,
+      rationale: `Não coube no tempo livre restante de hoje (~${freeMinutesToday} min livres, precisa de ~${minutes} min). Sugestão: mover para ${formatDateBR(tomorrow)}, nada muda sem você confirmar.`,
       reasons: r.explanation.reasons, score: r.explanation.score,
     });
   }

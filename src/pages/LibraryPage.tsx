@@ -203,7 +203,7 @@ export function LibraryPage() {
       <PageHeader
         eyebrow="Biblioteca"
         title="Biblioteca"
-        description="Links, anotações e arquivos em um só lugar — com pastas, etiquetas, favoritos e vínculos com disciplinas, projetos, tarefas e eventos."
+        description="Links, anotações e arquivos em um só lugar, com pastas, etiquetas, favoritos e vínculos com disciplinas, projetos, tarefas e eventos."
         actions={(
           <>
             <button className="btn-secondary" onClick={exportJson} disabled={items.length === 0}>
@@ -314,7 +314,7 @@ export function LibraryPage() {
             ))}
           </div>
           <label className="block text-sm"><span className="mb-1 block font-medium">Título</span>
-            <input className="input" value={newTitle} maxLength={160} onChange={(e) => setNewTitle(e.target.value)} placeholder={newKind === 'file' ? 'Opcional — usa o nome do arquivo' : 'Ex.: Resumo de cálculo'} />
+            <input className="input" value={newTitle} maxLength={160} onChange={(e) => setNewTitle(e.target.value)} placeholder={newKind === 'file' ? 'Opcional, usa o nome do arquivo' : 'Ex.: Resumo de cálculo'} />
           </label>
           {newKind === 'link' && (
             <label className="block text-sm"><span className="mb-1 block font-medium">Link</span>

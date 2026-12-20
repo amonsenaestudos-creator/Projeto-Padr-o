@@ -8,7 +8,7 @@ import { todayISO } from '@/utils/date';
  *
  * Nada aqui é obrigatório: quem nunca abrir a página continua usando o app
  * como antes. Tudo fica em `settings` (texto) e as imagens no IndexedDB via
- * `photoStore` — só uma miniatura pequena entra no SQLite.
+ * `photoStore`, só uma miniatura pequena entra no SQLite.
  */
 
 export interface PersonalGoal {
@@ -171,7 +171,7 @@ export interface ProfileExport {
   privacy: ProfilePrivacy;
 }
 
-/** Exporta apenas preferências de perfil — nunca tarefas, notas ou finanças. */
+/** Exporta apenas preferências de perfil, nunca tarefas, notas ou finanças. */
 export function exportProfile(input: {
   name: string; nickname: string; bio: string; avatar: string; workspaceName: string; tagline: string;
   goals: PersonalGoal[]; privacy: ProfilePrivacy; now?: string;

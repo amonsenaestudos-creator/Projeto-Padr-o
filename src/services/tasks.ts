@@ -428,7 +428,7 @@ export async function postponeTask(id: string, days = 1, today: string = todayIS
   );
   await logActivity(
     'task', id, 'postponed',
-    `Tarefa adiada (${task.postponeCount + 1}ª vez): ${task.title} — prazo ${task.dueDate ?? 'sem data'} → ${nextDue}`,
+    `Tarefa adiada (${task.postponeCount + 1}ª vez): ${task.title}, prazo ${task.dueDate ?? 'sem data'} → ${nextDue}`,
   );
   const updated = await getTask(id);
   if (!updated) throw new Error('Falha ao adiar tarefa.');

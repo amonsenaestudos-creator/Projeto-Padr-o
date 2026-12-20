@@ -68,7 +68,7 @@ export function ReviewPage() {
       <PageHeader
         eyebrow="Revisão"
         title="Revisão diária e semanal"
-        description="Um momento curto para olhar o que foi feito, o que ficou pendente e preparar o próximo passo — usando apenas dados reais do aplicativo."
+        description="Um momento curto para olhar o que foi feito, o que ficou pendente e preparar o próximo passo, usando apenas dados reais do aplicativo."
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -216,7 +216,7 @@ export function ReviewPage() {
 
             <ReviewList title={`Disciplinas pedindo atenção (${weekly.subjectAlerts.length})`} empty="Nenhuma disciplina em alerta com os dados atuais." tone={weekly.subjectAlerts.length > 0 ? 'warn' : undefined}>
               {weekly.subjectAlerts.map((s) => (
-                <li key={s.subjectId} className="flex items-start gap-2 text-sm"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warn)]" aria-hidden="true" /><span><span className="font-medium">{s.name}</span> — {s.reason}</span></li>
+                <li key={s.subjectId} className="flex items-start gap-2 text-sm"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warn)]" aria-hidden="true" /><span><span className="font-medium">{s.name}</span>, {s.reason}</span></li>
               ))}
             </ReviewList>
 

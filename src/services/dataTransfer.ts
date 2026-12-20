@@ -342,7 +342,7 @@ export function parseExchange(input: string | unknown): ParseResult {
     return { ok: false, fatal: true, envelopeMeta: meta, dataset, issues: [{ level: 'error', category: 'file', message: `Formato não reconhecido: "${String(root.format)}". Esperado: "${EXCHANGE_FORMAT}".` }] };
   }
   if (root.format === undefined) {
-    issues.push({ level: 'warning', category: 'file', message: `Campo "format" ausente — assumindo "${EXCHANGE_FORMAT}". Inclua "format": "${EXCHANGE_FORMAT}" para maior compatibilidade.` });
+    issues.push({ level: 'warning', category: 'file', message: `Campo "format" ausente, assumindo "${EXCHANGE_FORMAT}". Inclua "format": "${EXCHANGE_FORMAT}" para maior compatibilidade.` });
   }
   if (root.version !== undefined) {
     const v = Number(root.version);
@@ -354,7 +354,7 @@ export function parseExchange(input: string | unknown): ParseResult {
     }
     meta.version = v;
   } else {
-    issues.push({ level: 'warning', category: 'file', message: 'Campo "version" ausente — assumindo versão 1.' });
+    issues.push({ level: 'warning', category: 'file', message: 'Campo "version" ausente, assumindo versão 1.' });
   }
   if (root.type !== undefined) meta.type = String(root.type);
   if (meta.type === 'full_backup') {
@@ -371,7 +371,7 @@ export function parseExchange(input: string | unknown): ParseResult {
     data = root.data as Record<string, unknown>;
   } else {
     data = root;
-    issues.push({ level: 'warning', category: 'file', message: 'Objeto "data" ausente — procurando listas diretamente na raiz.' });
+    issues.push({ level: 'warning', category: 'file', message: 'Objeto "data" ausente, procurando listas diretamente na raiz.' });
   }
 
   const knownListKeys: CategoryKey[] = [...CATEGORY_KEYS];
@@ -395,7 +395,7 @@ export function parseExchange(input: string | unknown): ParseResult {
     if (!item || typeof item !== 'object') { issues.push({ level: 'error', ...where, message: 'Item de tarefa não é um objeto.' }); return; }
     const o = item as Record<string, unknown>;
     const title = str(o.title ?? o.titulo);
-    if (!title) { issues.push({ level: 'error', ...where, message: 'Tarefa sem "title" — ignorada.' }); return; }
+    if (!title) { issues.push({ level: 'error', ...where, message: 'Tarefa sem "title", ignorada.' }); return; }
     const dueRaw = o.dueDate ?? o.due_date ?? o.data ?? o.prazo;
     const dueDate = normalizeDate(dueRaw);
     if (dueRaw && !dueDate) issues.push({ level: 'warning', ...where, message: `Data inválida em "${title}" (esperado AAAA-MM-DD); prazo ignorado.` });
@@ -416,7 +416,7 @@ export function parseExchange(input: string | unknown): ParseResult {
     }).filter((s) => s.title);
     const key = taskKey(title, dueDate);
     if (taskSeen.has(key)) {
-      issues.push({ level: 'warning', ...where, message: `Tarefa duplicada no arquivo: "${title}"${dueDate ? ` (${dueDate})` : ''} — a segunda cópia será ignorada.` });
+      issues.push({ level: 'warning', ...where, message: `Tarefa duplicada no arquivo: "${title}"${dueDate ? ` (${dueDate})` : ''}, a segunda cópia será ignorada.` });
       return;
     }
     taskSeen.add(key);
@@ -443,9 +443,9 @@ export function parseExchange(input: string | unknown): ParseResult {
     if (!item || typeof item !== 'object') { issues.push({ level: 'error', ...where, message: 'Disciplina não é um objeto.' }); return; }
     const o = item as Record<string, unknown>;
     const name = str(o.name ?? o.nome);
-    if (!name) { issues.push({ level: 'error', ...where, message: 'Disciplina sem "name" — ignorada.' }); return; }
+    if (!name) { issues.push({ level: 'error', ...where, message: 'Disciplina sem "name", ignorada.' }); return; }
     const key = subjectKey(name);
-    if (subjectSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Disciplina duplicada no arquivo: "${name}" — a segunda cópia será ignorada.` }); return; }
+    if (subjectSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Disciplina duplicada no arquivo: "${name}", a segunda cópia será ignorada.` }); return; }
     subjectSeen.add(key);
     const gradesRaw = o.grades ?? o.notas;
     const grades: NGrade[] = [];
@@ -454,7 +454,7 @@ export function parseExchange(input: string | unknown): ParseResult {
         if (!g || typeof g !== 'object') { issues.push({ level: 'error', category: 'subjects', index, message: `Nota inválida em "${name}" (#${gi + 1}).` }); return; }
         const go = g as Record<string, unknown>;
         const gname = str(go.name ?? go.nome ?? go.title);
-        if (!gname) { issues.push({ level: 'error', category: 'subjects', index, message: `Nota sem nome em "${name}" — ignorada.` }); return; }
+        if (!gname) { issues.push({ level: 'error', category: 'subjects', index, message: `Nota sem nome em "${name}", ignorada.` }); return; }
         const score = go.score === null || go.score === undefined || go.score === '' ? null : numOrNull(go.score ?? go.nota);
         if (go.score !== undefined && go.score !== null && go.score !== '' && score === null) issues.push({ level: 'warning', category: 'subjects', index, message: `Nota inválida em "${gname}" (${name}); tratada como "não avaliada".` });
         grades.push({
@@ -482,7 +482,7 @@ export function parseExchange(input: string | unknown): ParseResult {
         if (!a || typeof a !== 'object') return;
         const ao = a as Record<string, unknown>;
         const date = normalizeDate(ao.date ?? ao.data);
-        if (!date) { issues.push({ level: 'warning', category: 'subjects', index, message: `Frequência sem data válida em "${name}" (#${ai + 1}) — ignorada.` }); return; }
+        if (!date) { issues.push({ level: 'warning', category: 'subjects', index, message: `Frequência sem data válida em "${name}" (#${ai + 1}), ignorada.` }); return; }
         const s = str(ao.status).toLowerCase();
         const status = s === 'absent' || s === 'falta' || s === 'ausente' ? 'absent' : s === 'justified' || s === 'justificada' || s === 'justificado' ? 'justified' : 'present';
         attendance.push({ date, status, notes: str(ao.notes ?? ao.observacoes, 500) });
@@ -505,12 +505,12 @@ export function parseExchange(input: string | unknown): ParseResult {
     if (!item || typeof item !== 'object') { issues.push({ level: 'error', ...where, message: 'Trabalho não é um objeto.' }); return; }
     const o = item as Record<string, unknown>;
     const title = str(o.title ?? o.titulo);
-    if (!title) { issues.push({ level: 'error', ...where, message: 'Trabalho sem "title" — ignorado.' }); return; }
+    if (!title) { issues.push({ level: 'error', ...where, message: 'Trabalho sem "title", ignorado.' }); return; }
     const dueRaw = o.dueDate ?? o.due_date ?? o.prazo;
     const dueDate = normalizeDate(dueRaw);
     if (dueRaw && !dueDate) issues.push({ level: 'warning', ...where, message: `Prazo inválido em "${title}"; ignorado.` });
     const key = assignmentKey(title, dueDate);
-    if (assignmentSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Trabalho duplicado no arquivo: "${title}" — ignorado.` }); return; }
+    if (assignmentSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Trabalho duplicado no arquivo: "${title}", ignorado.` }); return; }
     assignmentSeen.add(key);
     const steps = asArray(o.steps ?? o.etapas).map((s) => {
       if (typeof s === 'string') return { title: s.trim(), completed: false };
@@ -532,10 +532,10 @@ export function parseExchange(input: string | unknown): ParseResult {
     if (!item || typeof item !== 'object') { issues.push({ level: 'error', ...where, message: 'Evento não é um objeto.' }); return; }
     const o = item as Record<string, unknown>;
     const title = str(o.title ?? o.titulo);
-    if (!title) { issues.push({ level: 'error', ...where, message: 'Evento sem "title" — ignorado.' }); return; }
+    if (!title) { issues.push({ level: 'error', ...where, message: 'Evento sem "title", ignorado.' }); return; }
     const startRaw = o.startDate ?? o.start_date ?? o.date ?? o.data;
     const startDate = normalizeDate(startRaw);
-    if (!startDate) { issues.push({ level: 'error', ...where, message: `Evento "${title}" sem data inicial válida (AAAA-MM-DD) — ignorado.` }); return; }
+    if (!startDate) { issues.push({ level: 'error', ...where, message: `Evento "${title}" sem data inicial válida (AAAA-MM-DD), ignorado.` }); return; }
     const startTimeRaw = o.startTime ?? o.start_time ?? o.horaInicio;
     const startTime = normalizeTime(startTimeRaw);
     if (startTimeRaw && !startTime) issues.push({ level: 'warning', ...where, message: `Horário inicial inválido em "${title}"; ignorado.` });
@@ -549,7 +549,7 @@ export function parseExchange(input: string | unknown): ParseResult {
       endTime = null;
     }
     const key = eventKey(title, startDate, startTime);
-    if (eventSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Evento duplicado no arquivo: "${title}" em ${startDate} — ignorado.` }); return; }
+    if (eventSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Evento duplicado no arquivo: "${title}" em ${startDate}, ignorado.` }); return; }
     eventSeen.add(key);
     dataset.events.push({
       ref: typeof o.ref === 'string' ? o.ref : null, key, title, description: str(o.description ?? o.descricao, 2000),
@@ -565,9 +565,9 @@ export function parseExchange(input: string | unknown): ParseResult {
     if (!item || typeof item !== 'object') { issues.push({ level: 'error', ...where, message: 'Hábito não é um objeto.' }); return; }
     const o = item as Record<string, unknown>;
     const name = str(o.name ?? o.title ?? o.nome);
-    if (!name) { issues.push({ level: 'error', ...where, message: 'Hábito sem "name" — ignorado.' }); return; }
+    if (!name) { issues.push({ level: 'error', ...where, message: 'Hábito sem "name", ignorado.' }); return; }
     const key = habitKey(name);
-    if (habitSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Hábito duplicado no arquivo: "${name}" — ignorado.` }); return; }
+    if (habitSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Hábito duplicado no arquivo: "${name}", ignorado.` }); return; }
     habitSeen.add(key);
     const logsRaw = o.logs ?? o.registros;
     const logs: Array<{ date: string; notes: string }> = [];
@@ -576,7 +576,7 @@ export function parseExchange(input: string | unknown): ParseResult {
       logsRaw.forEach((l) => {
         const lo = typeof l === 'string' ? { date: l } : ((l ?? {}) as Record<string, unknown>);
         const date = normalizeDate(lo.date ?? lo.data);
-        if (!date) { issues.push({ level: 'warning', ...where, message: `Registro de hábito com data inválida em "${name}" — ignorado.` }); return; }
+        if (!date) { issues.push({ level: 'warning', ...where, message: `Registro de hábito com data inválida em "${name}", ignorado.` }); return; }
         if (lo.completed !== undefined && !bool(lo.completed, true)) return;
         if (seenDates.has(date)) return;
         seenDates.add(date);
@@ -600,9 +600,9 @@ export function parseExchange(input: string | unknown): ParseResult {
     if (!item || typeof item !== 'object') { issues.push({ level: 'error', ...where, message: 'Rotina não é um objeto.' }); return; }
     const o = item as Record<string, unknown>;
     const title = str(o.title ?? o.name ?? o.titulo);
-    if (!title) { issues.push({ level: 'error', ...where, message: 'Rotina sem "title" — ignorada.' }); return; }
+    if (!title) { issues.push({ level: 'error', ...where, message: 'Rotina sem "title", ignorada.' }); return; }
     const key = routineKey(title);
-    if (routineSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Rotina duplicada no arquivo: "${title}" — ignorada.` }); return; }
+    if (routineSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Rotina duplicada no arquivo: "${title}", ignorada.` }); return; }
     const daysRaw = normalizeWeekdays(o.daysOfWeek ?? o.days_of_week ?? o.diasDaSemana);
     const daysOfWeek = daysRaw && daysRaw.length > 0 ? daysRaw : [0, 1, 2, 3, 4, 5, 6];
     if (daysRaw && daysRaw.length === 0) issues.push({ level: 'warning', ...where, message: `Rotina "${title}" sem dias válidos; usando todos os dias.` });
@@ -612,13 +612,13 @@ export function parseExchange(input: string | unknown): ParseResult {
       const atitle = str(ao.title ?? ao.titulo ?? ao.name);
       const startTime = normalizeTime(ao.startTime ?? ao.start_time ?? ao.inicio);
       const endTime = normalizeTime(ao.endTime ?? ao.end_time ?? ao.fim);
-      if (!atitle) { issues.push({ level: 'error', category: 'routines', index, message: `Atividade sem título em "${title}" (#${ai + 1}) — ignorada.` }); return; }
-      if (!startTime || !endTime) { issues.push({ level: 'error', category: 'routines', index, message: `Atividade "${atitle}" (${title}) precisa de startTime e endTime válidos — ignorada.` }); return; }
-      if (endTime <= startTime) { issues.push({ level: 'error', category: 'routines', index, message: `Atividade "${atitle}" (${title}) termina antes de começar — ignorada.` }); return; }
+      if (!atitle) { issues.push({ level: 'error', category: 'routines', index, message: `Atividade sem título em "${title}" (#${ai + 1}), ignorada.` }); return; }
+      if (!startTime || !endTime) { issues.push({ level: 'error', category: 'routines', index, message: `Atividade "${atitle}" (${title}) precisa de startTime e endTime válidos, ignorada.` }); return; }
+      if (endTime <= startTime) { issues.push({ level: 'error', category: 'routines', index, message: `Atividade "${atitle}" (${title}) termina antes de começar, ignorada.` }); return; }
       activities.push({ title: atitle, startTime, endTime, kind: normalizeRoutineKind(ao.kind ?? ao.tipo), notes: str(ao.notes ?? ao.observacoes, 500) });
     });
     if (activities.length === 0) {
-      issues.push({ level: 'error', ...where, message: `Rotina "${title}" não tem nenhuma atividade válida — ignorada.` });
+      issues.push({ level: 'error', ...where, message: `Rotina "${title}" não tem nenhuma atividade válida, ignorada.` });
       return;
     }
     routineSeen.add(key);
@@ -635,10 +635,10 @@ export function parseExchange(input: string | unknown): ParseResult {
     if (!item || typeof item !== 'object') { issues.push({ level: 'error', ...where, message: 'Anotação não é um objeto.' }); return; }
     const o = item as Record<string, unknown>;
     const title = str(o.title ?? o.titulo);
-    if (!title) { issues.push({ level: 'error', ...where, message: 'Anotação sem "title" — ignorada.' }); return; }
+    if (!title) { issues.push({ level: 'error', ...where, message: 'Anotação sem "title", ignorada.' }); return; }
     const content = str(o.content ?? o.conteudo, 20000);
     const key = noteKey(title, content);
-    if (noteSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Anotação duplicada no arquivo: "${title}" — ignorada.` }); return; }
+    if (noteSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Anotação duplicada no arquivo: "${title}", ignorada.` }); return; }
     noteSeen.add(key);
     const tagsRaw = o.tags;
     const tags = Array.isArray(tagsRaw) ? tagsRaw.map((t) => str(t, 30)).filter(Boolean) : [];
@@ -652,9 +652,9 @@ export function parseExchange(input: string | unknown): ParseResult {
     if (!item || typeof item !== 'object') { issues.push({ level: 'error', ...where, message: 'Treino não é um objeto.' }); return; }
     const o = item as Record<string, unknown>;
     const name = str(o.name ?? o.title ?? o.nome);
-    if (!name) { issues.push({ level: 'error', ...where, message: 'Treino sem "name" — ignorado.' }); return; }
+    if (!name) { issues.push({ level: 'error', ...where, message: 'Treino sem "name", ignorado.' }); return; }
     const key = workoutKey(name);
-    if (workoutSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Treino duplicado no arquivo: "${name}" — ignorado.` }); return; }
+    if (workoutSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Treino duplicado no arquivo: "${name}", ignorado.` }); return; }
     workoutSeen.add(key);
     const weekdayRaw = o.weekday;
     const weekday = weekdayRaw === null || weekdayRaw === undefined || weekdayRaw === '' ? null : intInRange(weekdayRaw, 0, 6, null);
@@ -675,7 +675,7 @@ export function parseExchange(input: string | unknown): ParseResult {
       logsRaw.forEach((l) => {
         const lo = (l ?? {}) as Record<string, unknown>;
         const date = normalizeDate(lo.date ?? lo.data);
-        if (!date) { issues.push({ level: 'warning', ...where, message: `Sessão de treino sem data válida em "${name}" — ignorada.` }); return; }
+        if (!date) { issues.push({ level: 'warning', ...where, message: `Sessão de treino sem data válida em "${name}", ignorada.` }); return; }
         if (seen.has(date)) return;
         seen.add(date);
         logs.push({ date, durationMinutes: intInRange(lo.durationMinutes ?? lo.duration_minutes ?? lo.duracao, 1, 1440, null), notes: str(lo.notes, 500) });
@@ -695,11 +695,11 @@ export function parseExchange(input: string | unknown): ParseResult {
     const o = item as Record<string, unknown>;
     const label = str(o.label ?? o.title ?? o.nome);
     const time = normalizeTime(o.time ?? o.horario);
-    if (!label || !time) { issues.push({ level: 'error', ...where, message: `Alarme inválido (precisa de "label" e "time" HH:mm)${label ? ` em "${label}"` : ''} — ignorado.` }); return; }
+    if (!label || !time) { issues.push({ level: 'error', ...where, message: `Alarme inválido (precisa de "label" e "time" HH:mm)${label ? ` em "${label}"` : ''}, ignorado.` }); return; }
     let weekdays = normalizeWeekdays(o.weekdays ?? o.daysOfWeek);
     if (weekdays && weekdays.length === 0) weekdays = null;
     const key = alarmKey(label, time, weekdays);
-    if (alarmSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Alarme duplicado no arquivo: "${label}" às ${time} — ignorado.` }); return; }
+    if (alarmSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Alarme duplicado no arquivo: "${label}" às ${time}, ignorado.` }); return; }
     alarmSeen.add(key);
     dataset.alarms.push({
       ref: typeof o.ref === 'string' ? o.ref : null, key, label, time, weekdays,
@@ -719,11 +719,11 @@ export function parseExchange(input: string | unknown): ParseResult {
     const startTime = normalizeTime(o.startTime ?? o.start_time ?? o.inicio);
     const endTime = normalizeTime(o.endTime ?? o.end_time ?? o.fim);
     if (!title || !date || !startTime || !endTime || endTime <= startTime) {
-      issues.push({ level: 'error', ...where, message: 'Bloco do plano inválido (precisa de title, date, startTime e endTime válidos) — ignorado.' });
+      issues.push({ level: 'error', ...where, message: 'Bloco do plano inválido (precisa de title, date, startTime e endTime válidos), ignorado.' });
       return;
     }
     const key = planBlockKey(date, startTime, title);
-    if (planSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Bloco duplicado no arquivo: "${title}" (${date} ${startTime}) — ignorado.` }); return; }
+    if (planSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Bloco duplicado no arquivo: "${title}" (${date} ${startTime}), ignorado.` }); return; }
     planSeen.add(key);
     const kind = str(o.kind, 20);
     dataset.planBlocks.push({
@@ -740,9 +740,9 @@ export function parseExchange(input: string | unknown): ParseResult {
     if (!item || typeof item !== 'object') { issues.push({ level: 'error', ...where, message: 'Projeto não é um objeto.' }); return; }
     const o = item as Record<string, unknown>;
     const name = str(o.name ?? o.title ?? o.nome);
-    if (!name) { issues.push({ level: 'error', ...where, message: 'Projeto sem "name" — ignorado.' }); return; }
+    if (!name) { issues.push({ level: 'error', ...where, message: 'Projeto sem "name", ignorado.' }); return; }
     const key = projectKey(name);
-    if (projectSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Projeto duplicado no arquivo: "${name}" — ignorado.` }); return; }
+    if (projectSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Projeto duplicado no arquivo: "${name}", ignorado.` }); return; }
     projectSeen.add(key);
     const statusRaw = str(o.status, 20).toLowerCase();
     const status = statusRaw === 'paused' || statusRaw === 'pausado' ? 'paused'
@@ -773,15 +773,15 @@ export function parseExchange(input: string | unknown): ParseResult {
     if (!item || typeof item !== 'object') { issues.push({ level: 'error', ...where, message: 'Bloqueio fixo não é um objeto.' }); return; }
     const o = item as Record<string, unknown>;
     const title = str(o.title ?? o.titulo);
-    if (!title) { issues.push({ level: 'error', ...where, message: 'Bloqueio fixo sem "title" — ignorado.' }); return; }
+    if (!title) { issues.push({ level: 'error', ...where, message: 'Bloqueio fixo sem "title", ignorado.' }); return; }
     const startTime = normalizeTime(o.startTime ?? o.start_time ?? o.inicio);
     const endTime = normalizeTime(o.endTime ?? o.end_time ?? o.fim);
-    if (!startTime || !endTime) { issues.push({ level: 'error', ...where, message: `Bloqueio "${title}" precisa de startTime e endTime válidos — ignorado.` }); return; }
-    if (endTime <= startTime) { issues.push({ level: 'error', ...where, message: `Bloqueio "${title}" termina antes de começar — ignorado.` }); return; }
+    if (!startTime || !endTime) { issues.push({ level: 'error', ...where, message: `Bloqueio "${title}" precisa de startTime e endTime válidos, ignorado.` }); return; }
+    if (endTime <= startTime) { issues.push({ level: 'error', ...where, message: `Bloqueio "${title}" termina antes de começar, ignorado.` }); return; }
     const weekdays = normalizeWeekdays(o.weekdays ?? o.daysOfWeek ?? o.diasDaSemana) ?? [];
-    if (weekdays.length === 0) { issues.push({ level: 'error', ...where, message: `Bloqueio "${title}" precisa de weekdays (0=domingo…6=sábado) — ignorado.` }); return; }
+    if (weekdays.length === 0) { issues.push({ level: 'error', ...where, message: `Bloqueio "${title}" precisa de weekdays (0=domingo…6=sábado), ignorado.` }); return; }
     const key = fixedBlockKey(title, weekdays, startTime);
-    if (blockSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Bloqueio duplicado no arquivo: "${title}" (${startTime}) — ignorado.` }); return; }
+    if (blockSeen.has(key)) { issues.push({ level: 'warning', ...where, message: `Bloqueio duplicado no arquivo: "${title}" (${startTime}), ignorado.` }); return; }
     blockSeen.add(key);
     const kindRaw = str(o.kind ?? o.tipo, 30).toLowerCase();
     const kind = (['class', 'commute', 'commitment', 'rest', 'unavailable', 'custom'] as const).includes(kindRaw as any)
@@ -898,7 +898,7 @@ export function itemLabel(category: CategoryKey, dataset: NormalizedDataset, ind
     case 'events': return `${item.title} (${item.startDate}${item.startTime ? ` ${item.startTime}` : ''})`;
     case 'habits': case 'workouts': case 'projects': return item.name;
     case 'fixedBlocks': return `${item.title} (${item.startTime}–${item.endTime})`;
-    case 'alarms': return `${item.label} — ${item.time}`;
+    case 'alarms': return `${item.label}, ${item.time}`;
     case 'settings': return item.key;
     default: return '';
   }
@@ -1043,7 +1043,7 @@ export interface ApplyResult {
 
 /**
  * Executa o plano de importação em uma única transação no SQLite local.
- * Em "substituir", apenas as categorias selecionadas são apagadas — nunca tudo silenciosamente.
+ * Em "substituir", apenas as categorias selecionadas são apagadas, nunca tudo silenciosamente.
  */
 export async function applyImport(dataset: NormalizedDataset, plan: ImportPlan): Promise<ApplyResult> {
   const ts = nowStamp();

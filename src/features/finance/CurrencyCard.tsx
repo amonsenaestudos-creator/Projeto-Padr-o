@@ -75,7 +75,7 @@ export function CurrencyCard() {
             </span>
           </div>
           <p className="mt-2 text-[10.5px] leading-4 text-[var(--text-soft)]">
-            Informativo (AwesomeAPI), atualizado a cada 30 min{info.stale ? ' — usando a última resposta guardada' : ''}. Não altera seus lançamentos.
+            Informativo (AwesomeAPI), atualizado a cada 30 min{info.stale ? ', usando a última resposta guardada' : ''}. Não altera seus lançamentos.
           </p>
         </>
       ) : (

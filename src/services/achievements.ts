@@ -30,7 +30,7 @@ export interface Achievement {
 
 const RULES: Array<Omit<Achievement, 'current' | 'unlocked'> & { metric: keyof AchievementStats }> = [
   { id: 'first-capture', title: 'Primeira captura', description: 'Você guardou a primeira coisa no app.', hint: 'Crie uma tarefa, nota ou item na caixa de entrada.', metric: 'tasks', target: 1 },
-  { id: 'ten-tasks', title: 'Dez tarefas', description: 'Dez tarefas registradas — o começo de um ritmo.', hint: 'Registre 10 tarefas.', metric: 'tasks', target: 10 },
+  { id: 'ten-tasks', title: 'Dez tarefas', description: 'Dez tarefas registradas, o começo de um ritmo.', hint: 'Registre 10 tarefas.', metric: 'tasks', target: 10 },
   { id: 'fifty-done', title: 'Cinquenta feitas', description: '50 tarefas concluídas.', hint: 'Conclua 50 tarefas.', metric: 'completedTasks', target: 50 },
   { id: 'note-keeper', title: 'Caderno vivo', description: '25 anotações guardadas.', hint: 'Guarde 25 anotações.', metric: 'notes', target: 25 },
   { id: 'inbox-zero', title: 'Triagem em dia', description: 'Você já esvaziou a caixa de entrada alguma vez.', hint: 'Guarde e organize itens da caixa (10 registros).', metric: 'inboxItems', target: 10 },

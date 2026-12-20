@@ -1,7 +1,7 @@
 /**
  * Busca de livros na Open Library (Internet Archive).
  *
- * Sem chave e com CORS liberado. Só o texto digitado é enviado — nada de dados
+ * Sem chave e com CORS liberado. Só o texto digitado é enviado, nada de dados
  * pessoais. Se a rede falhar, a busca simplesmente retorna vazio e o formulário
  * manual continua funcionando.
  */

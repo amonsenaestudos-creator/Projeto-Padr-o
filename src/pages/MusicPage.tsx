@@ -212,7 +212,7 @@ export function MusicPage() {
       <PageHeader
         eyebrow="Som e ritmo"
         title="Música"
-        description="Playlists por contexto — foco, estudo, treino, caminho, dormir. Só a organização fica salva aqui; o som abre no player oficial."
+        description="Playlists por contexto, foco, estudo, treino, caminho, dormir. Só a organização fica salva aqui; o som abre no player oficial."
       />
 
       {error && (
@@ -440,7 +440,7 @@ export function MusicPage() {
                 <div className="empty-state">
                   <Music2 className="h-5 w-5" aria-hidden="true" />
                   <p className="font-medium text-[var(--text)]">Playlist vazia</p>
-                  <p className="max-w-sm text-sm text-[var(--text-muted)]">Adicione a primeira faixa pelo campo acima — nome e link bastam.</p>
+                  <p className="max-w-sm text-sm text-[var(--text-muted)]">Adicione a primeira faixa pelo campo acima, nome e link bastam.</p>
                 </div>
               ) : visibleTracks.length === 0 ? (
                 <p className="px-1 text-sm text-[var(--text-muted)]">Nada encontrado com esse filtro.</p>
@@ -504,7 +504,7 @@ export function MusicPage() {
                   <ChevronDown className="h-4 w-4" aria-hidden="true" /> O que fica salvo (e o que não fica)
                 </summary>
                 <ul className="mt-2 space-y-1 text-[12.5px] leading-5 text-[var(--text-muted)]">
-                  <li>· Nome da playlist, contexto, faixa, artista e link — no banco do aparelho.</li>
+                  <li>· Nome da playlist, contexto, faixa, artista e link, no banco do aparelho.</li>
                   <li>· Nenhum áudio ou vídeo é baixado; nada funciona como “offline” de música.</li>
                   <li>· Player embutido usa o serviço original (YouTube, Spotify, Deezer, SoundCloud, Apple), que pode pedir login.</li>
                   <li>· Se a internet cair, a lista continua visível, mas o som não toca.</li>
@@ -526,7 +526,7 @@ export function MusicPage() {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[10.5px] text-[var(--text-soft)]">Só o registro local de que você abriu o player — nenhum dado do serviço de música é lido.</p>
+          <p className="mt-2 text-[10.5px] text-[var(--text-soft)]">Só o registro local de que você abriu o player, nenhum dado do serviço de música é lido.</p>
         </section>
       )}
 

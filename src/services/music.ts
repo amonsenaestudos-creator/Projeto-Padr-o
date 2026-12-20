@@ -219,7 +219,7 @@ export async function toggleFavorite(id: string): Promise<void> {
 
 /** Texto simples da playlist para copiar (sem mídia, sem link de download). */
 export function playlistAsText(name: string, tracks: MusicTrack[]): string {
-  const lines = tracks.map((track, index) => `${index + 1}. ${track.title}${track.artist ? ` — ${track.artist}` : ''}${track.url ? `\n   ${track.url}` : ''}`);
+  const lines = tracks.map((track, index) => `${index + 1}. ${track.title}${track.artist ? `, ${track.artist}` : ''}${track.url ? `\n   ${track.url}` : ''}`);
   return [`${name}`, '', ...lines].join('\n');
 }
 

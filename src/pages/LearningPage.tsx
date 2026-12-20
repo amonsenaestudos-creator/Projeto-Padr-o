@@ -49,7 +49,7 @@ export function LearningPage() {
       <PageHeader
         eyebrow="Aprender"
         title="Desenvolvimento"
-        description="Trilhas com etapas, horas de estudo registradas e habilidades. O progresso é calculado pelas etapas concluídas — sem estimativa inventada."
+        description="Trilhas com etapas, horas de estudo registradas e habilidades. O progresso é calculado pelas etapas concluídas, sem estimativa inventada."
       />
 
       {error && <p className="rounded-[12px] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{error}</p>}

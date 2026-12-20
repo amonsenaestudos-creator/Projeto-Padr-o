@@ -176,7 +176,7 @@ export function IntegrationsPage() {
       <PageHeader
         eyebrow="Conexões"
         title="Integrações"
-        description="Só o que funciona sem login: embeds oficiais, APIs públicas, links e importação/exportação de arquivos. O que exigiria OAuth ou chave aparece marcado — nada é conectado de mentira."
+        description="Só o que funciona sem login: embeds oficiais, APIs públicas, links e importação/exportação de arquivos. O que exigiria OAuth ou chave aparece marcado, nada é conectado de mentira."
       />
 
       {error && <p className="rounded-[12px] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{error}</p>}
@@ -186,7 +186,7 @@ export function IntegrationsPage() {
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
         <div className="text-[12.5px] leading-5 text-[var(--text-muted)]">
           <p><strong className="font-semibold text-[var(--text)]">Como funciona:</strong> links e players carregam do serviço original; APIs públicas recebem só o que você digita (usuário do GitHub, termo de busca); arquivos são lidos no aparelho.</p>
-          <p className="mt-1">Nenhum token, senha ou <code>client_secret</code> fica guardado aqui. OAuth com Google/Spotify/Notion exigiria um backend — por isso ainda não existe.</p>
+          <p className="mt-1">Nenhum token, senha ou <code>client_secret</code> fica guardado aqui. OAuth com Google/Spotify/Notion exigiria um backend, por isso ainda não existe.</p>
         </div>
       </section>
 
@@ -340,7 +340,7 @@ export function IntegrationsPage() {
       />
 
       <p className="flex items-center gap-1.5 text-[11px] text-[var(--text-soft)]">
-        <Plug className="h-3.5 w-3.5" aria-hidden="true" /> Precisa de algo que só existe com OAuth? Fale com o desenvolvedor — não vamos fingir conexão.
+        <Plug className="h-3.5 w-3.5" aria-hidden="true" /> Precisa de algo que só existe com OAuth? Fale com o desenvolvedor, não vamos fingir conexão.
         <Trash2 className="hidden" aria-hidden="true" />
       </p>
     </div>

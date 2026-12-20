@@ -5,7 +5,7 @@ import { cn } from '@/utils/date';
 
 /**
  * Prévia real e isolada de um tema: sidebar, painel, cartões de tarefas,
- * agenda, hábitos, gráfico, botões e menu — usando as mesmas variáveis CSS
+ * agenda, hábitos, gráfico, botões e menu, usando as mesmas variáveis CSS
  * do app, porém restritas ao contêiner (não altera o tema ativo).
  */
 export function ThemePreview({ theme, customization, compact = false }: { theme: ThemeDef; customization?: Customization; compact?: boolean }) {
@@ -68,7 +68,7 @@ export function ThemePreview({ theme, customization, compact = false }: { theme:
             <div className="card space-y-1.5 p-2.5">
               <p className="text-[10px] font-semibold">Agenda</p>
               {[
-                { time: '08:00', t: 'Aula — Matemática', color: 'var(--ev-class)' },
+                { time: '08:00', t: 'Aula, Matemática', color: 'var(--ev-class)' },
                 { time: '14:30', t: 'Prova de História', color: 'var(--ev-exam)' },
                 { time: '18:00', t: 'Treino', color: 'var(--ev-workout)' },
               ].map((ev) => (

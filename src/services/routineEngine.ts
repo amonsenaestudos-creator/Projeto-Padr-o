@@ -289,7 +289,7 @@ export function buildAttentionItems(input: AttentionInput): AttentionItem[] {
     items.push({
       id: 'busy', severity: 'medium', kind: 'overload',
       title: 'Dia bem cheio',
-      detail: `${Math.round((day.plannedMinutes / 60) * 10) / 10}h de ${Math.round((day.availableMinutes / 60) * 10) / 10}h disponíveis (${day.loadPct}%). Pouco espaço livre — proteja pausas.`,
+      detail: `${Math.round((day.plannedMinutes / 60) * 10) / 10}h de ${Math.round((day.availableMinutes / 60) * 10) / 10}h disponíveis (${day.loadPct}%). Pouco espaço livre, proteja pausas.`,
       to: '/planejamento', actionLabel: 'Ver planejamento', meta: `${day.loadPct}% ocupado`,
     });
   }

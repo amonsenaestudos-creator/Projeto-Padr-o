@@ -48,7 +48,7 @@ export function BottomNav({ onQuickAdd }: { onQuickAdd: () => void }) {
       aria-label="Navegação principal"
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(env(safe-area-inset-bottom),10px)] md:hidden"
     >
-      <div className="pointer-events-auto mx-auto flex max-w-lg items-center justify-between gap-0.5 rounded-[24px] border border-[var(--glass-border)] bg-[color-mix(in_srgb,var(--bg-elev)_92%,transparent)] p-1.5 shadow-[0_16px_40px_-18px_rgba(0,0,0,0.42)] backdrop-blur-md">
+      <div className="pointer-events-auto mx-auto flex max-w-lg items-center justify-between gap-0.5 rounded-[24px] border border-[var(--glass-border)] bg-[var(--bg-elev)] p-1.5 shadow-[0_16px_40px_-18px_rgba(0,0,0,0.42)]">
         {left.map((item) => <NavItem key={item.to} {...item} />)}
 
         <div className="relative -mt-6 flex w-[64px] shrink-0 justify-center">

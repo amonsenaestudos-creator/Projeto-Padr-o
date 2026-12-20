@@ -139,7 +139,7 @@ export function QuickAddSheet({ open, onClose }: Props) {
         <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">Captura universal</p>
-            <p className="truncate text-[13px] text-[var(--text-muted)]">Escreva como falaria — o app identifica o destino.</p>
+            <p className="truncate text-[13px] text-[var(--text-muted)]">Escreva como falaria, o app identifica o destino.</p>
           </div>
           <button className="icon-btn !h-8 !w-8" onClick={onClose} aria-label="Fechar"><X className="h-4 w-4" aria-hidden="true" /></button>
         </div>
@@ -166,7 +166,7 @@ export function QuickAddSheet({ open, onClose }: Props) {
                     {CAPTURE_KIND_LABEL[effective.kind]} · {effective.title}
                   </p>
                   <p className="mt-0.5 text-[11.5px] leading-4 text-[var(--text-muted)]">
-                    {hint || 'Sem data definida — o destino decide o resto.'}
+                    {hint || 'Sem data definida, o destino decide o resto.'}
                   </p>
                   {effective.question && <p className="mt-1 text-[11.5px] leading-4 text-[var(--warn)]">{effective.question}</p>}
                 </div>

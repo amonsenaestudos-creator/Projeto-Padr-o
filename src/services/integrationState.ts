@@ -10,7 +10,7 @@ export interface IntegrationState {
 export type IntegrationStates = Record<string, IntegrationState>;
 
 export const INTEGRATION_STATES_KEY = 'integration_states';
-/** Cache das APIs públicas (clima/feriados/câmbio) — apagado ao revogar. */
+/** Cache das APIs públicas (clima/feriados/câmbio), apagado ao revogar. */
 export const INTEGRATION_CACHE_PREFIX = 'integration_cache:';
 
 export function parseIntegrationStates(raw: string | undefined | null): IntegrationStates {

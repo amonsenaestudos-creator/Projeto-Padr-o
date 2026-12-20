@@ -20,10 +20,12 @@ export interface HelpGlossary { term: string; definition: string }
 
 export const HELP_TOPICS: HelpTopic[] = [
   {
-    id: 'inicio', title: 'Meu dia (painel)', route: '/', summary: 'O painel reúne o que importa agora: atenção, foco, hábitos, agenda e prazos — na ordem que você escolher.',
+    id: 'inicio', title: 'Meu dia (painel)', route: '/', summary: 'O painel reúne o que importa agora: atenção, foco, hábitos, agenda e prazos, na ordem que você escolher.',
     bullets: [
-      '“Preciso da sua atenção” mostra atrasos, conflitos, prazos e hábitos negligenciados com dados reais.',
-      'O foco atual tem botões para concluir ou adiar sem sair do painel.',
+      '“O que pede atenção” mostra atrasos, conflitos, prazos e hábitos negligenciados com dados reais, sem inventar urgência.',
+      'O “Próximo passo” fica logo abaixo do cabeçalho, com o motivo e o atalho para agir.',
+      '“Continuar de onde parou” e “Próximos 7 dias” mostram só o que existe de verdade.',
+      'A prioridade de agora tem botões para concluir ou adiar sem sair do painel.',
       'Em “Personalizar painel” você oculta, mostra e reordena as seções (salvo em `dash_layout`).',
       'A captura rápida do painel também classifica a frase; use o botão + ou a tecla N em qualquer tela.',
     ],
@@ -49,7 +51,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     keywords: ['agenda', 'evento', 'compromisso', 'aula', 'prova', 'semana', 'calendario'],
   },
   {
-    id: 'caixa', title: 'Caixa de entrada universal', route: '/caixa', summary: 'Um lugar para guardar qualquer coisa e organizar depois — sem virar tarefa na hora.',
+    id: 'caixa', title: 'Caixa de entrada universal', route: '/caixa', summary: 'Um lugar para guardar qualquer coisa e organizar depois, sem virar tarefa na hora.',
     bullets: [
       'Escreva a frase; a classificação sugere tarefa, compromisso, anotação, lazer, hábito ou finanças.',
       'Converta em tarefa, compromisso de hoje, anotação ou projeto com um toque.',
@@ -163,7 +165,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       'Arquivos ficam no IndexedDB (25 MB por arquivo, 200 MB no total) e são baixados um a um.',
       'O backup JSON leva o índice e os vínculos; os arquivos em si precisam ser baixados.',
       '“Relacionado a” liga o item a uma tarefa, projeto, disciplina, trabalho, evento ou lazer.',
-      'Etiquetas e pastas são texto livre — a busca considera tudo.',
+      'Etiquetas e pastas são texto livre, a busca considera tudo.',
     ],
     keywords: ['biblioteca', 'pdf', 'arquivo', 'anexo', 'pasta', 'etiqueta', 'segundo cerebro', 'vinculo'],
   },
@@ -197,11 +199,11 @@ export const HELP_TOPICS: HelpTopic[] = [
 export const HELP_FAQ: HelpFaq[] = [
   { question: 'Meus dados saem do aparelho?', answer: 'Não, exceto quando você ativa uma conexão opcional (clima, feriados, câmbio) ou abre um link externo. O backup é um arquivo baixado por você.' },
   { question: 'O app avisa com o celular fechado?', answer: 'Hoje os avisos são do app aberto. Alarmes nativos dependem do app Android e de permissões do sistema; não afirmamos que funcionam sem teste em aparelho real.' },
-  { question: 'Posso usar em dois aparelhos?', answer: 'Sim, levando o backup em JSON manualmente. Sincronização automática exigiria um serviço externo e resolução de conflitos — ainda não existe.' },
+  { question: 'Posso usar em dois aparelhos?', answer: 'Sim, levando o backup em JSON manualmente. Sincronização automática exigiria um serviço externo e resolução de conflitos, ainda não existe.' },
   { question: 'Como restauro um backup?', answer: 'Dados → Backup completo → Restaurar arquivo. O app mostra o que encontrou, confere a integridade e oferece baixar o estado atual antes de substituir.' },
   { question: 'A captura inteligente cria a coisa errada?', answer: 'Ela mostra uma prévia com o destino e o que entendeu. Você pode trocar o tipo antes de salvar; quando falta um dado (como o valor de um gasto), o app pergunta.' },
   { question: 'Perdi uma tarefa ao apagar. Dá para voltar?', answer: 'Tarefas e eventos apagados ficam em “Exclusões recentes” (até 8). Outros módulos ainda não têm lixeira e devem ser recuperados pelo backup.' },
-  { question: 'Ouvir música offline?', answer: 'Só links de streaming — o app não baixa mídia protegida. A lista fica visível offline, mas o som depende do serviço.' },
+  { question: 'Ouvir música offline?', answer: 'Só links de streaming, o app não baixa mídia protegida. A lista fica visível offline, mas o som depende do serviço.' },
   { question: 'Por que não conecta com o Google?', answer: 'Sem um backend para trocar e guardar tokens com segurança, qualquer OAuth no navegador seria inseguro. Preferimos não simular conexão.' },
 ];
 

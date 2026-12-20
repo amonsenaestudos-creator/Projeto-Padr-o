@@ -310,7 +310,7 @@ export function HaircutJournal({ cuts: cutOptions, selectedCut, onUseCut }: Prop
         <p className="mt-4 text-sm text-[var(--text-muted)]">Carregando…</p>
       ) : cuts.length === 0 ? (
         <p className="mt-4 rounded-[14px] border border-dashed border-[var(--border-strong)] p-4 text-sm text-[var(--text-muted)]">
-          Nenhum corte registrado ainda. Registre o próximo para começar a linha do tempo — foto é opcional.
+          Nenhum corte registrado ainda. Registre o próximo para começar a linha do tempo, foto é opcional.
         </p>
       ) : (
         <ol className="mt-4 space-y-2">
