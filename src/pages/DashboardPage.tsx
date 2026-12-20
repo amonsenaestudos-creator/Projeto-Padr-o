@@ -416,7 +416,7 @@ export function DashboardPage() {
               <h1 className="page-title mt-0.5 !text-[clamp(1.35rem,5vw,1.8rem)]">Meu dia</h1>
               <p className="mt-1 text-[12.5px] leading-5 text-[var(--text-muted)]">{dateLabel} · {timeLabel}</p>
               {identity.tagline && (
-                <p className="mt-0.5 hidden text-[11.5px] italic text-[var(--text-soft)] sm:block">“{identity.tagline}”</p>
+                <p className="hide-in-discreet mt-0.5 hidden text-[11.5px] italic text-[var(--text-soft)] sm:block">“{identity.tagline}”</p>
               )}
             </div>
           </div>
@@ -454,7 +454,7 @@ export function DashboardPage() {
           {weatherLine && (
             <>
               <span className="text-[var(--text-soft)]" aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1.5" title="Open-Meteo · atualizado a cada hora">
+              <span className="hide-in-discreet inline-flex items-center gap-1.5" title="Open-Meteo · atualizado a cada hora">
                 {weatherNow?.rainAt
                   ? <CloudRain className="h-3.5 w-3.5 text-[var(--info)]" aria-hidden="true" />
                   : <CloudSun className="h-3.5 w-3.5 text-[var(--warn)]" aria-hidden="true" />}
@@ -920,6 +920,7 @@ export function DashboardPage() {
                 />
                 <QuickTile
                   to="/financas" icon={Wallet} label="Saldo do mês"
+                  sensitive
                   value={(finMonth.income - finMonth.expense).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}
                   hint={finMonth.income + finMonth.expense === 0 ? 'Sem movimentações neste mês' : `Entrou ${finMonth.income.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}`}
                   tone={finMonth.income - finMonth.expense < 0 ? 'danger' : 'default'}
@@ -1071,8 +1072,8 @@ function ModuleTile({ to, icon: Icon, label, hint }: { to: string; icon: typeof 
   );
 }
 
-function QuickTile({ to, icon: Icon, label, value, hint, tone = 'default', smallValue }: {
-  to: string; icon: typeof ListChecks; label: string; value: string; hint: string; tone?: 'default' | 'ok' | 'danger'; smallValue?: boolean;
+function QuickTile({ to, icon: Icon, label, value, hint, tone = 'default', smallValue, sensitive = false }: {
+  to: string; icon: typeof ListChecks; label: string; value: string; hint: string; tone?: 'default' | 'ok' | 'danger'; smallValue?: boolean; sensitive?: boolean;
 }) {
   return (
     <Link to={to} className="quick-tile group">
@@ -1081,7 +1082,7 @@ function QuickTile({ to, icon: Icon, label, value, hint, tone = 'default', small
         <ArrowRight className="h-3.5 w-3.5 text-[var(--text-soft)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]" aria-hidden="true" />
       </div>
       <p className="mt-3 text-xs font-medium text-[var(--text-muted)]">{label}</p>
-      <p className={cn('mt-0.5 font-semibold tabular tracking-[-0.02em]', smallValue ? 'text-[19px] md:text-[21px]' : 'text-[24px] md:text-[27px]', tone === 'ok' && 'text-[var(--ok)]', tone === 'danger' && 'text-[var(--danger)]')}>{value}</p>
+      <p className={cn('mt-0.5 font-semibold tabular tracking-[-0.02em]', sensitive && 'sensitive-amount', smallValue ? 'text-[19px] md:text-[21px]' : 'text-[24px] md:text-[27px]', tone === 'ok' && 'text-[var(--ok)]', tone === 'danger' && 'text-[var(--danger)]')}>{value}</p>
       <p className="mt-1 text-[11.5px] leading-4 text-[var(--text-muted)]">{hint}</p>
     </Link>
   );

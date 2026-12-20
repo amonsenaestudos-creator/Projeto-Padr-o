@@ -40,6 +40,7 @@ export interface MusicPlaylist {
   createdAt: string;
   updatedAt: string;
   trackCount: number;
+  coverPhotoId: string | null;
 }
 
 export interface MusicTrack {
@@ -130,6 +131,7 @@ const mapPlaylist = (row: any): MusicPlaylist => ({
   createdAt: String(row.created_at),
   updatedAt: String(row.updated_at),
   trackCount: Number(row.track_count ?? 0),
+  coverPhotoId: row.cover_photo_id ? String(row.cover_photo_id) : null,
 });
 
 const mapTrack = (row: any): MusicTrack => ({
@@ -164,6 +166,10 @@ export async function createPlaylist(input: PlaylistInput): Promise<string> {
     [id, input.name.trim(), input.context, (input.description ?? '').trim(), ts, ts],
   );
   return id;
+}
+
+export async function setPlaylistCover(id: string, photoId: string | null): Promise<void> {
+  await db.run('UPDATE music_playlists SET cover_photo_id = ?, updated_at = ? WHERE id = ?', [photoId, nowIso(), id]);
 }
 
 export async function updatePlaylist(id: string, input: PlaylistInput): Promise<void> {
@@ -215,4 +221,58 @@ export async function toggleFavorite(id: string): Promise<void> {
 export function playlistAsText(name: string, tracks: MusicTrack[]): string {
   const lines = tracks.map((track, index) => `${index + 1}. ${track.title}${track.artist ? ` — ${track.artist}` : ''}${track.url ? `\n   ${track.url}` : ''}`);
   return [`${name}`, '', ...lines].join('\n');
+}
+
+
+/* ---------------------- histórico e favoritas ---------------------- */
+
+export interface PlayedTrack {
+  id: string;
+  title: string;
+  artist: string;
+  playlistName: string;
+  playedAt: string;
+}
+
+export async function recordPlay(track: MusicTrack, playlistName: string): Promise<void> {
+  await db.run(
+    'INSERT INTO music_plays (id, track_id, playlist_id, played_at) VALUES (?, ?, ?, ?)',
+    [createId(), track.id, track.playlistId, nowIso()],
+  );
+  // Histórico curto: mantém as 200 últimas reproduções.
+  await db.run('DELETE FROM music_plays WHERE id NOT IN (SELECT id FROM music_plays ORDER BY played_at DESC LIMIT 200)');
+  void playlistName;
+}
+
+export async function listRecentPlays(limit = 8): Promise<PlayedTrack[]> {
+  const rows = await db.query<any>(
+    `SELECT p.id, p.played_at, t.title, t.artist, pl.name AS playlist_name
+     FROM music_plays p
+     JOIN music_tracks t ON t.id = p.track_id
+     LEFT JOIN music_playlists pl ON pl.id = p.playlist_id
+     ORDER BY p.played_at DESC
+     LIMIT ?`,
+    [limit],
+  );
+  return rows.map((row) => ({
+    id: String(row.id),
+    title: String(row.title),
+    artist: String(row.artist ?? ''),
+    playlistName: String(row.playlist_name ?? ''),
+    playedAt: String(row.played_at),
+  }));
+}
+
+export interface FavoriteTrack extends MusicTrack { playlistName: string }
+
+export async function listFavoriteTracks(): Promise<FavoriteTrack[]> {
+  const rows = await db.query<any>(
+    `SELECT t.*, p.name AS playlist_name
+     FROM music_tracks t
+     LEFT JOIN music_playlists p ON p.id = t.playlist_id
+     WHERE t.favorite = 1
+     ORDER BY t.updated_at DESC
+     LIMIT 200`,
+  );
+  return rows.map((row) => ({ ...mapTrack(row), playlistName: String(row.playlist_name ?? '') }));
 }

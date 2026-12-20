@@ -299,6 +299,7 @@ class DatabaseManager {
       'ALTER TABLE tasks ADD COLUMN preferred_time TEXT',
       'ALTER TABLE tasks ADD COLUMN available_days TEXT',
       "ALTER TABLE tasks ADD COLUMN flexibility TEXT NOT NULL DEFAULT 'flexible'",
+      'ALTER TABLE music_playlists ADD COLUMN cover_photo_id TEXT',
     ];
     for (const sql of columnMigrations) {
       try { await adapter.run(sql); } catch { /* coluna já existe */ }

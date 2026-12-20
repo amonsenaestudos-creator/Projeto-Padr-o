@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight,
-  CircleHelp, ClipboardCheck, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Moon, Music2, Palette, Pencil, Plus, Scissors, Search, Settings, SlidersHorizontal, Sparkles, Sun, UserRound, Wallet,
+  BookMarked, CircleHelp, ClipboardCheck, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Moon, Music2, Palette, Plug, Pencil, Plus, Scissors, Search, Settings, SlidersHorizontal, Sparkles, Sun, UserRound, Wallet,
 } from 'lucide-react';
 import { BottomNav } from '@/components/BottomNav';
 import { SearchCommand } from '@/components/SearchCommand';
@@ -40,6 +40,7 @@ const navItems: NavItem[] = [
   { to: '/desenvolvimento', label: 'Desenvolvimento', icon: Code2, section: 'Vida', hint: 'Trilhas, habilidades e horas de estudo' },
   { to: '/lazer', label: 'Lazer', icon: Gamepad2, section: 'Vida', hint: 'Jogos, filmes, lugares e ideias' },
   { to: '/musica', label: 'Música', icon: Music2, section: 'Vida', hint: 'Playlists por contexto, só links' },
+  { to: '/biblioteca', label: 'Biblioteca', icon: BookMarked, section: 'Vida', hint: 'PDFs, links, arquivos e etiquetas' },
   { to: '/projetos', label: 'Projetos', icon: FolderKanban, section: 'Vida', hint: 'Objetivos, etapas e tarefas' },
   { to: '/glowup', label: 'Glow Up', icon: Scissors, section: 'Vida', hint: 'Cabelo, pele e autocuidado' },
 
@@ -54,11 +55,13 @@ const navItems: NavItem[] = [
   { to: '/historico', label: 'Histórico', icon: History, section: 'Sistema', hint: 'O que mudou' },
   { to: '/alarmes', label: 'Alarmes', icon: AlarmClock, section: 'Sistema', hint: 'Nativo no Android' },
   { to: '/dados', label: 'Dados & IA', icon: Database, section: 'Sistema', hint: 'Importar, exportar, backup' },
+  { to: '/integracoes', label: 'Integrações', icon: Plug, section: 'Sistema', hint: 'Embeds, APIs públicas e importação' },
   { to: '/meu-espaco', label: 'Meu Espaço', icon: UserRound, section: 'Seu espaço', hint: 'Perfil, metas, atalhos e barra do celular' },
   { to: '/temas', label: 'Temas', icon: Palette, section: 'Seu espaço', hint: 'Galeria de temas e editor visual' },
   { to: '/personalizar', label: 'Personalizar', icon: SlidersHorizontal, section: 'Seu espaço', hint: 'Aparência, painéis, perfis e assistente' },
   { to: '/configuracoes', label: 'Configurações', icon: Settings, section: 'Seu espaço', hint: 'Preferências técnicas e dados' },
   { to: '/ajuda', label: 'Ajuda', icon: CircleHelp, section: 'Seu espaço', hint: 'Como usar cada módulo e FAQ' },
+  { to: '/creditos', label: 'Créditos', icon: HeartPulse, section: 'Seu espaço', hint: 'Sobre o app e conquistas discretas' },
 ];
 
 export function AppLayout() {

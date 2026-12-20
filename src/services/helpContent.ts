@@ -147,12 +147,23 @@ export const HELP_TOPICS: HelpTopic[] = [
     keywords: ['assistente', 'chat', 'comando', 'ajuda', 'perguntar'],
   },
   {
-    id: 'integracao', title: 'Integrações e conexões', route: '/configuracoes', summary: 'Clima, feriados, câmbio e Open Library são opcionais e desligados por padrão.',
+    id: 'biblioteca', title: 'Biblioteca e segundo cérebro', route: '/biblioteca', summary: 'PDFs, imagens, links e anotações com pastas, etiquetas, favoritos e vínculos com disciplinas, projetos, tarefas e eventos.',
     bullets: [
-      'Só a coordenada da cidade e o ano do calendário saem do aparelho.',
+      'Arquivos ficam no IndexedDB (25 MB por arquivo, 200 MB no total) e são baixados um a um.',
+      'O backup JSON leva o índice e os vínculos; os arquivos em si precisam ser baixados.',
+      '“Relacionado a” liga o item a uma tarefa, projeto, disciplina, trabalho, evento ou lazer.',
+      'Etiquetas e pastas são texto livre — a busca considera tudo.',
+    ],
+    keywords: ['biblioteca', 'pdf', 'arquivo', 'anexo', 'pasta', 'etiqueta', 'segundo cerebro', 'vinculo'],
+  },
+  {
+    id: 'integracao', title: 'Integrações e conexões', route: '/integracoes', summary: 'Embeds oficiais, APIs públicas e importação/exportação. O que exige OAuth aparece marcado e não é simulado.',
+    bullets: [
+      'Só a coordenada da cidade e o ano do calendário saem do aparelho nas integrações de clima/feriados.',
+      'Calendário: importe .ics do Google/Outlook/Apple e exporte a sua agenda pelo mesmo formato.',
+      'GitHub: consulta repositórios públicos por usuário, sem token.',
       'OAuth (Google, Spotify, Notion) ainda não existe: exigiria backend para guardar tokens com segurança.',
-      'Música e biblioteca usam links e embeds oficiais, sem API paga.',
-      'Alternativas sem login: backup/importação de arquivos e links externos.',
+      '“Revogar” apaga o estado salvo e o cache das APIs públicas.',
     ],
     keywords: ['integracao', 'conexao', 'oauth', 'google', 'spotify', 'notion', 'api'],
   },
@@ -189,7 +200,10 @@ export const HELP_GLOSSARY: HelpGlossary[] = [
   { term: 'Plano sugerido', definition: 'Blocos de foco propostos a partir dos minutos livres reais; você revisa antes de salvar.' },
   { term: 'Perfil (preset)', definition: 'Conjunto de preferências de comportamento. Não é uma conta separada nem isola dados.' },
   { term: 'Exclusões recentes', definition: 'Cópia temporária de tarefas e eventos apagados, para restaurar.' },
-  { term: 'IndexedDB', definition: 'Banco local do navegador onde o app guarda seus dados e as fotos.' },
+  { term: 'IndexedDB', definition: 'Banco local do navegador onde o app guarda seus dados, as fotos e os arquivos da biblioteca.' },
+  { term: 'Vínculo (segundo cérebro)', definition: 'Ligação entre um item da biblioteca/anotação e uma tarefa, projeto, disciplina, evento ou lazer.' },
+  { term: 'Sessão de foco', definition: 'Tempo cronometrado no timer de foco; não bloqueia apps nem muda tarefas.' },
+  { term: 'Modo discreto', definition: 'Aparência sóbria que esconde valores marcados como sensíveis. É visual, não é segurança.' },
 ];
 
 function normalize(value: string): string {

@@ -27,14 +27,14 @@ depende de credenciais, backend ou teste físico. Nada aqui é promessa de integ
 | 2 | Meu dia | ✅ **feito**: próximo passo recomendado, boas-vindas de volta, primeiros passos com tour/captura/ajuda | Resumo de amanhã e sobrecarga detalhada já existem em widgets | Parcial: próximos estados na etapa de administração |
 | 3 | Caixa universal | ✅ **feito**: `capture.ts` + `captureSave.ts` classificam e gravam; triagem com sugestão e lote | Links, arquivos e voz entram na etapa de biblioteca/mobile | Fase concluída para texto |
 | 4 | Administração | Manual + plano sugerido | Sem níveis, sem replanejamento automático com desfazer | Modo assistido como padrão (**documentado**); automação revisada na próxima etapa |
-| 5 | Integrações web | 4 APIs públicas | Sem catálogo com permissões/estado/erros, sem adaptadores por serviço | Catálogo e adaptadores **na etapa 5** (sem simular OAuth) |
-| 6 | Música avançada | Playlists + player | Sem timer, coleções, capas, histórico, vínculo com foco | **Etapa 6** |
-| 7 | Biblioteca | Materiais de disciplina (texto) | Sem arquivos/PDF/anexos | **Etapa 4** (exige quota e `fileStore`) |
-| 8 | Segundo cérebro | Notas com categoria/tags | Sem vínculos entre entidades, sem busca contextual | **Etapa 4** (tabela de vínculos) |
+| 5 | Integrações web | ✅ **feito**: catálogo com modo/permissões/estado, .ics, GitHub público, revogar | OAuth segue fora (backend) | Entregue sem simular conexão |
+| 6 | Música avançada | ✅ **feito**: capas, favoritas, histórico, timer de foco e sessões | Bloqueio de apps não existe | Entregue |
+| 7 | Biblioteca | ✅ **feito**: `library_items` + `fileStore` com quota, pastas, etiquetas, preview e download | Backup de arquivos continua manual | Entregue |
+| 8 | Segundo cérebro | ✅ **parcial**: vínculos biblioteca↔tarefa/evento/disciplina/projeto/trabalho/lazer | Notas ainda não recebem vínculos; sem grafo visual | Próxima rodada |
 | 9 | UI/UX | ✅ **feito**: Central de ajuda `/ajuda` com busca, FAQ, glossário e link contextual no topo | Refinos visuais pontuais seguem contínuos | Entregue nesta rodada |
 | 10 | Mobile | PWA, barra configurável | Gestos, háptica, compartilhamento, upload | **Etapa 7** (háptica/gestos dependem de plugin e aparelho) |
-| 11 | Modo discreto | Estilo Sereno + perfis | Modo profissional dedicado | **Etapa 8** (reaproveita Sereno, sem tratar como segurança) |
-| 12 | Easter eggs | Nada | Mascote, conquistas, créditos | **Créditos discretos + conquistas locais** na etapa 8 |
+| 11 | Modo discreto | ✅ **feito**: Sereno + fundo liso + valores desfocados, aviso de que não é segurança | — | Entregue |
+| 12 | Easter eggs | ✅ **feito**: `/creditos`, conquistas reais e uma secreta | Mascote sazonal/terminal retrô ficam para depois | Entregue |
 | 13 | Ajuda | ✅ **feito**: `/ajuda` (22 tópicos, FAQ, glossário, busca, “refazer tour”) | Tutorial em vídeo/imagem não existe | Entregue nesta rodada |
 | 14 | Confiabilidade | Backup, lixeira parcial, testes | Lixeira global, avisos de não salvo em todos os formulários | **Etapa 3** (com testes) |
 | 15 | Entrega | — | — | Etapas com `tsc` + testes + build + doc |
