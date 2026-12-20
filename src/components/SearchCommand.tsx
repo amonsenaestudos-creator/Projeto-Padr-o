@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Plus, Search, Sparkles, X } from 'lucide-react';
+import { ArrowRight, Database, Moon, Palette, Plus, Search, Settings, SlidersHorizontal, Sparkles, UserRound, X } from 'lucide-react';
 import { useTaskStore } from '@/stores/taskStore';
 import { useNoteStore } from '@/stores/noteStore';
 import { useEventStore } from '@/stores/eventStore';
@@ -16,6 +16,8 @@ import {
 } from '@/services/life';
 import { cn, todayISO } from '@/utils/date';
 import { addDaysISO } from '@/services/smartPlanner';
+import { useAppStore } from '@/stores/appStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { describeParsed, parseTaskText } from '@/services/assistant';
 
 const GROUPS: SearchResult['group'][] = ['Tarefas', 'Projetos', 'Trabalhos', 'Compromissos', 'Disciplinas', 'Finanças', 'Desenvolvimento', 'Lazer', 'Diário', 'Anotações', 'Hábitos', 'Rotinas'];
@@ -82,8 +84,33 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
 
   // Ação inteligente: qualquer frase vira tarefa, já com data/hora entendidas.
   const canCreate = query.trim().length >= 3;
+
+  // Comandos da Command Palette (aparecem com a busca vazia).
+  const commands = [
+    {
+      id: 'quick', label: 'Nova tarefa', hint: 'Captura rápida (atalho N)', icon: Plus,
+      run: () => window.dispatchEvent(new CustomEvent('quick-add:open')),
+    },
+    {
+      id: 'assistant', label: 'Perguntar ao assistente', hint: 'Chat local sobre os seus dados', icon: Sparkles,
+      run: () => window.dispatchEvent(new CustomEvent('assistant:open')),
+    },
+    {
+      id: 'theme', label: 'Alternar tema', hint: 'Escuro ↔ claro', icon: Moon,
+      run: () => {
+        useAppStore.getState().toggleTheme();
+        void useSettingsStore.getState().setSetting('theme', useAppStore.getState().theme);
+      },
+    },
+    { id: 'myspace', label: 'Meu Espaço', hint: 'Perfil, metas e barra do celular', icon: UserRound, run: () => navigate('/meu-espaco') },
+    { id: 'temas', label: 'Temas', hint: 'Galeria e editor visual', icon: Palette, run: () => navigate('/temas') },
+    { id: 'personalizar', label: 'Personalizar', hint: 'Aparência, painel, perfis e assistente', icon: SlidersHorizontal, run: () => navigate('/personalizar') },
+    { id: 'config', label: 'Configurações', hint: 'Preferências e backup', icon: Settings, run: () => navigate('/configuracoes') },
+    { id: 'dados', label: 'Dados & IA', hint: 'Exportar, importar e backup', icon: Database, run: () => navigate('/dados') },
+  ];
   const draft = useMemo(() => (canCreate ? parseTaskText(query) : null), [canCreate, query]);
   const totalItems = results.length + (canCreate ? 1 : 0);
+  const listLength = query.trim() ? totalItems : commands.length;
 
   if (!open) return null;
 
@@ -107,9 +134,17 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
     navigate(result.to);
   };
 
+  const runCommand = (id: string) => {
+    const command = commands.find((item) => item.id === id);
+    if (!command) return;
+    onClose();
+    command.run();
+  };
+
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => Math.min(totalItems - 1, i + 1)); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => Math.min(listLength - 1, i + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
+    else if (e.key === 'Enter' && !query.trim() && commands[active]) { e.preventDefault(); runCommand(commands[active]!.id); }
     else if (e.key === 'Enter' && canCreate && active === 0) { e.preventDefault(); void createFromQuery(); }
     else if (e.key === 'Enter' && results[active - (canCreate ? 1 : 0)]) { e.preventDefault(); go(results[active - (canCreate ? 1 : 0)]!); }
   };
@@ -135,9 +170,28 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
         </div>
         <div className="max-h-[60vh] overflow-y-auto p-2">
           {!query.trim() ? (
-            <div className="px-4 py-8 text-center text-sm text-[var(--text-muted)]">
-              <p className="font-medium text-[var(--text)]">Busca global</p>
-              <p className="mt-1">Digite para buscar em todas as áreas. Use <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px]">↑</kbd> <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px]">↓</kbd> e <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px]">Enter</kbd>.</p>
+            <div>
+              <p className="px-3 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">Ações rápidas</p>
+              {commands.map((command, index) => (
+                <button
+                  key={command.id}
+                  className={cn('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors', active === index ? 'bg-[var(--accent-muted)]' : 'hover:bg-[var(--bg-muted)]')}
+                  onMouseEnter={() => setActive(index)}
+                  onClick={() => runCommand(command.id)}
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-muted)] text-[var(--accent)]">
+                    <command.icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{command.label}</span>
+                    <span className="block truncate text-xs text-[var(--text-muted)]">{command.hint}</span>
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-soft)]" aria-hidden="true" />
+                </button>
+              ))}
+              <p className="mt-2 border-t border-[var(--border)] px-3 pt-2.5 text-[11.5px] leading-5 text-[var(--text-muted)]">
+                Digite para buscar em todas as áreas. Use <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px]">↑</kbd> <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px]">↓</kbd> e <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px]">Enter</kbd>.
+              </p>
             </div>
           ) : (
           <>

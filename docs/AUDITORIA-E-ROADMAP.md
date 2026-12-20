@@ -278,3 +278,30 @@ Ordem sugerida: **0 → 1 → 2 → 4 → 3 → 5 → 6 → 7 → 8**. A Fase 4 
 - Não afirma que OAuth está pronto (não há backend nem credenciais).
 - Não garante que o Service Worker ficará ativo no Pages até ser implementado e testado.
 - Não promete busca em conteúdo de PDF nesta fase (só nome, etiquetas e metadados).
+
+
+## 8. Execução — rodada de 20/12/2026 (branch `arena/d52976b8-projeto-padr-o`)
+
+Entregue nesta rodada, com `tsc --noEmit`, suíte de testes e build verdes:
+
+- **App instalável / offline**: `public/manifest.webmanifest`, `public/icon-192.png`, `public/sw.js` (precache do shell, navegação *network-first*, assets *cache-first*, `SKIP_WAITING` por mensagem), registro em produção (`useServiceWorker`), selo de conexão e faixa de atualização (`PwaStatus`).
+- **Barra inferior configurável**: `services/mobileNav.ts` (mín. 3, máx. 5, FAB central fixo), editor em Meu Espaço.
+- **Meu Espaço** (`/meu-espaco`): perfil, metas, privacidade, estatísticas, atividade, atalhos, exportar/importar perfil (JSON `kind: 'profile'`, v1) e `services/profile.ts` com testes.
+- **Temas e personalização no celular**: folha “Seu espaço” no avatar do topo, seção “Seu espaço” em `/menu`, atalhos em Configurações e cards no Meu Espaço.
+- **Medidor de armazenamento** em Configurações → Backup (IndexedDB estimado, armazenamento persistente).
+- **Avisos locais** (`services/notifications.ts` + sino no topo) com filtro pelas categorias de notificação já existentes.
+- **Paleta de comandos**: busca vazia passa a oferecer ações rápidas (captura, assistente, tema, navegação).
+- **Testes novos**: `bytes` (4), `profile` (10), `mobileNav` (6), `notifications` (6).
+
+Chaves de `settings` adicionadas (somente aditivas, sem migração): `mobile_nav`, `profile_nickname`, `profile_bio`, `profile_photo_id`, `profile_photo_thumb`, `profile_cover_id`, `profile_cover_thumb`, `profile_goals`, `profile_privacy`.
+
+### O que segue pendente (e por quê)
+
+| Item | Depende de |
+| --- | --- |
+| Notificações com app fechado / alarmes confiáveis | Teste em aparelho Android real, permissões e política de bateria do fabricante |
+| Gestos, vibração e atalhos nativos | Plugin Capacitor (`haptics`) + build nativo, não apenas web |
+| Widgets de tela inicial | Código nativo Android (fora do escopo web) |
+| Biblioteca de arquivos, flashcards, música com playlists | Modelagem de dados e migração próprias — próximas rodadas |
+| Integrações (calendário/planilhas, Google Sala de Aula) | Credenciais/OAuth do usuário; nada foi simulado |
+| Sincronização entre aparelhos | Serviço externo + resolução de conflitos; o app hoje é local |

@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import { useAppStore, type ThemePreference } from '@/stores/appStore';
 import { ACCENTS, normalizeAccent } from '@/utils/accent';
 import { PageHeader } from '@/components/ui';
+import { Palette, SlidersHorizontal, UserRound } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { exportBackup } from '@/services/backup';
 import { THEME_BY_ID, parseCustomization, serializeCustomization } from '@/services/customization';
 import { downloadTextFile } from '@/services/dataTransfer';
 import { ConnectionsSection } from '@/features/settings/ConnectionsSection';
 import { IdentityCard } from '@/features/profile/IdentityCard';
+import { StorageMeter } from '@/components/StorageMeter';
 
 interface PrefForm {
   userName: string;
@@ -124,6 +126,12 @@ export function SettingsPage() {
         description="Ajuste preferências locais e mantenha seus dados sob controle."
       />
 
+      <nav className="flex flex-wrap gap-2" aria-label="Atalhos de personalização">
+        <Link to="/meu-espaco" className="chip !min-h-9 !px-3 !text-xs"><UserRound className="h-3.5 w-3.5" aria-hidden="true" /> Meu Espaço</Link>
+        <Link to="/temas" className="chip !min-h-9 !px-3 !text-xs"><Palette className="h-3.5 w-3.5" aria-hidden="true" /> Temas</Link>
+        <Link to="/personalizar" className="chip !min-h-9 !px-3 !text-xs"><SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" /> Personalizar</Link>
+      </nav>
+
       <IdentityCard />
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -176,6 +184,7 @@ export function SettingsPage() {
             <Link to="/relatorios" className="btn-ghost">Ver relatórios</Link>
           </div>
           {backupDone && <p className="mt-3 text-sm text-[var(--text-muted)]" role="status">{backupDone}</p>}
+          <StorageMeter />
           <p className="mt-3 text-xs leading-5 text-[var(--text-muted)]">
             O backup completo inclui tarefas, trabalhos, disciplinas e notas, agenda, hábitos, rotinas e registros, treinos, cargas por exercício, histórico de cortes, anotações, alarmes, plano do dia e preferências. As fotos do Glow Up ficam no IndexedDB do aparelho e não entram no JSON. A importação com prévia e confirmação fica em <Link to="/dados" className="font-medium text-[var(--accent)] hover:underline">Dados &amp; IA</Link>.
           </p>
