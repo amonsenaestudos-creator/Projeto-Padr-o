@@ -291,7 +291,8 @@ Entregue nesta rodada, com `tsc --noEmit`, suíte de testes e build verdes:
 - **Medidor de armazenamento** em Configurações → Backup (IndexedDB estimado, armazenamento persistente).
 - **Avisos locais** (`services/notifications.ts` + sino no topo) com filtro pelas categorias de notificação já existentes.
 - **Paleta de comandos**: busca vazia passa a oferecer ações rápidas (captura, assistente, tema, navegação).
-- **Testes novos**: `bytes` (4), `profile` (10), `mobileNav` (6), `notifications` (6).
+- **Música** (`/musica`): playlists por contexto e faixas só com links (sem download/DRM), player oficial embutido (YouTube, Spotify, Deezer, SoundCloud, Apple), favoritas e busca. Tabelas `music_playlists`/`music_tracks` incluídas no backup completo.
+- **Testes novos**: `bytes` (4), `profile` (10), `mobileNav` (6), `notifications` (6), `music` (5).
 
 Chaves de `settings` adicionadas (somente aditivas, sem migração): `mobile_nav`, `profile_nickname`, `profile_bio`, `profile_photo_id`, `profile_photo_thumb`, `profile_cover_id`, `profile_cover_thumb`, `profile_goals`, `profile_privacy`.
 
@@ -302,6 +303,6 @@ Chaves de `settings` adicionadas (somente aditivas, sem migração): `mobile_nav
 | Notificações com app fechado / alarmes confiáveis | Teste em aparelho Android real, permissões e política de bateria do fabricante |
 | Gestos, vibração e atalhos nativos | Plugin Capacitor (`haptics`) + build nativo, não apenas web |
 | Widgets de tela inicial | Código nativo Android (fora do escopo web) |
-| Biblioteca de arquivos, flashcards, música com playlists | Modelagem de dados e migração próprias — próximas rodadas |
+| Biblioteca de arquivos e flashcards | Modelagem de dados e migração próprias — próximas rodadas |
 | Integrações (calendário/planilhas, Google Sala de Aula) | Credenciais/OAuth do usuário; nada foi simulado |
 | Sincronização entre aparelhos | Serviço externo + resolução de conflitos; o app hoje é local |

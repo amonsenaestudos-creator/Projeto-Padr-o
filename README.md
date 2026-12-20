@@ -38,6 +38,7 @@ Aplicativo pessoal de organização e rotina (PT-BR), offline-first, com foco em
 - **Desenvolvimento** (`/desenvolvimento`): trilhas com etapas e progresso real, registro de minutos de estudo e habilidades com nível 1–5.
 - **Lazer** (`/lazer`): jogos, filmes, séries, livros, lugares e atividades, com filtro por status, nota e botão “Sortear ideia”. Para livros, uma busca opcional na **Open Library** preenche título, autor e link a partir do texto digitado (nada é salvo antes de confirmar).
 - **Diário** (`/diario`): registros por dia com humor, energia (1–5) e texto livre.
+- **Música** (`/musica`): playlists por contexto (foco, estudo, treino, dormir, caminho, tempo livre) com nome, artista e link; player oficial embutido para YouTube, Spotify, Deezer, SoundCloud e Apple Music, favoritas e busca dentro da playlist. **Só organização**: nada de áudio é baixado, nada contorna DRM e sem internet a lista aparece mas não toca. Playlists e faixas entram no backup completo.
 - **Períodos acadêmicos** em Estudos: cada disciplina tem o campo “Período”; filtro por período permite começar um novo ano sem apagar o anterior.
 - **Revisão e Histórico** (`/revisao`, `/historico`): fechamento do dia e da semana com dados reais; registro das ações importantes.
 - **Notas por unidade (SUAP)** em Estudos: 3 unidades × 3 avaliações de 10,0, com subdivisões, média por unidade e média geral.
