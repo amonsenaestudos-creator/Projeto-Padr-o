@@ -27,6 +27,7 @@ describe('atalhos de teclado', () => {
   it('resolve “G + tecla” para rotas reais e ignora o resto', () => {
     expect(resolveGotoSequence(['g', 'h'])).toBe('/');
     expect(resolveGotoSequence(['x', 'G', 'T'])).toBe('/tarefas');
+    expect(resolveGotoSequence(['g', 'm'])).toBe('/mapas');
     expect(resolveGotoSequence(['g', 'z'])).toBeNull();
     expect(resolveGotoSequence(['g'])).toBeNull();
     for (const route of Object.values(GOTO_ROUTES)) expect(route.startsWith('/')).toBe(true);

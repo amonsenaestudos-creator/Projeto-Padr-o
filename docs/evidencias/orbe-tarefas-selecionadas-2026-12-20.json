@@ -1,0 +1,69 @@
+{
+  "format": "central-rotina",
+  "version": 1,
+  "type": "organization_data",
+  "exportedAt": "2026-12-21T02:12:34.891Z",
+  "source": "central-de-rotina",
+  "scope": "tasks",
+  "data": {
+    "tasks": [
+      {
+        "ref": "95d1610c-caf2-45b5-9816-49c6d072485a",
+        "title": "Tarefa lote C",
+        "description": "",
+        "category": "personal",
+        "priority": "medium",
+        "status": "pending",
+        "dueDate": "2026-12-20",
+        "dueTime": null,
+        "estimatedMinutes": null,
+        "repeatRule": "none",
+        "repeatDays": null,
+        "reminderMinutes": null,
+        "completedAt": null,
+        "preferredTime": null,
+        "availableDays": null,
+        "flexibility": "flexible",
+        "subtasks": []
+      },
+      {
+        "ref": "c1bf2a0d-6199-45e4-94ff-4c74a7797430",
+        "title": "Tarefa lote B",
+        "description": "",
+        "category": "personal",
+        "priority": "medium",
+        "status": "pending",
+        "dueDate": "2026-12-20",
+        "dueTime": null,
+        "estimatedMinutes": null,
+        "repeatRule": "none",
+        "repeatDays": null,
+        "reminderMinutes": null,
+        "completedAt": null,
+        "preferredTime": null,
+        "availableDays": null,
+        "flexibility": "flexible",
+        "subtasks": []
+      },
+      {
+        "ref": "eb21c2f1-03df-4195-ab1f-5c2722efeea3",
+        "title": "Tarefa lote",
+        "description": "",
+        "category": "personal",
+        "priority": "medium",
+        "status": "pending",
+        "dueDate": "2026-12-20",
+        "dueTime": null,
+        "estimatedMinutes": null,
+        "repeatRule": "none",
+        "repeatDays": null,
+        "reminderMinutes": null,
+        "completedAt": null,
+        "preferredTime": null,
+        "availableDays": null,
+        "flexibility": "flexible",
+        "subtasks": []
+      }
+    ]
+  }
+}

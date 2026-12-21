@@ -30,6 +30,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { keys: ['G', 'C'], label: 'Ir para Caixa de entrada', group: 'Ir para' },
   { keys: ['G', 'R'], label: 'Ir para Revisão', group: 'Ir para' },
   { keys: ['G', 'P'], label: 'Ir para Planejamento', group: 'Ir para' },
+  { keys: ['G', 'M'], label: 'Ir para Mapas mentais', group: 'Ir para' },
   { keys: ['Ctrl', 'S'], label: 'Salvar a anotação em edição', group: 'Anotações' },
   { keys: ['Ctrl', 'B'], label: 'Negrito na seleção', group: 'Anotações' },
   { keys: ['Ctrl', 'I'], label: 'Itálico na seleção', group: 'Anotações' },
@@ -55,7 +56,7 @@ export function pushKeyBuffer(buffer: string[], key: string): string[] {
 
 /** Sequências “G + tecla” para pular direto a uma área do app (desktop). */
 export const GOTO_ROUTES: Record<string, string> = {
-  h: '/', t: '/tarefas', a: '/agenda', n: '/anotacoes', f: '/financas', c: '/caixa', r: '/revisao', p: '/planejamento',
+  h: '/', t: '/tarefas', a: '/agenda', n: '/anotacoes', f: '/financas', c: '/caixa', r: '/revisao', p: '/planejamento', m: '/mapas',
 };
 
 /** Devolve a rota quando as duas últimas teclas formam “G” + atalho de destino. */

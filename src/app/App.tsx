@@ -37,6 +37,7 @@ const OnboardingPage = lazy(() => import('@/pages/OnboardingPage').then((m) => (
 const LibraryPage = lazy(() => import('@/pages/LibraryPage').then((m) => ({ default: m.LibraryPage })));
 const IntegrationsPage = lazy(() => import('@/pages/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage })));
 const CreditsPage = lazy(() => import('@/pages/CreditsPage').then((m) => ({ default: m.CreditsPage })));
+const MindMapsPage = lazy(() => import('@/pages/MindMapsPage').then((m) => ({ default: m.MindMapsPage })));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 import { db, STORAGE_WARNING_EVENT } from '@/database/database';
 import { applyCustomization, parseCustomization } from '@/services/customization';
@@ -293,6 +294,7 @@ export function App() {
         <Route path="/lazer" element={<LeisurePage />} />
         <Route path="/musica" element={<MusicPage />} />
         <Route path="/biblioteca" element={<LibraryPage />} />
+        <Route path="/mapas" element={<MindMapsPage />} />
         <Route path="/integracoes" element={<IntegrationsPage />} />
         <Route path="/creditos" element={<CreditsPage />} />
         <Route path="/diario" element={<JournalPage />} />

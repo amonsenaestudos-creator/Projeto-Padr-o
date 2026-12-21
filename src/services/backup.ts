@@ -20,6 +20,7 @@ export const BACKUP_TABLES = [
   'learning_tracks', 'learning_steps', 'learning_sessions', 'skills',
   'leisure_items', 'journal_entries', 'music_playlists', 'music_tracks', 'music_plays', 'focus_sessions',
   'library_items', 'item_links', 'flashcards', 'flashcard_reviews',
+  'mind_maps',
 ] as const;
 
 export type BackupTable = typeof BACKUP_TABLES[number];
@@ -34,7 +35,7 @@ const DELETE_ORDER: BackupTable[] = [
   'events', 'alarms', 'notes', 'plan_blocks', 'inbox_items', 'activity_log', 'settings',
   'finance_transactions', 'finance_budgets', 'finance_goals',
   'learning_steps', 'learning_sessions', 'learning_tracks', 'skills',
-  'leisure_items', 'journal_entries', 'music_tracks', 'music_plays', 'music_playlists', 'focus_sessions', 'item_links', 'library_items', 'flashcard_reviews', 'flashcards',
+  'leisure_items', 'journal_entries', 'music_tracks', 'music_plays', 'music_playlists', 'focus_sessions', 'item_links', 'library_items', 'flashcard_reviews', 'flashcards', 'mind_maps',
 ];
 
 const INSERT_ORDER: BackupTable[] = [
@@ -44,7 +45,7 @@ const INSERT_ORDER: BackupTable[] = [
   'workouts', 'exercises', 'workout_logs', 'exercise_logs', 'glowup_cuts', 'alarms', 'notes', 'plan_blocks', 'inbox_items', 'activity_log',
   'finance_transactions', 'finance_budgets', 'finance_goals',
   'learning_tracks', 'learning_steps', 'learning_sessions', 'skills',
-  'leisure_items', 'journal_entries', 'music_playlists', 'music_tracks', 'music_plays', 'focus_sessions', 'library_items', 'item_links', 'flashcards', 'flashcard_reviews',
+  'leisure_items', 'journal_entries', 'music_playlists', 'music_tracks', 'music_plays', 'focus_sessions', 'library_items', 'item_links', 'flashcards', 'flashcard_reviews', 'mind_maps',
 ];
 
 export const TABLE_LABEL: Record<BackupTable, string> = {
@@ -64,6 +65,7 @@ export const TABLE_LABEL: Record<BackupTable, string> = {
   music_plays: 'Histórico de música', focus_sessions: 'Sessões de foco',
   library_items: 'Biblioteca', item_links: 'Vínculos da biblioteca',
   flashcards: 'Flashcards', flashcard_reviews: 'Revisões de flashcards',
+  mind_maps: 'Mapas mentais',
 };
 
 export interface BackupEnvelope {

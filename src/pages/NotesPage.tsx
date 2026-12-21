@@ -1,14 +1,19 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Bold, Code, Code2, Columns2, Eye, FilePlus2, Heading2, Italic, Link2, List, ListChecks, Minus, Network, Pencil, Plus,
-  Quote, Tags, X,
+  Bold, Check, Code, Code2, Columns2, Eye, FileDown, FilePlus2, Heading2, Italic, Link2, List, ListChecks, Minus, Network, Pencil, Pin, PinOff, Plus,
+  Quote, SquareCheck, Tags, Trash2, X,
 } from 'lucide-react';
 import { useNoteStore } from '@/stores/noteStore';
 import type { Note } from '@/types';
 import type { NoteInput } from '@/services/notes';
 import { cn, formatDateBR } from '@/utils/date';
 import { ConfirmDialog, SkeletonList, PageHeader } from '@/components/ui';
+import { BatchBar } from '@/components/BatchBar';
+import {
+  batchFileName, describeBatchOutcome, isBatchComplete, notesToMarkdown, pruneSelection, runBatch, selectRange, toggleId,
+} from '@/services/batch';
+import { downloadTextFile } from '@/services/dataTransfer';
 import { listDeletedNotes, restoreDeletedNote } from '@/services/notes';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -143,7 +148,106 @@ export function NotesPage() {
     });
   }, [notes, search, category, activeTag, sort]);
 
+  /* ------------------------- operações em lote ------------------------- */
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchNote, setBatchNote] = useState<{ tone: 'ok' | 'danger' | 'info'; text: string; undo?: () => Promise<void> } | null>(null);
+  const [batchConfirmDelete, setBatchConfirmDelete] = useState(false);
+
   const tags = useMemo(() => tagCounts(notes), [notes]);
+
+  const filteredIds = useMemo(() => filtered.map((n) => n.id), [filtered]);
+  const selectedNotes = useMemo(() => notes.filter((n) => selected.has(n.id)), [notes, selected]);
+  useEffect(() => {
+    setSelected((prev) => {
+      const next = pruneSelection(prev, notes.map((n) => n.id));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [notes]);
+
+  const startSelecting = () => { setSelecting(true); setSelected(new Set()); setAnchor(null); setBatchNote(null); };
+  const exitSelecting = () => { setSelecting(false); setSelected(new Set()); setAnchor(null); setBatchNote(null); };
+  const toggleSelect = (id: string, extend: boolean) => {
+    setSelected((prev) => (extend ? selectRange(filteredIds, anchor, id, prev) : toggleId(prev, id)));
+    setAnchor(id);
+  };
+  const selectAllVisible = () => setSelected(new Set(filteredIds));
+
+  const runNoteBatch = async (verb: string, participle: string, action: (note: Note) => Promise<void>) => {
+    const targets = selectedNotes;
+    if (targets.length === 0) return null;
+    setBatchBusy(true); setBatchNote(null);
+    const byId = new Map(targets.map((n) => [n.id, n] as const));
+    const outcome = await runBatch(targets.map((n) => n.id), async (id) => {
+      const note = byId.get(id);
+      if (!note) throw new Error('Anotação não encontrada.');
+      await action(note);
+    });
+    setBatchNote({ tone: outcome.failed.length ? 'danger' : 'ok', text: describeBatchOutcome(outcome, verb, participle, 'anotação', 'anotações') });
+    if (isBatchComplete(outcome)) setSelected(new Set());
+    setBatchBusy(false);
+    return outcome;
+  };
+
+  const batchPin = async (pinned: boolean) => {
+    await runNoteBatch(pinned ? 'fixar' : 'desafixar', pinned ? 'fixada(s)' : 'desafixada(s)', async (note) => {
+      if (note.pinned === pinned) return;
+      await togglePinned(note.id);
+    });
+  };
+
+  const batchCategory = async (nextCategory: string) => {
+    await runNoteBatch('categorizar', 'categorizada(s)', async (note) => {
+      if (note.category === nextCategory) return;
+      await update(note.id, { title: note.title, content: note.content, category: nextCategory, tags: note.tags, pinned: note.pinned });
+    });
+  };
+
+  const batchExport = () => {
+    const targets = selectedNotes;
+    if (targets.length === 0) return;
+    const filename = batchFileName('anotacoes-selecionadas', 'md');
+    downloadTextFile(filename, notesToMarkdown(targets), 'text/markdown;charset=utf-8');
+    setBatchNote({ tone: 'ok', text: `Arquivo “${filename}” baixado com ${targets.length} anotação(ões) em Markdown.` });
+  };
+
+  const runBatchDelete = async () => {
+    setBatchConfirmDelete(false);
+    const before = new Set(listDeletedNotes().map((entry) => entry.id));
+    const outcome = await runNoteBatch('excluir', 'excluída(s)', async (note) => { await remove(note.id); });
+    if (editing && outcome?.succeeded.includes(editing.id)) closeForm();
+    const fresh = listDeletedNotes().filter((entry) => !before.has(entry.id));
+    if (outcome && fresh.length > 0) {
+      setBatchNote((prev) => (prev ? {
+        ...prev,
+        undo: async () => {
+          const undoOutcome = await runBatch(fresh.map((entry) => entry.id), async (deletionId) => {
+            const restored = await restoreDeletedNote(deletionId);
+            if (!restored) throw new Error('A anotação não está mais disponível para restauração.');
+          });
+          await load();
+          setDeleted(listDeletedNotes());
+          setBatchNote({
+            tone: undoOutcome.failed.length ? 'danger' : 'ok',
+            text: undoOutcome.failed.length
+              ? `Restauração parcial: ${undoOutcome.succeeded.length} de ${undoOutcome.total} restaurada(s); ${undoOutcome.failed.length} falharam.`
+              : `${undoOutcome.succeeded.length} ${undoOutcome.succeeded.length === 1 ? 'anotação restaurada' : 'anotações restauradas'} da lixeira.`,
+          });
+        },
+      } : prev));
+    }
+  };
+
+  const handleBatchUndo = async () => {
+    const undo = batchNote?.undo;
+    if (!undo) return;
+    setBatchBusy(true);
+    try { await undo(); } catch (err) {
+      setBatchNote({ tone: 'danger', text: err instanceof Error ? err.message : 'Não foi possível desfazer.' });
+    } finally { setBatchBusy(false); }
+  };
 
   const handleSubmit = async (input: NoteInput) => {
     setNotice(null);
@@ -308,7 +412,32 @@ export function NotesPage() {
     </div>
   ) : (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {filtered.map((n) => (
+      {filtered.map((n) => (selecting ? (
+        <div key={n.id} className="flex items-start gap-2">
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={selected.has(n.id)}
+            aria-label={`Selecionar anotação ${n.title}`}
+            className="batch-check"
+            onClick={(e) => toggleSelect(n.id, e.shiftKey)}
+          >
+            {selected.has(n.id) && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />}
+          </button>
+          <div className="min-w-0 flex-1">
+            <NoteCard
+              note={n}
+              active={formOpen && editing?.id === n.id}
+              confirming={confirmId === n.id}
+              onOpen={() => toggleSelect(n.id, false)}
+              onTogglePinned={() => void togglePinned(n.id)}
+              onRequestDelete={() => requestDelete(n)}
+              onCancelDelete={() => setConfirmId(null)}
+              onConfirmDelete={() => void deleteNote(n)}
+            />
+          </div>
+        </div>
+      ) : (
         <NoteCard
           key={n.id}
           note={n}
@@ -320,7 +449,7 @@ export function NotesPage() {
           onCancelDelete={() => setConfirmId(null)}
           onConfirmDelete={() => void deleteNote(n)}
         />
-      ))}
+      )))}
     </div>
   );
 
@@ -389,7 +518,16 @@ export function NotesPage() {
                 <Network className="h-3.5 w-3.5" aria-hidden="true" /> Conexões
               </button>
             </div>
-            <button className="btn-primary self-start sm:self-auto" onClick={() => openForm(null)}>Nova anotação</button>
+            {selecting ? (
+              <button className="btn-secondary self-start sm:self-auto" onClick={exitSelecting} aria-pressed="true">Sair da seleção</button>
+            ) : (
+              <>
+                <button className="btn-secondary self-start sm:self-auto" onClick={startSelecting} disabled={filtered.length === 0}>
+                  <SquareCheck className="h-4 w-4" aria-hidden="true" /> Selecionar
+                </button>
+                <button className="btn-primary self-start sm:self-auto" onClick={() => openForm(null)}>Nova anotação</button>
+              </>
+            )}
           </>
         )}
       />
@@ -461,10 +599,22 @@ export function NotesPage() {
                   {filtered.map((n) => {
                     const active = formOpen && editing?.id === n.id;
                     return (
-                      <li key={n.id}>
+                      <li key={n.id} className="flex items-start gap-1.5">
+                        {selecting && (
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={selected.has(n.id)}
+                            aria-label={`Selecionar anotação ${n.title}`}
+                            className="batch-check !mt-2.5"
+                            onClick={(e) => toggleSelect(n.id, e.shiftKey)}
+                          >
+                            {selected.has(n.id) && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />}
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => openForm(n)}
+                          onClick={() => (selecting ? toggleSelect(n.id, false) : openForm(n))}
                           aria-current={active ? 'true' : undefined}
                           className={cn(
                             'w-full rounded-[11px] border px-2.5 py-2 text-left transition-colors',
@@ -625,6 +775,55 @@ export function NotesPage() {
       )}
 
       {view === 'notes' && trashSection}
+
+      {selecting && (
+        <BatchBar
+          count={selected.size}
+          total={filteredIds.length}
+          noun={['anotação', 'anotações']}
+          onSelectAll={selectAllVisible}
+          onClear={() => { setSelected(new Set()); setAnchor(null); }}
+          onExit={exitSelecting}
+          busy={batchBusy}
+          note={batchNote}
+          onUndo={() => void handleBatchUndo()}
+          onDismissNote={() => setBatchNote(null)}
+        >
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={() => void batchPin(true)} disabled={batchBusy || selected.size === 0}>
+            <Pin className="h-3.5 w-3.5" aria-hidden="true" /> Fixar
+          </button>
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={() => void batchPin(false)} disabled={batchBusy || selected.size === 0}>
+            <PinOff className="h-3.5 w-3.5" aria-hidden="true" /> Desafixar
+          </button>
+          <select
+            aria-label="Alterar categoria das anotações selecionadas"
+            className="input !min-h-9 !w-auto !py-1 !text-xs"
+            value=""
+            disabled={batchBusy || selected.size === 0}
+            onChange={(e) => { const value = e.target.value; if (value) void batchCategory(value); }}
+          >
+            <option value="">Categoria…</option>
+            {categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={batchExport} disabled={batchBusy || selected.size === 0}>
+            <FileDown className="h-3.5 w-3.5" aria-hidden="true" /> Exportar Markdown
+          </button>
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs text-[var(--danger)]" onClick={() => setBatchConfirmDelete(true)} disabled={batchBusy || selected.size === 0}>
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Excluir
+          </button>
+        </BatchBar>
+      )}
+
+      <ConfirmDialog
+        open={batchConfirmDelete}
+        tone="danger"
+        title="Excluir anotações selecionadas?"
+        description={`${selected.size} ${selected.size === 1 ? 'anotação vai' : 'anotações vão'} para a lixeira e os vínculos delas são removidos. Dá para restaurar as notas logo depois pelo botão “Desfazer”, mas os vínculos não voltam.`}
+        confirmLabel="Excluir selecionadas"
+        busy={batchBusy}
+        onCancel={() => setBatchConfirmDelete(false)}
+        onConfirm={() => void runBatchDelete()}
+      />
 
       <ConfirmDialog
         open={!!pendingAction}

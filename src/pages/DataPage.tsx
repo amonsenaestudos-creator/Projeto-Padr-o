@@ -13,6 +13,7 @@ import {
   type ParsedBackup, type RestoreResult,
 } from '@/services/backup';
 import { useTaskStore } from '@/stores/taskStore';
+import { HealthPanel } from '@/features/data/HealthPanel';
 import { useEventStore } from '@/stores/eventStore';
 import { useAssignmentStore } from '@/stores/assignmentStore';
 import { useHabitStore } from '@/stores/habitStore';
@@ -30,7 +31,7 @@ import { restoreDeletedNote } from '@/services/notes';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
 import { PageHeader } from '@/components/ui';
 
-type Tab = 'export' | 'import' | 'backup' | 'trash';
+type Tab = 'export' | 'import' | 'backup' | 'trash' | 'health';
 const SCOPES: ExchangeScope[] = ['all', 'tasks', 'routines', 'habits', 'events', 'academic', 'period'];
 const MODE_LABEL: Record<ImportMode, string> = { add: 'Adicionar', update: 'Atualizar', replace: 'Substituir' };
 
@@ -80,12 +81,16 @@ export function DataPage() {
         <button role="tab" aria-selected={tab === 'trash'} className={tab === 'trash' ? 'is-active' : ''} onClick={() => setTab('trash')}>
           <Trash2 className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> Lixeira
         </button>
+        <button role="tab" aria-selected={tab === 'health'} className={tab === 'health' ? 'is-active' : ''} onClick={() => setTab('health')}>
+          <ShieldCheck className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> Importar .ics e diagnóstico
+        </button>
       </div>
 
       {tab === 'export' && <ExportPanel />}
       {tab === 'import' && <ImportPanel />}
       {tab === 'backup' && <BackupPanel />}
       {tab === 'trash' && <TrashPanel />}
+      {tab === 'health' && <HealthPanel />}
     </div>
   );
 }

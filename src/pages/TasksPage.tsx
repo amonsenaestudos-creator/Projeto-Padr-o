@@ -1,12 +1,19 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
 import { useTaskStore } from '@/stores/taskStore';
 import { TaskForm, TaskItem } from '@/features/tasks/TaskComponents';
-import type { TaskWithSubtasks } from '@/types';
+import type { Task, TaskWithSubtasks } from '@/types';
+import type { TaskInput } from '@/services/tasks';
 import { isTaskOverdue, isTaskPending } from '@/services/priorities';
 import { describeParsed, parseTaskText } from '@/services/assistant';
-import { Check, ListChecks, RotateCcw, Search, X } from 'lucide-react';
+import { Check, FileDown, ListChecks, RotateCcw, Search, SquareCheck, Trash2, X } from 'lucide-react';
 import { cn, todayISO } from '@/utils/date';
 import { ConfirmDialog, EmptyState, PageHeader, SkeletonList, StatusMessage } from '@/components/ui';
+import { BatchBar } from '@/components/BatchBar';
+import {
+  describeBatchOutcome, exportSelectedTasks, isBatchComplete, pruneSelection, runBatch, selectRange, toggleId,
+  type BatchOutcome,
+} from '@/services/batch';
+import { downloadTextFile } from '@/services/dataTransfer';
 import { LinkedKnowledge } from '@/components/LinkedKnowledge';
 import { useSaveStatus } from '@/hooks/useSaveStatus';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
@@ -15,6 +22,42 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { parseCustomization } from '@/services/customization';
 
 type Filter = 'all' | 'today' | 'pending' | 'completed' | 'overdue';
+
+interface BatchNote {
+  tone: 'ok' | 'danger' | 'info';
+  text: string;
+  undo?: () => Promise<void>;
+}
+
+/** Converte a tarefa completa no formato aceito pelo update (sem perder campos). */
+function taskInputOf(task: TaskWithSubtasks): TaskInput {
+  let repeatDays: string[] | null = null;
+  if (task.repeatDays) {
+    try {
+      const parsed = JSON.parse(task.repeatDays);
+      if (Array.isArray(parsed)) repeatDays = parsed.map(String);
+    } catch {
+      repeatDays = null;
+    }
+  }
+  return {
+    title: task.title,
+    description: task.description,
+    dueDate: task.dueDate,
+    dueTime: task.dueTime,
+    priority: task.priority,
+    category: task.category,
+    status: task.status,
+    repeatRule: task.repeatRule,
+    repeatDays,
+    reminderMinutes: task.reminderMinutes,
+    estimatedMinutes: task.estimatedMinutes,
+    projectId: task.projectId,
+    preferredTime: task.preferredTime,
+    availableDays: task.availableDays,
+    flexibility: task.flexibility,
+  };
+}
 
 export function TasksPage() {
   const tasks = useTaskStore((s) => s.tasks);
@@ -40,6 +83,22 @@ export function TasksPage() {
   const [savingQuick, setSavingQuick] = useState(false);
   const [quickError, setQuickError] = useState<string | null>(null);
   const save = useSaveStatus();
+
+  /* ------------------------- operações em lote ------------------------- */
+  const removeTask = useTaskStore((s) => s.remove);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchNote, setBatchNote] = useState<BatchNote | null>(null);
+  const [batchConfirm, setBatchConfirm] = useState<{ title: string; description: string; confirmLabel: string; run: () => Promise<void> } | null>(null);
+
+  useEffect(() => {
+    setSelected((prev) => {
+      const next = pruneSelection(prev, tasks.map((t) => t.id));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [tasks]);
 
   const today = todayISO();
   const formOpen = showForm || !!editing;
@@ -138,6 +197,122 @@ export function TasksPage() {
     completed: tasks.filter((t) => t.status === 'completed').length,
     overdue: tasks.filter((t) => isTaskOverdue(t, today)).length,
   }), [tasks, today]);
+
+  const filteredIds = useMemo(() => filtered.map((t) => t.id), [filtered]);
+  const selectedTasks = useMemo(() => tasks.filter((t) => selected.has(t.id)), [tasks, selected]);
+
+  const startSelecting = () => { setSelecting(true); setSelected(new Set()); setAnchor(null); setBatchNote(null); };
+  const exitSelecting = () => { setSelecting(false); setSelected(new Set()); setAnchor(null); setBatchNote(null); };
+  const clearSelection = () => { setSelected(new Set()); setAnchor(null); };
+  const toggleSelect = (id: string, extend: boolean) => {
+    setSelected((prev) => (extend ? selectRange(filteredIds, anchor, id, prev) : toggleId(prev, id)));
+    setAnchor(id);
+  };
+  const selectAllVisible = () => setSelected(new Set(filteredIds));
+
+  const runTaskBatch = async (
+    verb: string,
+    participle: string,
+    action: (task: TaskWithSubtasks) => Promise<void>,
+  ): Promise<BatchOutcome | null> => {
+    const targets = selectedTasks;
+    if (targets.length === 0) return null;
+    setBatchBusy(true);
+    setBatchNote(null);
+    const byId = new Map(targets.map((t) => [t.id, t] as const));
+    const outcome = await runBatch(targets.map((t) => t.id), async (id) => {
+      const task = byId.get(id);
+      if (!task) throw new Error('Tarefa não encontrada.');
+      await action(task);
+    });
+    setBatchNote({
+      tone: outcome.failed.length ? 'danger' : 'ok',
+      text: describeBatchOutcome(outcome, verb, participle, 'tarefa', 'tarefas'),
+    });
+    if (isBatchComplete(outcome)) setSelected(new Set());
+    setBatchBusy(false);
+    return outcome;
+  };
+
+  const batchSetStatus = async (status: Task['status']) => {
+    const done = status === 'completed';
+    await runTaskBatch(done ? 'concluir' : 'reabrir', done ? 'concluída(s)' : 'reaberta(s)', async (task) => {
+      await update(task.id, { ...taskInputOf(task), status });
+    });
+  };
+
+  const batchSetPriority = async (priority: Task['priority']) => {
+    await runTaskBatch('priorizar', 'priorizada(s)', async (task) => {
+      await update(task.id, { ...taskInputOf(task), priority });
+    });
+  };
+
+  const batchExport = async () => {
+    const targets = selectedTasks;
+    if (targets.length === 0) return;
+    setBatchBusy(true);
+    setBatchNote(null);
+    try {
+      const result = await exportSelectedTasks(targets.map((t) => ({ id: t.id, title: t.title, dueDate: t.dueDate })));
+      if (result.count === 0) {
+        setBatchNote({ tone: 'danger', text: 'Nenhuma das tarefas selecionadas foi encontrada para exportar. Nada foi baixado.' });
+        return;
+      }
+      downloadTextFile(result.filename, result.json, 'application/json;charset=utf-8');
+      setBatchNote({
+        tone: result.missing ? 'danger' : 'ok',
+        text: result.missing
+          ? `Exportação parcial: ${result.count} de ${targets.length} tarefas foram para “${result.filename}”; ${result.missing} não foram encontradas.`
+          : `Arquivo “${result.filename}” baixado com ${result.count} tarefa(s) no formato central-rotina, prontas para reimportar.`,
+      });
+    } catch (err) {
+      setBatchNote({ tone: 'danger', text: err instanceof Error ? err.message : 'Não foi possível exportar as tarefas selecionadas.' });
+    } finally {
+      setBatchBusy(false);
+    }
+  };
+
+  const askBatchDelete = () => {
+    const targets = selectedTasks;
+    if (targets.length === 0) return;
+    setBatchConfirm({
+      title: 'Excluir tarefas selecionadas?',
+      description: `${targets.length} ${targets.length === 1 ? 'tarefa vai' : 'tarefas vão'} para a lixeira, com as subtarefas. Logo após a exclusão você pode desfazer pelo botão “Desfazer”.`,
+      confirmLabel: 'Excluir selecionadas',
+      run: async () => {
+        const before = new Set(listRecentDeletionsOf('task').map((entry) => entry.id));
+        const outcome = await runTaskBatch('excluir', 'excluída(s)', async (task) => { await removeTask(task.id); });
+        const fresh = listRecentDeletionsOf('task').filter((entry) => !before.has(entry.id));
+        if (outcome && fresh.length > 0) {
+          setBatchNote((prev) => (prev ? {
+            ...prev,
+            undo: async () => {
+              const undoOutcome = await runBatch(fresh.map((entry) => entry.id), async (deletionId) => { await restoreDeleted(deletionId); });
+              setBatchNote({
+                tone: undoOutcome.failed.length ? 'danger' : 'ok',
+                text: undoOutcome.failed.length
+                  ? `Restauração parcial: ${undoOutcome.succeeded.length} de ${undoOutcome.total} restaurada(s); ${undoOutcome.failed.length} falharam.`
+                  : `${undoOutcome.succeeded.length} ${undoOutcome.succeeded.length === 1 ? 'tarefa restaurada' : 'tarefas restauradas'} da lixeira.`,
+              });
+            },
+          } : prev));
+        }
+      },
+    });
+  };
+
+  const handleBatchUndo = async () => {
+    const undo = batchNote?.undo;
+    if (!undo) return;
+    setBatchBusy(true);
+    try {
+      await undo();
+    } catch (err) {
+      setBatchNote({ tone: 'danger', text: err instanceof Error ? err.message : 'Não foi possível desfazer.' });
+    } finally {
+      setBatchBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -369,23 +544,40 @@ export function TasksPage() {
               </button>
             ))}
           </div>
-          <div className="relative w-full lg:max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-soft)]" aria-hidden="true" />
-            <input
-              className="input !pl-9 !pr-9"
-              placeholder="Buscar tarefa..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="Buscar tarefa"
-            />
-            {search && (
+          <div className="flex w-full items-center gap-2 lg:w-auto">
+            <div className="relative min-w-0 flex-1 lg:w-72">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-soft)]" aria-hidden="true" />
+              <input
+                className="input !pl-9 !pr-9"
+                placeholder="Buscar tarefa..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                aria-label="Buscar tarefa"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-soft)] hover:bg-[var(--bg-muted)] hover:text-[var(--text)]"
+                  aria-label="Limpar busca"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            {!selecting ? (
               <button
                 type="button"
-                onClick={() => setSearch('')}
-                className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-soft)] hover:bg-[var(--bg-muted)] hover:text-[var(--text)]"
-                aria-label="Limpar busca"
+                className="btn-secondary shrink-0 !min-h-10 !px-3 !text-xs"
+                onClick={startSelecting}
+                disabled={filtered.length === 0}
+                aria-pressed={false}
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <SquareCheck className="h-4 w-4" aria-hidden="true" /> Selecionar
+              </button>
+            ) : (
+              <button type="button" className="btn-secondary shrink-0 !min-h-10 !px-3 !text-xs" onClick={exitSelecting} aria-pressed>
+                Sair da seleção
               </button>
             )}
           </div>
@@ -408,14 +600,78 @@ export function TasksPage() {
           />
         )}
 
-        {filtered.map((task) => (
-          <TaskItem
-            key={task.id}
-            task={task}
-            onEdit={requestEdit}
-          />
-        ))}
+        {filtered.map((task) => (selecting ? (
+          <div key={task.id} className="flex items-start gap-2">
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={selected.has(task.id)}
+              aria-label={`Selecionar tarefa ${task.title}`}
+              className="batch-check"
+              onClick={(e) => toggleSelect(task.id, e.shiftKey)}
+            >
+              {selected.has(task.id) && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />}
+            </button>
+            <div className="min-w-0 flex-1">
+              <TaskItem task={task} onEdit={requestEdit} />
+            </div>
+          </div>
+        ) : (
+          <TaskItem key={task.id} task={task} onEdit={requestEdit} />
+        )))}
       </div>
+
+      {selecting && (
+        <BatchBar
+          count={selected.size}
+          total={filteredIds.length}
+          noun={['tarefa', 'tarefas']}
+          onSelectAll={selectAllVisible}
+          onClear={clearSelection}
+          onExit={exitSelecting}
+          busy={batchBusy}
+          note={batchNote}
+          onUndo={() => void handleBatchUndo()}
+          onDismissNote={() => setBatchNote(null)}
+        >
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={() => void batchSetStatus('completed')} disabled={batchBusy || selected.size === 0}>
+            <Check className="h-3.5 w-3.5" aria-hidden="true" /> Concluir
+          </button>
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={() => void batchSetStatus('pending')} disabled={batchBusy || selected.size === 0}>
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Reabrir
+          </button>
+          <select
+            aria-label="Alterar prioridade das tarefas selecionadas"
+            className="input !min-h-9 !w-auto !py-1 !text-xs"
+            value=""
+            disabled={batchBusy || selected.size === 0}
+            onChange={(e) => { const value = e.target.value; if (value) void batchSetPriority(value as Task['priority']); }}
+          >
+            <option value="">Prioridade…</option>
+            <option value="low">Baixa</option>
+            <option value="medium">Média</option>
+            <option value="high">Alta</option>
+            <option value="urgent">Urgente</option>
+          </select>
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={() => void batchExport()} disabled={batchBusy || selected.size === 0}>
+            <FileDown className="h-3.5 w-3.5" aria-hidden="true" /> Exportar JSON
+          </button>
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs text-[var(--danger)]" onClick={askBatchDelete} disabled={batchBusy || selected.size === 0}>
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Excluir
+          </button>
+        </BatchBar>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(batchConfirm)}
+        tone="danger"
+        title={batchConfirm?.title ?? ''}
+        description={batchConfirm?.description}
+        confirmLabel={batchConfirm?.confirmLabel ?? 'Confirmar'}
+        busy={batchBusy}
+        onCancel={() => setBatchConfirm(null)}
+        onConfirm={() => { const action = batchConfirm?.run; setBatchConfirm(null); if (action) void action(); }}
+      />
 
       <ConfirmDialog
         open={discardOpen}

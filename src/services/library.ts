@@ -1,6 +1,6 @@
 import { db } from '@/database/database';
 import { createId, nowIso } from '@/utils/date';
-import { deleteFile, downloadBlob, getFile } from './fileStore';
+import { deleteFile, downloadBlob, getFile, type StoredFile } from './fileStore';
 
 /**
  * Biblioteca universal + segundo cérebro (versão web).
@@ -160,6 +160,24 @@ export async function updateLibraryItem(id: string, input: Partial<LibraryInput>
     'UPDATE library_items SET title = ?, description = ?, url = ?, folder = ?, tags = ?, note = ?, favorite = ?, updated_at = ? WHERE id = ?',
     [next.title.slice(0, 160), next.description.slice(0, 600), next.url.slice(0, 800), next.folder.slice(0, 60), next.tags, next.note.slice(0, 20_000), next.favorite ? 1 : 0, nowIso(), id],
   );
+}
+
+/**
+ * Substitui o arquivo de um item (ex.: imagem editada salva por cima). O blob
+ * novo já deve estar guardado em fileStore; o antigo só é apagado depois que o
+ * banco aponta para o novo. Em caso de falha no banco, o chamador deve apagar o
+ * blob novo.
+ */
+export async function replaceLibraryFile(itemId: string, file: StoredFile): Promise<void> {
+  const rows = await db.query<any>('SELECT file_key FROM library_items WHERE id = ? LIMIT 1', [itemId]);
+  if (!rows[0]) throw new Error('Item não encontrado.');
+  const previousKey = rows[0].file_key ? String(rows[0].file_key) : null;
+  const kind = kindForFile(file.type, file.name);
+  await db.run(
+    'UPDATE library_items SET file_key = ?, file_name = ?, file_type = ?, file_size = ?, kind = ?, updated_at = ? WHERE id = ?',
+    [file.key, file.name, file.type, file.size, kind, nowIso(), itemId],
+  );
+  if (previousKey && previousKey !== file.key) await deleteFile(previousKey);
 }
 
 export async function toggleLibraryFavorite(id: string): Promise<void> {

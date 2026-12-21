@@ -496,6 +496,7 @@ const NAV_ALIASES: Array<{ alias: string; to: string }> = [
   { alias: 'agenda', to: '/agenda' }, { alias: 'compromissos', to: '/agenda' }, { alias: 'calendario', to: '/agenda' },
   { alias: 'anotacoes', to: '/anotacoes' }, { alias: 'anotacao', to: '/anotacoes' }, { alias: 'notas', to: '/anotacoes' }, { alias: 'segundo cerebro', to: '/anotacoes' }, { alias: 'mapa de conexoes', to: '/anotacoes' },
   { alias: 'caixa', to: '/caixa' }, { alias: 'caixa de entrada', to: '/caixa' }, { alias: 'inbox', to: '/caixa' },
+  { alias: 'mapas mentais', to: '/mapas' }, { alias: 'mapa mental', to: '/mapas' }, { alias: 'mapas', to: '/mapas' }, { alias: 'meus mapas', to: '/mapas' },
   { alias: 'financas', to: '/financas' }, { alias: 'financeiro', to: '/financas' }, { alias: 'dinheiro', to: '/financas' }, { alias: 'gastos', to: '/financas' },
   { alias: 'habitos', to: '/habitos' }, { alias: 'treinos', to: '/treinos' }, { alias: 'diario', to: '/diario' },
   { alias: 'desenvolvimento', to: '/desenvolvimento' }, { alias: 'trilhas', to: '/desenvolvimento' },
@@ -515,7 +516,7 @@ const NAV_TITLES: Record<string, string> = {
   '/habitos': 'Hábitos', '/treinos': 'Treinos', '/diario': 'Diário', '/financas': 'Finanças', '/desenvolvimento': 'Desenvolvimento',
   '/lazer': 'Lazer', '/musica': 'Música', '/biblioteca': 'Biblioteca', '/projetos': 'Projetos', '/glowup': 'Glow Up',
   '/estudos': 'Estudos', '/flashcards': 'Flashcards', '/trabalhos': 'Trabalhos', '/caixa': 'Caixa de entrada',
-  '/anotacoes': 'Anotações', '/revisao': 'Revisão', '/relatorios': 'Relatórios', '/historico': 'Histórico', '/alarmes': 'Alarmes',
+  '/anotacoes': 'Anotações', '/mapas': 'Mapas mentais', '/revisao': 'Revisão', '/relatorios': 'Relatórios', '/historico': 'Histórico', '/alarmes': 'Alarmes',
   '/dados': 'Dados & IA', '/integracoes': 'Integrações', '/meu-espaco': 'Meu Espaço', '/configuracoes': 'Configurações',
   '/ajuda': 'Ajuda', '/temas': 'Temas', '/personalizar': 'Personalizar', '/creditos': 'Créditos',
 };
@@ -630,6 +631,7 @@ export function detectIntent(raw: string): AssistantIntent {
   if (/\b(?:como\s+(?:faco|usar|funciona)|o\s+que\s+voce\s+(?:faz|sabe)|ajuda|help|comandos)\b/.test(q)) return 'help';
   if (/\b(?:resumo\s+(?:do\s+dia|geral)|visao\s+geral|panorama|briefing|como\s+estou\s+indo)\b/.test(q)) return 'overview';
   if (/\b(?:atrasad|vencid|esquec)/.test(q)) return 'overdue';
+  if (/\bnotas?\b.*\b(?:relacion|conex|parecid|link)/.test(q)) return 'notes';
   if (/\b(?:nota|media|boletim|suap|unidade|avaliac)/.test(q) && !/trabalho/.test(q)) return 'grades';
   if (/\b(?:trabalho|entrega|assignment|prazo)/.test(q)) return 'assignments';
   if (/\b(?:habito|streak|sequencia)/.test(q)) return 'habits';
@@ -747,6 +749,8 @@ export interface AssistantConfirmPlan {
   financeDraft?: AssistantFinanceDraft;
   /** Dias a adiar (sempre ≥ 1). */
   days?: number;
+  /** Compromissos já marcados que se sobrepõem ao horário proposto. */
+  conflicts?: AssistantEventConflict[];
 }
 
 export interface AssistantClarifyPlan {
@@ -792,6 +796,79 @@ export function splitPostponeDate(target: string, today: string): { query: strin
   const query = match[1]!.replace(/\s+(?:para|pra)$/i, '').trim();
   if (!query) return null;
   return { query, date: parsed.dueDate };
+}
+
+/* ==================== Conflitos de horário e horário livre ================ */
+
+export interface AssistantEventConflict {
+  id: string;
+  title: string;
+  startTime: string;
+  endTime: string;
+}
+
+const minutesOf = (time: string): number => {
+  const [h, m] = time.split(':').map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+};
+
+const hhmm = (mins: number): string => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+
+/** Faixa de minutos ocupada por um compromisso com horário; sem horário, não ocupa faixa. */
+function eventRange(event: Pick<EventItem, 'startDate' | 'startTime' | 'endDate' | 'endTime'>): { start: number; end: number } | null {
+  if (!event.startTime || !/^\d{2}:\d{2}$/.test(event.startTime)) return null;
+  const start = minutesOf(event.startTime);
+  if (event.endDate && event.endDate !== event.startDate) return { start, end: 24 * 60 };
+  let end = event.endTime && /^\d{2}:\d{2}$/.test(event.endTime) ? minutesOf(event.endTime) : start + 60;
+  if (end <= start) end = start + 60;
+  return { start, end };
+}
+
+/**
+ * Compromissos do mesmo dia cujo horário se sobrepõe ao proposto.
+ * Sem horário no rascunho não há conflito de faixa (um evento de dia inteiro não bloqueia horários).
+ * A duração presumida de um compromisso sem término é de 60 minutos.
+ */
+export function findEventConflicts(
+  events: EventItem[],
+  draft: { startDate: string; startTime: string | null; endTime?: string | null },
+): AssistantEventConflict[] {
+  if (!draft.startTime || !/^\d{2}:\d{2}$/.test(draft.startTime)) return [];
+  const start = minutesOf(draft.startTime);
+  const end = draft.endTime && /^\d{2}:\d{2}$/.test(draft.endTime) ? Math.max(minutesOf(draft.endTime), start + 1) : start + 60;
+  const out: AssistantEventConflict[] = [];
+  for (const event of events) {
+    if (event.startDate !== draft.startDate) continue;
+    const range = eventRange(event);
+    if (!range) continue;
+    if (range.start < end && start < range.end) {
+      out.push({ id: event.id, title: event.title, startTime: hhmm(range.start), endTime: hhmm(Math.min(range.end, 24 * 60 - 1)) });
+    }
+  }
+  return out.sort((a, b) => a.startTime.localeCompare(b.startTime));
+}
+
+/** Primeiro intervalo livre do dia (entre 08:00 e 22:00) com a duração pedida. */
+export function suggestFreeSlot(
+  events: EventItem[],
+  date: string,
+  durationMin = 60,
+  dayStart = 8 * 60,
+  dayEnd = 22 * 60,
+): { startTime: string; endTime: string } | null {
+  const busy = events
+    .filter((event) => event.startDate === date)
+    .map((event) => eventRange(event))
+    .filter((range): range is { start: number; end: number } => range !== null)
+    .sort((a, b) => a.start - b.start);
+  let cursor = dayStart;
+  for (const range of busy) {
+    if (range.end <= cursor) continue;
+    if (range.start - cursor >= durationMin) break;
+    cursor = Math.max(cursor, range.end);
+  }
+  if (cursor + durationMin > dayEnd) return null;
+  return { startTime: hhmm(cursor), endTime: hhmm(cursor + durationMin) };
 }
 
 const EMPTY_CLARIFY = (intent: AssistantIntent, message: string): AssistantClarifyPlan =>
@@ -878,11 +955,17 @@ export function planAssistantTurn(raw: string, snapshot: AssistantSnapshot): Ass
     if (!parsed.dueDate) return EMPTY_CLARIFY(intent, `Para qual dia é “${eventTitle}”? Diga, por exemplo, “agendar ${eventTitle} amanhã${parsed.dueTime ? ` às ${parsed.dueTime}` : ' às 10h'}”.`);
     const type = guessEventType(eventTitle);
     const when = `${humanDate(parsed.dueDate, today)} (${formatDateBR(parsed.dueDate)})${parsed.dueTime ? ` às ${parsed.dueTime}` : ' · sem horário definido'}`;
+    const conflicts = findEventConflicts(snapshot.events, { startDate: parsed.dueDate, startTime: parsed.dueTime });
+    const freeSlot = parsed.dueTime ? suggestFreeSlot(snapshot.events, parsed.dueDate) : null;
+    const conflictText = conflicts.length > 0
+      ? ` Atenção: sobrepõe ${conflicts.slice(0, 3).map((item) => `“${item.title}” (${item.startTime}–${item.endTime})`).join(', ')}${conflicts.length > 3 ? ` e mais ${conflicts.length - 3}` : ''}.${freeSlot ? ` Horário livre no dia: ${freeSlot.startTime}–${freeSlot.endTime}.` : ''} Se quiser outro horário, cancele e diga o novo horário.`
+      : '';
     return {
       kind: 'confirm', intent,
       eventDraft: { title: eventTitle, startDate: parsed.dueDate, startTime: parsed.dueTime, type },
+      conflicts,
       preview: `Agendar “${eventTitle}”`,
-      detail: `${when} · tipo ${EVENT_TYPE_PT[type] ?? type}. Entra na Agenda; você pode desfazer depois.`,
+      detail: `${when} · tipo ${EVENT_TYPE_PT[type] ?? type}. Entra na Agenda; você pode desfazer depois.${conflictText}`,
     };
   }
 
@@ -1278,6 +1361,12 @@ export function answerQuestion(raw: string, snapshot: AssistantSnapshot): Assist
 
     case 'notes': {
       if (notes.length === 0) return reply('Nenhuma anotação salva ainda. A Caixa de entrada é ótima para guardar ideias rapidamente.');
+      if (/\b(?:relacion|conex|parecid|link)/.test(q)) {
+        const seed = notes[0]!;
+        const suggestions = suggestNoteLinks(seed, notes);
+        if (suggestions.length === 0) return reply(`Não encontrei relações fortes para “${seed.title}” com base em tags e palavras do título. Nada foi alterado.`);
+        return reply(`Relações sugeridas para “${seed.title}” (não gravei nada): ${listOf(suggestions.map((s) => `“${s.title}” — ${s.reason}`), 4)} Para conectar, escreva [[${suggestions[0]!.title}]] no texto da nota.`);
+      }
       return reply(`Você tem ${notes.length} anotação(ões). Recentes: ${listOf(notes.slice(0, 4).map((n) => n.title))}`);
     }
 
@@ -1422,6 +1511,37 @@ export function searchEverything(raw: string, snapshot: AssistantSnapshot): stri
 }
 
 /** Sugestões iniciais que mudam conforme o momento do usuário. */
+export interface NoteLinkSuggestion {
+  noteId: string;
+  title: string;
+  reason: string;
+  score: number;
+}
+
+/**
+ * Sugere notas relacionadas com base em tags em comum e palavras do título
+ * (≥ 4 letras, ignorando palavras vazias). É só uma sugestão: nada é gravado.
+ */
+export function suggestNoteLinks(seed: Pick<Note, 'id' | 'title' | 'tags'>, notes: Note[], limit = 4): NoteLinkSuggestion[] {
+  const stop = new Set(['para', 'como', 'com', 'sem', 'dos', 'das', 'uma', 'sobre', 'pelo', 'pela', 'mais', 'esse', 'essa', 'isso', 'que', 'por']);
+  const tokens = (text: string) => new Set(normalize(text).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !stop.has(w)));
+  const seedTags = new Set(seed.tags.map((t) => t.toLowerCase()));
+  const seedWords = tokens(seed.title);
+  const out: NoteLinkSuggestion[] = [];
+  for (const note of notes) {
+    if (note.id === seed.id) continue;
+    const sharedTags = note.tags.filter((t) => seedTags.has(t.toLowerCase()));
+    const sharedWords = [...tokens(note.title)].filter((w) => seedWords.has(w));
+    const score = sharedTags.length * 2 + sharedWords.length;
+    if (score <= 0) continue;
+    const reason = sharedTags.length
+      ? `tag${sharedTags.length > 1 ? 's' : ''} em comum: ${sharedTags.map((t) => `#${t}`).join(', ')}`
+      : `palavra${sharedWords.length > 1 ? 's' : ''} em comum no título: ${sharedWords.join(', ')}`;
+    out.push({ noteId: note.id, title: note.title, reason, score });
+  }
+  return out.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title, 'pt-BR')).slice(0, limit);
+}
+
 export function suggestionsFor(snapshot: AssistantSnapshot): string[] {
   const today = snapshot.today ?? todayISO();
   const pending = snapshot.tasks.filter(isTaskPending);

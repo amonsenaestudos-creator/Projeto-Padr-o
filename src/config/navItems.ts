@@ -1,6 +1,6 @@
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ClipboardCheck,
-  BookMarked, BookOpenCheck, CircleHelp, Code2, Database, Dumbbell, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Music2, Palette, Plug, Scissors,
+  BookMarked, BookOpenCheck, CircleHelp, Code2, Database, Dumbbell, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Music2, Network, Palette, Plug, Scissors,
   Award, Settings, SlidersHorizontal, UserRound, Wallet,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -43,6 +43,7 @@ export const MENU_ITEMS: MenuItem[] = [
 
   { to: '/caixa', title: 'Caixa de entrada', description: 'Capture ideias e organize depois.', icon: Inbox, section: 'Captura' },
   { to: '/anotacoes', title: 'Anotações', description: 'Ideias, resumos e registros rápidos.', icon: FileText, section: 'Captura' },
+  { to: '/mapas', title: 'Mapas mentais', description: 'Ideias em nós e fios, com vínculo para notas, tarefas e projetos.', icon: Network, section: 'Captura' },
   { to: '/revisao', title: 'Revisão', description: 'Fechamento do dia e planejamento da semana.', icon: ClipboardCheck, section: 'Captura' },
 
   { to: '/relatorios', title: 'Relatórios', description: 'Leitura clara do seu progresso em 7, 30 ou 90 dias.', icon: BarChart3, section: 'Sistema' },

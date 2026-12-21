@@ -613,4 +613,17 @@ CREATE TABLE IF NOT EXISTS item_links (
 
 CREATE INDEX IF NOT EXISTS idx_library_kind ON library_items(kind);
 CREATE INDEX IF NOT EXISTS idx_item_links_item ON item_links(item_type, item_id);
+
+-- Mapas mentais: um registro por mapa; nos e fios ficam em JSON versionado.
+-- Tabela adicionada depois da v1 (CREATE IF NOT EXISTS e idempotente em bancos antigos).
+CREATE TABLE IF NOT EXISTS mind_maps (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  data TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_mind_maps_updated ON mind_maps(updated_at);
 `;

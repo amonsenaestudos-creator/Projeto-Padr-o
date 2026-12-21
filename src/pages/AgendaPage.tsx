@@ -4,9 +4,13 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEventStore, addDays } from '@/stores/eventStore';
 import type { EventItem } from '@/types';
-import { CalendarDays, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, FileDown, RotateCcw, SquareCheck, Trash2 } from 'lucide-react';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
 import { ConfirmDialog, EmptyState, Field, PageHeader, Segmented, SkeletonList } from '@/components/ui';
+import { BatchBar } from '@/components/BatchBar';
+import { batchFileName, describeBatchOutcome, isBatchComplete, pruneSelection, runBatch } from '@/services/batch';
+import { buildIcs } from '@/services/calendarIcs';
+import { downloadTextFile } from '@/services/dataTransfer';
 import { LinkedKnowledge } from '@/components/LinkedKnowledge';
 import { useSaveStatus } from '@/hooks/useSaveStatus';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
@@ -56,6 +60,18 @@ export function AgendaPage() {
   const [recent, setRecent] = useState<RecentDeletion<'event'>[]>([]);
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const save = useSaveStatus();
+
+  /* ------------------------- operações em lote ------------------------- */
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchNote, setBatchNote] = useState<{ tone: 'ok' | 'danger' | 'info'; text: string; undo?: () => Promise<void> } | null>(null);
+  const [batchConfirmDelete, setBatchConfirmDelete] = useState(false);
+
+  const eventInputOf = (event: EventItem) => ({
+    title: event.title, description: event.description, type: event.type, startDate: event.startDate, startTime: event.startTime,
+    endDate: event.endDate, endTime: event.endTime, location: event.location, relatedSubjectId: event.relatedSubjectId,
+  });
 
   useEffect(() => { setRecent(listRecentDeletionsOf('event')); }, [events]);
   useUnsavedChanges(formDirty && formOpen);
@@ -153,6 +169,87 @@ export function AgendaPage() {
     return map;
   }, [events]);
 
+  const pickedEvents = useMemo(() => dayEvents.filter((event) => picked.has(event.id)), [dayEvents, picked]);
+
+  useEffect(() => {
+    setPicked((prev) => {
+      const next = pruneSelection(prev, events.map((event) => event.id));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [events]);
+
+  const startSelecting = () => { setSelecting(true); setPicked(new Set()); setBatchNote(null); if (view !== 'day') setView('day'); };
+  const exitSelecting = () => { setSelecting(false); setPicked(new Set()); setBatchNote(null); };
+  const toggleSelect = (id: string) => setPicked((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+
+  const runEventBatch = async (verb: string, participle: string, action: (event: EventItem) => Promise<void>) => {
+    const targets = pickedEvents;
+    if (targets.length === 0) return null;
+    setBatchBusy(true); setBatchNote(null);
+    const byId = new Map(targets.map((event) => [event.id, event] as const));
+    const outcome = await runBatch(targets.map((event) => event.id), async (id) => {
+      const event = byId.get(id);
+      if (!event) throw new Error('Evento não encontrado.');
+      await action(event);
+    });
+    setBatchNote({ tone: outcome.failed.length ? 'danger' : 'ok', text: describeBatchOutcome(outcome, verb, participle, 'evento', 'eventos') });
+    if (isBatchComplete(outcome)) setPicked(new Set());
+    setBatchBusy(false);
+    return outcome;
+  };
+
+  const batchShiftDays = async (days: number) => {
+    const verb = days > 0 ? 'adiar' : 'adiantar';
+    await runEventBatch(verb, days > 0 ? 'adiado(s)' : 'adiantado(s)', async (event) => {
+      await update(event.id, { ...eventInputOf(event), startDate: addDays(event.startDate, days), endDate: event.endDate ? addDays(event.endDate, days) : null });
+    });
+  };
+
+  const batchType = async (type: EventItem['type']) => {
+    await runEventBatch('reclassificar', 'reclassificado(s)', async (event) => {
+      if (event.type === type) return;
+      await update(event.id, { ...eventInputOf(event), type });
+    });
+  };
+
+  const batchExport = () => {
+    const targets = pickedEvents;
+    if (targets.length === 0) return;
+    const filename = batchFileName('eventos-selecionados', 'ics');
+    downloadTextFile(filename, buildIcs(targets), 'text/calendar;charset=utf-8');
+    setBatchNote({ tone: 'ok', text: `Arquivo “${filename}” baixado com ${targets.length} evento(s) no padrão iCalendar, prontos para importar em outra agenda.` });
+  };
+
+  const runBatchDelete = async () => {
+    setBatchConfirmDelete(false);
+    const before = new Set(listRecentDeletionsOf('event').map((entry) => entry.id));
+    const outcome = await runEventBatch('excluir', 'excluído(s)', async (event) => { await remove(event.id); });
+    const fresh = listRecentDeletionsOf('event').filter((entry) => !before.has(entry.id));
+    if (outcome && fresh.length > 0) {
+      setBatchNote((prev) => (prev ? {
+        ...prev,
+        undo: async () => {
+          const undoOutcome = await runBatch(fresh.map((entry) => entry.id), async (deletionId) => { await restoreDeleted(deletionId); });
+          setBatchNote({
+            tone: undoOutcome.failed.length ? 'danger' : 'ok',
+            text: undoOutcome.failed.length
+              ? `Restauração parcial: ${undoOutcome.succeeded.length} de ${undoOutcome.total} restaurado(s); ${undoOutcome.failed.length} falharam.`
+              : `${undoOutcome.succeeded.length} ${undoOutcome.succeeded.length === 1 ? 'evento restaurado' : 'eventos restaurados'} da lixeira.`,
+          });
+        },
+      } : prev));
+    }
+  };
+
+  const handleBatchUndo = async () => {
+    const undo = batchNote?.undo;
+    if (!undo) return;
+    setBatchBusy(true);
+    try { await undo(); } catch (err) {
+      setBatchNote({ tone: 'danger', text: err instanceof Error ? err.message : 'Não foi possível desfazer.' });
+    } finally { setBatchBusy(false); }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -160,9 +257,18 @@ export function AgendaPage() {
         title="Agenda"
         description="Compromissos, aulas e prazos em uma linha do tempo clara."
         actions={(
-          <button type="button" className="btn-primary" onClick={() => { setFormDirty(false); setEditing(null); setFormOpen(true); }} aria-expanded={formOpen || !!editing}>
-            Novo evento
-          </button>
+          <>
+            {selecting ? (
+              <button type="button" className="btn-secondary" onClick={exitSelecting} aria-pressed="true">Sair da seleção</button>
+            ) : (
+              <button type="button" className="btn-secondary" onClick={startSelecting} disabled={events.length === 0}>
+                <SquareCheck className="h-4 w-4" aria-hidden="true" /> Selecionar
+              </button>
+            )}
+            <button type="button" className="btn-primary" onClick={() => { setFormDirty(false); setEditing(null); setFormOpen(true); }} aria-expanded={formOpen || !!editing}>
+              Novo evento
+            </button>
+          </>
         )}
       />
 
@@ -322,6 +428,18 @@ export function AgendaPage() {
           <div className="mt-5 space-y-3">
             {dayEvents.map((ev) => (
               <div key={ev.id} className="flex gap-3">
+                {selecting && (
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={picked.has(ev.id)}
+                    aria-label={`Selecionar evento ${ev.title}`}
+                    className="batch-check !mt-2"
+                    onClick={() => toggleSelect(ev.id)}
+                  >
+                    {picked.has(ev.id) && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />}
+                  </button>
+                )}
                 <div className="w-14 shrink-0 pt-1 text-right text-xs font-medium text-[var(--text-muted)]">
                   {ev.startTime ? ev.startTime.slice(0, 5) : '—'}
                 </div>
@@ -446,6 +564,55 @@ export function AgendaPage() {
           })}
         </div>
       )}
+
+      {selecting && (
+        <BatchBar
+          count={picked.size}
+          total={dayEvents.length}
+          noun={['evento', 'eventos']}
+          onSelectAll={() => setPicked(new Set(dayEvents.map((event) => event.id)))}
+          onClear={() => setPicked(new Set())}
+          onExit={exitSelecting}
+          busy={batchBusy}
+          note={batchNote}
+          onUndo={() => void handleBatchUndo()}
+          onDismissNote={() => setBatchNote(null)}
+        >
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={() => void batchShiftDays(-1)} disabled={batchBusy || picked.size === 0}>
+            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> −1 dia
+          </button>
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={() => void batchShiftDays(1)} disabled={batchBusy || picked.size === 0}>
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /> +1 dia
+          </button>
+          <select
+            aria-label="Alterar tipo dos eventos selecionados"
+            className="input !min-h-9 !w-auto !py-1 !text-xs"
+            value=""
+            disabled={batchBusy || picked.size === 0}
+            onChange={(e) => { const value = e.target.value as EventItem['type'] | ''; if (value) void batchType(value); }}
+          >
+            <option value="">Tipo…</option>
+            {(Object.keys(typeMeta) as EventItem['type'][]).map((type) => <option key={type} value={type}>{typeMeta[type].label}</option>)}
+          </select>
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={batchExport} disabled={batchBusy || picked.size === 0}>
+            <FileDown className="h-3.5 w-3.5" aria-hidden="true" /> Exportar .ics
+          </button>
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs text-[var(--danger)]" onClick={() => setBatchConfirmDelete(true)} disabled={batchBusy || picked.size === 0}>
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Excluir
+          </button>
+        </BatchBar>
+      )}
+
+      <ConfirmDialog
+        open={batchConfirmDelete}
+        tone="danger"
+        title="Excluir eventos selecionados?"
+        description={`${picked.size} ${picked.size === 1 ? 'evento vai' : 'eventos vão'} para as exclusões recentes. Logo após a exclusão você pode desfazer pelo botão “Desfazer”.`}
+        confirmLabel="Excluir selecionados"
+        busy={batchBusy}
+        onCancel={() => setBatchConfirmDelete(false)}
+        onConfirm={() => void runBatchDelete()}
+      />
     </div>
   );
 }

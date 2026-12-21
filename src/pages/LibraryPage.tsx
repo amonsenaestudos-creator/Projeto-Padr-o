@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  BookOpen, Download, ExternalLink, FileText, FolderOpen, Image as ImageIcon, Link2, Loader2, Pencil, Plus, Search,
-  Share2, Star, Tag, Trash2, Upload, X,
+  BookOpen, Check, Download, ExternalLink, FileDown, FileText, FolderOpen, Image as ImageIcon, Link2, Loader2, Pencil, Plus, Search,
+  Share2, SquareCheck, Star, Tag, Trash2, Upload, X,
 } from 'lucide-react';
 import { PageHeader, Modal, ConfirmDialog } from '@/components/ui';
+import { BatchBar } from '@/components/BatchBar';
+import {
+  describeBatchOutcome, exportSelectedLibrary, isBatchComplete, pruneSelection, runBatch, selectRange, toggleId,
+} from '@/services/batch';
+import { downloadTextFile } from '@/services/dataTransfer';
+import { ImageEditor } from '@/features/library/ImageEditor';
 import {
   LIBRARY_KIND_PT, LINK_TARGET_PT, addLink, createLibraryItem, deleteLibraryItem, downloadLibraryFile, listFolders,
   listLibrary, listLinks, normalizeTags, openLibraryFile, removeLink, toggleLibraryFavorite, updateLibraryItem,
@@ -58,6 +64,15 @@ export function LibraryPage() {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [confirmDelete, setConfirmDelete] = useState<LibraryItem | null>(null);
 
+  /* ------------------------- operações em lote ------------------------- */
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchNote, setBatchNote] = useState<{ tone: 'ok' | 'danger' | 'info'; text: string } | null>(null);
+  const [batchConfirmDelete, setBatchConfirmDelete] = useState(false);
+  const [editorItem, setEditorItem] = useState<LibraryItem | null>(null);
+
   const reload = useCallback(async () => {
     try {
       const [list, folderList, used] = await Promise.all([listLibrary(), listFolders(), fileUsage()]);
@@ -105,6 +120,83 @@ export function LibraryPage() {
       return `${item.title} ${item.description} ${item.url} ${item.note} ${item.folder} ${item.tags.join(' ')}`.toLowerCase().includes(term);
     });
   }, [items, kind, folder, onlyFavorites, query]);
+
+  const filteredIds = useMemo(() => filtered.map((item) => item.id), [filtered]);
+  const selectedItems = useMemo(() => items.filter((item) => selected.has(item.id)), [items, selected]);
+  useEffect(() => {
+    setSelected((prev) => {
+      const next = pruneSelection(prev, items.map((item) => item.id));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [items]);
+
+  const startSelecting = () => { setSelecting(true); setSelected(new Set()); setAnchor(null); setBatchNote(null); setError(null); };
+  const exitSelecting = () => { setSelecting(false); setSelected(new Set()); setAnchor(null); setBatchNote(null); };
+  const toggleSelect = (id: string, extend: boolean) => {
+    setSelected((prev) => (extend ? selectRange(filteredIds, anchor, id, prev) : toggleId(prev, id)));
+    setAnchor(id);
+  };
+
+  const runLibraryBatch = async (verb: string, participle: string, action: (item: LibraryItem) => Promise<void>) => {
+    const targets = selectedItems;
+    if (targets.length === 0) return null;
+    setBatchBusy(true); setBatchNote(null); setError(null);
+    const byId = new Map(targets.map((item) => [item.id, item] as const));
+    const outcome = await runBatch(targets.map((item) => item.id), async (id) => {
+      const item = byId.get(id);
+      if (!item) throw new Error('Item não encontrado.');
+      await action(item);
+    });
+    await reload();
+    setBatchNote({ tone: outcome.failed.length ? 'danger' : 'ok', text: describeBatchOutcome(outcome, verb, participle, 'item', 'itens') });
+    if (isBatchComplete(outcome)) setSelected(new Set());
+    setBatchBusy(false);
+    return outcome;
+  };
+
+  const batchFavorite = async (favorite: boolean) => {
+    await runLibraryBatch(favorite ? 'favoritar' : 'desfavoritar', favorite ? 'favoritado(s)' : 'desfavoritado(s)', async (item) => {
+      if (item.favorite === favorite) return;
+      await toggleLibraryFavorite(item.id);
+    });
+  };
+
+  const batchMove = async (nextFolder: string) => {
+    await runLibraryBatch('mover', 'movido(s)', async (item) => {
+      if (item.folder === nextFolder) return;
+      await updateLibraryItem(item.id, { folder: nextFolder });
+    });
+  };
+
+  const batchTag = async () => {
+    const raw = typeof window !== 'undefined' && typeof window.prompt === 'function'
+      ? window.prompt('Etiquetas para os itens selecionados (separadas por vírgula). As etiquetas atuais serão substituídas:', '')
+      : null;
+    if (raw === null) return;
+    const tags = normalizeTags(raw);
+    await runLibraryBatch('etiquetar', 'etiquetado(s)', async (item) => { await updateLibraryItem(item.id, { tags }); });
+  };
+
+  const batchExport = (format: 'json' | 'md') => {
+    const targets = selectedItems;
+    if (targets.length === 0) return;
+    const bundle = exportSelectedLibrary(targets.map((item) => ({
+      id: item.id, title: item.title, kind: item.kind, url: item.url, note: item.note, description: item.description,
+      folder: item.folder, tags: item.tags, ...(item.fileName ? { fileName: item.fileName } : {}),
+    })));
+    if (format === 'json') downloadTextFile(bundle.filenameJson, bundle.json, 'application/json;charset=utf-8');
+    else downloadTextFile(bundle.filenameMarkdown, bundle.markdown, 'text/markdown;charset=utf-8');
+    setBatchNote({
+      tone: 'ok',
+      text: `Arquivo “${format === 'json' ? bundle.filenameJson : bundle.filenameMarkdown}” baixado com ${bundle.count} item(ns). ${format === 'json' ? 'O índice não inclui os bytes dos arquivos.' : 'O Markdown traz título, metadados e texto de cada item.'}`,
+    });
+  };
+
+  const runBatchDelete = async () => {
+    setBatchConfirmDelete(false);
+    const outcome = await runLibraryBatch('excluir', 'excluído(s)', async (item) => { await deleteLibraryItem(item); });
+    if (outcome && outcome.succeeded.length > 0 && detail && outcome.succeeded.includes(detail.id)) setDetail(null);
+  };
 
   const visibleCandidates = useMemo(() => {
     const term = targetQuery.trim().toLowerCase();
@@ -201,6 +293,13 @@ export function LibraryPage() {
         description="Links, anotações e arquivos em um só lugar, com pastas, etiquetas, favoritos e vínculos com disciplinas, projetos, tarefas e eventos."
         actions={(
           <>
+            {!selecting ? (
+              <button className="btn-secondary" onClick={startSelecting} disabled={filtered.length === 0}>
+                <SquareCheck className="h-4 w-4" aria-hidden="true" /> Selecionar
+              </button>
+            ) : (
+              <button className="btn-secondary" onClick={exitSelecting} aria-pressed="true">Sair da seleção</button>
+            )}
             <button className="btn-secondary" onClick={exportJson} disabled={items.length === 0}>
               <Download className="h-4 w-4" aria-hidden="true" /> Exportar índice
             </button>
@@ -249,9 +348,22 @@ export function LibraryPage() {
           {filtered.map((item) => {
             const Icon = KIND_ICON[item.kind];
             return (
-              <article key={item.id} className="card flex flex-col p-4">
+              <div key={item.id} className="flex items-start gap-2">
+                {selecting && (
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={selected.has(item.id)}
+                    aria-label={`Selecionar item ${item.title}`}
+                    className="batch-check"
+                    onClick={(e) => toggleSelect(item.id, e.shiftKey)}
+                  >
+                    {selected.has(item.id) && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />}
+                  </button>
+                )}
+              <article className={cn('card flex min-w-0 flex-1 flex-col p-4', selecting && selected.has(item.id) && 'border-[color-mix(in_srgb,var(--accent)_40%,var(--border))]')}>
                 <div className="flex items-start justify-between gap-2">
-                  <button type="button" className="flex min-w-0 items-start gap-2 text-left" onClick={() => openDetail(item)}>
+                  <button type="button" className="flex min-w-0 items-start gap-2 text-left" onClick={() => (selecting ? toggleSelect(item.id, false) : openDetail(item))}>
                     <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
@@ -281,6 +393,11 @@ export function LibraryPage() {
                   {(item.kind === 'file' || item.kind === 'pdf' || item.kind === 'image') && (
                     <>
                       <button className="btn-secondary !min-h-8 !px-2.5 !text-[11.5px]" onClick={() => void openFile(item)}>Visualizar</button>
+                      {item.kind === 'image' && item.fileKey && (
+                        <button className="btn-secondary !min-h-8 !px-2.5 !text-[11.5px]" onClick={() => setEditorItem(item)}>
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Editar imagem
+                        </button>
+                      )}
                       <button className="btn-ghost !min-h-8 !px-2.5 !text-[11.5px]" onClick={() => void downloadLibraryFile(item)}><Download className="h-3.5 w-3.5" aria-hidden="true" /> Baixar</button>
                     </>
                   )}
@@ -288,10 +405,62 @@ export function LibraryPage() {
                   <button className="icon-btn ml-auto !h-8 !w-8 text-[var(--danger)]" onClick={() => setConfirmDelete(item)} aria-label={`Excluir ${item.title}`}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
                 </div>
               </article>
+              </div>
             );
           })}
         </div>
       )}
+
+      {selecting && (
+        <BatchBar
+          count={selected.size}
+          total={filteredIds.length}
+          noun={['item', 'itens']}
+          onSelectAll={() => setSelected(new Set(filteredIds))}
+          onClear={() => { setSelected(new Set()); setAnchor(null); }}
+          onExit={exitSelecting}
+          busy={batchBusy}
+          note={batchNote}
+          onDismissNote={() => setBatchNote(null)}
+        >
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={() => void batchFavorite(true)} disabled={batchBusy || selected.size === 0}>
+            <Star className="h-3.5 w-3.5" aria-hidden="true" /> Favoritar
+          </button>
+          <select
+            aria-label="Mover itens selecionados para uma pasta"
+            className="input !min-h-9 !w-auto !py-1 !text-xs"
+            value=""
+            disabled={batchBusy || selected.size === 0 || folders.length === 0}
+            onChange={(e) => { const value = e.target.value; if (value) void batchMove(value); }}
+          >
+            <option value="">Mover para…</option>
+            {folders.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={() => void batchTag()} disabled={batchBusy || selected.size === 0}>
+            <Tag className="h-3.5 w-3.5" aria-hidden="true" /> Etiquetar
+          </button>
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={() => batchExport('json')} disabled={batchBusy || selected.size === 0}>
+            <FileDown className="h-3.5 w-3.5" aria-hidden="true" /> JSON
+          </button>
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={() => batchExport('md')} disabled={batchBusy || selected.size === 0}>
+            <FileDown className="h-3.5 w-3.5" aria-hidden="true" /> Markdown
+          </button>
+          <button type="button" className="btn-secondary !min-h-9 !px-3 !text-xs text-[var(--danger)]" onClick={() => setBatchConfirmDelete(true)} disabled={batchBusy || selected.size === 0}>
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Excluir
+          </button>
+        </BatchBar>
+      )}
+
+      <ConfirmDialog
+        open={batchConfirmDelete}
+        tone="danger"
+        title="Excluir itens selecionados?"
+        description={`${selected.size} ${selected.size === 1 ? 'item sai' : 'itens saem'} da biblioteca. Arquivos vinculados são removidos deste aparelho e os vínculos deixam de existir. Não há lixeira para a biblioteca: esta ação não pode ser desfeita.`}
+        confirmLabel="Excluir selecionados"
+        busy={batchBusy}
+        onCancel={() => setBatchConfirmDelete(false)}
+        onConfirm={() => void runBatchDelete()}
+      />
 
       <p className="text-[11.5px] text-[var(--text-muted)]">
         Arquivos neste aparelho: <strong>{trimmedBytes(usage.bytes)}</strong> em {usage.count} arquivo(s) · limite {formatBytes(MAX_TOTAL_BYTES)} (por arquivo, {formatBytes(MAX_FILE_BYTES)}).
@@ -425,6 +594,14 @@ export function LibraryPage() {
         }}
         onCancel={() => setConfirmDelete(null)}
       />
+
+      {editorItem && (
+        <ImageEditor
+          item={editorItem}
+          onClose={() => setEditorItem(null)}
+          onSaved={async (message) => { setEditorItem(null); await reload(); setFeedback(message); }}
+        />
+      )}
     </div>
   );
 }
