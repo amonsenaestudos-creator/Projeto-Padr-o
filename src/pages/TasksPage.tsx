@@ -7,6 +7,7 @@ import { describeParsed, parseTaskText } from '@/services/assistant';
 import { Check, ListChecks, RotateCcw, Search, X } from 'lucide-react';
 import { cn, todayISO } from '@/utils/date';
 import { ConfirmDialog, EmptyState, PageHeader, SkeletonList, StatusMessage } from '@/components/ui';
+import { LinkedKnowledge } from '@/components/LinkedKnowledge';
 import { useSaveStatus } from '@/hooks/useSaveStatus';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { listRecentDeletionsOf, removeRecentDeletion, type RecentDeletion } from '@/services/recentDeletions';
@@ -335,6 +336,12 @@ export function TasksPage() {
                   Adicionar
                 </button>
               </div>
+            </div>
+          )}
+
+          {editing && (
+            <div className="mt-6 border-t border-[var(--border)] pt-5">
+              <LinkedKnowledge targetType="task" targetId={editing.id} />
             </div>
           )}
         </div>

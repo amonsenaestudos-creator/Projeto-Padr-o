@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -7,8 +7,10 @@ import { isAssignmentDone, isAssignmentOverdue } from '@/services/assignments';
 import type { AssignmentWithSteps } from '@/types';
 import { Check } from 'lucide-react';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
-import { PageHeader } from '@/components/ui';
+import { ConfirmDialog, PageHeader } from '@/components/ui';
 import { SkeletonList } from '@/components/ui';
+import { LinkedKnowledge } from '@/components/LinkedKnowledge';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 
 const statusMeta: Record<string, { label: string; cls: string }> = {
   not_started: { label: 'Não iniciado', cls: 'badge-neutral' },
@@ -71,8 +73,11 @@ export function AssignmentsPage() {
   const [editing, setEditing] = useState<AssignmentWithSteps | null>(null);
   const [newStep, setNewStep] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [formDirty, setFormDirty] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
 
   const today = todayISO();
+  useUnsavedChanges(formDirty && (formOpen || !!editing));
 
   const counts = useMemo(() => ({
     all: assignments.length,
@@ -92,7 +97,8 @@ export function AssignmentsPage() {
     }
   }), [assignments, filter, today]);
 
-  const closeForm = () => { setFormOpen(false); setEditing(null); setNewStep(''); };
+  const closeForm = () => { setFormOpen(false); setEditing(null); setNewStep(''); setFormDirty(false); };
+  const requestClose = () => { if (formDirty) setDiscardOpen(true); else closeForm(); };
 
   return (
     <div className="space-y-6">
@@ -121,13 +127,15 @@ export function AssignmentsPage() {
               <p className="section-title">{editing ? 'Edição' : 'Novo trabalho'}</p>
               <h2 className="mt-2 text-lg font-semibold">{editing ? 'Editar trabalho' : 'Criar trabalho'}</h2>
             </div>
-            <button className="btn-ghost text-xs" onClick={closeForm}>Fechar</button>
+            <button className="btn-ghost text-xs" onClick={requestClose}>Fechar</button>
           </div>
 
           <AssignmentForm
+            key={editing?.id ?? 'novo'}
             initial={editing}
             submitLabel={editing ? 'Salvar alterações' : 'Criar trabalho'}
-            onCancel={closeForm}
+            onDirtyChange={setFormDirty}
+            onCancel={requestClose}
             onSubmit={async (v) => {
               const payload = {
                 title: v.title, description: v.description, teacherName: v.teacherName,
@@ -215,8 +223,25 @@ export function AssignmentsPage() {
               </div>
             </div>
           )}
+
+          {editing && (
+            <div className="mt-6 border-t border-[var(--border)] pt-5">
+              <LinkedKnowledge targetType="assignment" targetId={editing.id} />
+            </div>
+          )}
         </div>
       )}
+
+      <ConfirmDialog
+        open={discardOpen}
+        tone="danger"
+        title="Descartar alterações não salvas?"
+        description="As alterações feitas neste trabalho ainda não foram salvas. Se fechar agora, elas serão perdidas."
+        confirmLabel="Descartar e fechar"
+        cancelLabel="Continuar editando"
+        onCancel={() => setDiscardOpen(false)}
+        onConfirm={() => { setDiscardOpen(false); closeForm(); }}
+      />
 
       <div className="flex flex-wrap gap-2">
         {([
@@ -327,20 +352,25 @@ export function AssignmentsPage() {
   );
 }
 
-function AssignmentForm({ initial, submitLabel, onCancel, onSubmit }: {
+function AssignmentForm({ initial, submitLabel, onCancel, onSubmit, onDirtyChange }: {
   initial: AssignmentWithSteps | null;
   submitLabel: string;
   onCancel: () => void;
   onSubmit: (v: FormValues) => Promise<void>;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [submitting, setSubmitting] = useState(false);
-  const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, formState: { errors, isDirty, isSubmitSuccessful } } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: initial ? {
       title: initial.title, dueDate: initial.dueDate ?? '', priority: initial.priority,
       status: initial.status, teacherName: initial.teacherName, description: initial.description, notes: initial.notes,
     } : { title: '', dueDate: '', priority: 'medium', status: 'not_started', teacherName: '', description: '', notes: '' },
   });
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty && !submitting && !isSubmitSuccessful);
+  }, [isDirty, submitting, isSubmitSuccessful, onDirtyChange]);
 
   return (
     <form className="space-y-4" onSubmit={handleSubmit(async (v) => { setSubmitting(true); try { await onSubmit(v); } finally { setSubmitting(false); } })}>

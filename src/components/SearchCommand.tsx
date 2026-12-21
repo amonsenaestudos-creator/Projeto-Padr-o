@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Database, Moon, Palette, Plus, Search, Settings, SlidersHorizontal, Sparkles, UserRound, X } from 'lucide-react';
+import { ArrowRight, Database, Focus, Keyboard, LayoutGrid, Moon, Network, Palette, Plus, Search, Settings, SlidersHorizontal, Sparkles, Terminal, UserRound, X } from 'lucide-react';
 import { useTaskStore } from '@/stores/taskStore';
 import { useNoteStore } from '@/stores/noteStore';
 import { useEventStore } from '@/stores/eventStore';
@@ -81,10 +81,14 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  const trimmedQuery = query.trim();
+  const commandMode = trimmedQuery.startsWith('>');
+  const commandTerm = commandMode ? trimmedQuery.slice(1).trim().toLowerCase() : '';
+
   const results = useMemo(() => {
-    if (!query.trim()) return [];
+    if (!trimmedQuery || commandMode) return [];
     return globalSearch(query, { tasks, notes, events, assignments, subjects, habits, projects, routines, finance, tracks, skills, leisure, journal, library }, 6);
-  }, [query, tasks, notes, events, assignments, subjects, habits, projects, routines, finance, tracks, skills, leisure, journal, library]);
+  }, [query, trimmedQuery, commandMode, tasks, notes, events, assignments, subjects, habits, projects, routines, finance, tracks, skills, leisure, journal, library]);
 
   const groupCounts = useMemo(() => {
     const counts = new Map<SearchGroup, number>();
@@ -100,17 +104,37 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
   useEffect(() => { setActive(0); }, [query, groupFilter]);
 
   // Ação inteligente: qualquer frase vira tarefa, já com data/hora entendidas.
-  const canCreate = query.trim().length >= 3;
+  const canCreate = !commandMode && trimmedQuery.length >= 3;
 
-  // Comandos da Command Palette (aparecem com a busca vazia).
+  // Comandos da Command Palette (aparecem com a busca vazia ou depois de “>”).
   const commands = [
     {
       id: 'quick', label: 'Nova tarefa', hint: 'Captura rápida (atalho N)', icon: Plus,
       run: () => window.dispatchEvent(new CustomEvent('quick-add:open')),
     },
     {
-      id: 'assistant', label: 'Perguntar ao assistente', hint: 'Chat local sobre os seus dados', icon: Sparkles,
+      id: 'assistant', label: 'Perguntar ao assistente', hint: 'Chat local que também age (atalho Ctrl+Shift+A)', icon: Sparkles,
       run: () => window.dispatchEvent(new CustomEvent('assistant:open')),
+    },
+    {
+      id: 'central', label: 'Central de comando', hint: 'Ações rápidas, pulso do dia e atalhos de navegação', icon: LayoutGrid,
+      run: () => window.dispatchEvent(new CustomEvent('command:open')),
+    },
+    {
+      id: 'shortcuts', label: 'Atalhos de teclado', hint: 'Ver todos os atalhos (atalho ?)', icon: Keyboard,
+      run: () => window.dispatchEvent(new CustomEvent('shortcuts:open')),
+    },
+    {
+      id: 'focus', label: 'Modo foco', hint: 'Esconder a barra lateral e ampliar o conteúdo (atalho F)', icon: Focus,
+      run: () => window.dispatchEvent(new CustomEvent('focus:toggle')),
+    },
+    {
+      id: 'connections', label: 'Mapa de conexões', hint: 'Ver o grafo de anotações, Biblioteca e entidades', icon: Network,
+      run: () => navigate('/anotacoes?view=connections'),
+    },
+    {
+      id: 'terminal', label: 'Terminal retrô', hint: 'Easter egg: um terminal antigo que só lê os seus dados', icon: Terminal,
+      run: () => window.dispatchEvent(new CustomEvent('terminal:open')),
     },
     {
       id: 'theme', label: 'Alternar tema', hint: 'Escuro ↔ claro', icon: Moon,
@@ -125,17 +149,20 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
     { id: 'config', label: 'Configurações', hint: 'Preferências e backup', icon: Settings, run: () => navigate('/configuracoes') },
     { id: 'dados', label: 'Dados & IA', hint: 'Exportar, importar e backup', icon: Database, run: () => navigate('/dados') },
   ];
+  const visibleCommands = commandMode
+    ? commands.filter((command) => `${command.label} ${command.hint} ${command.id}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(commandTerm.normalize('NFD').replace(/[\u0300-\u036f]/g, '')))
+    : commands;
   const draft = useMemo(() => (canCreate ? parseTaskText(query) : null), [canCreate, query]);
   const pageMatches = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return [];
+    if (!q || commandMode) return [];
     return MENU_ITEMS
       .filter((item) => `${item.title} ${item.description} ${item.section}`.toLowerCase().includes(q))
       .slice(0, 5);
-  }, [query]);
+  }, [query, commandMode]);
   const pageStart = (canCreate ? 1 : 0) + visibleResults.length;
   const totalItems = visibleResults.length + pageMatches.length + (canCreate ? 1 : 0);
-  const listLength = query.trim() ? totalItems : commands.length;
+  const listLength = !trimmedQuery || commandMode ? visibleCommands.length : totalItems;
 
   if (!open) return null;
 
@@ -167,9 +194,9 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => Math.min(listLength - 1, i + 1)); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => (listLength === 0 ? 0 : Math.min(listLength - 1, i + 1))); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
-    else if (e.key === 'Enter' && !query.trim() && commands[active]) { e.preventDefault(); runCommand(commands[active]!.id); }
+    else if (e.key === 'Enter' && (!trimmedQuery || commandMode) && visibleCommands[active]) { e.preventDefault(); runCommand(visibleCommands[active]!.id); }
     else if (e.key === 'Enter' && canCreate && active === 0) { e.preventDefault(); void createFromQuery(); }
     else if (e.key === 'Enter' && visibleResults[active - (canCreate ? 1 : 0)]) { e.preventDefault(); go(visibleResults[active - (canCreate ? 1 : 0)]!); }
     else if (e.key === 'Enter' && pageMatches[active - pageStart]) {
@@ -200,10 +227,15 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
           <button className="icon-btn !h-8 !w-8" onClick={onClose} aria-label="Fechar busca"><X className="h-4 w-4" aria-hidden="true" /></button>
         </div>
         <div className="max-h-[60vh] overflow-y-auto p-2">
-          {!query.trim() ? (
+          {!trimmedQuery || commandMode ? (
             <div>
-              <p className="px-3 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">Ações rápidas</p>
-              {commands.map((command, index) => (
+              <p className="px-3 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">
+                {commandMode ? `Comandos${commandTerm ? ` · “${trimmedQuery.slice(1).trim()}”` : ''}` : 'Ações rápidas'}
+              </p>
+              {commandMode && visibleCommands.length === 0 && (
+                <p className="px-3 py-6 text-center text-sm text-[var(--text-muted)]">Nenhum comando com “{trimmedQuery.slice(1).trim()}”. Tente “foco”, “terminal” ou “atalhos”.</p>
+              )}
+              {visibleCommands.map((command, index) => (
                 <button
                   key={command.id}
                   className={cn('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors', active === index ? 'bg-[var(--accent-muted)]' : 'hover:bg-[var(--bg-muted)]')}
@@ -221,7 +253,8 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
                 </button>
               ))}
               <p className="mt-2 border-t border-[var(--border)] px-3 pt-2.5 text-[11.5px] leading-5 text-[var(--text-muted)]">
-                Digite para buscar em todas as áreas. Use <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px]">↑</kbd> <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px]">↓</kbd> e <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px]">Enter</kbd>.
+                Digite para buscar em todas as áreas. Comece com <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px]">&gt;</kbd> para rodar comandos, ou use{' '}
+                <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px]">↑</kbd> <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px]">↓</kbd> e <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px]">Enter</kbd>.
               </p>
             </div>
           ) : (

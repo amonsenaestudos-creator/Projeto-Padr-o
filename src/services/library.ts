@@ -238,6 +238,12 @@ export async function removeLink(id: string): Promise<void> {
   notifyLinksChanged();
 }
 
+/** Todos os vínculos (para o grafo de conexões e diagnósticos). */
+export async function listAllLinks(): Promise<ItemLink[]> {
+  const rows = await db.query<any>('SELECT * FROM item_links ORDER BY created_at ASC');
+  return rows.map(mapLink);
+}
+
 /** Itens (biblioteca + anotações) ligados a uma entidade. */
 export async function linksForTarget(targetType: LibraryLinkTarget, targetId: string): Promise<ItemLink[]> {
   const rows = await db.query<any>(

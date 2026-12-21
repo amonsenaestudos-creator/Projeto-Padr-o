@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, Check, CircleHelp, Heart, Lock, MoonStar, ShieldCheck, Sparkles } from 'lucide-react';
+import { Award, Check, CircleHelp, Heart, Lock, MoonStar, ShieldCheck, Sparkles, Terminal } from 'lucide-react';
 import { BrandMark, PageHeader } from '@/components/ui';
+import { SeasonalMascot } from '@/components/SeasonalMascot';
 import { loadAchievementStats, evaluateAchievements, type Achievement } from '@/services/achievements';
+import { hasFound1400 } from '@/services/retroTerminal';
 import { cn } from '@/utils/date';
 
 const TECH = [
@@ -14,6 +16,13 @@ export function CreditsPage() {
   const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [loading, setLoading] = useState(true);
   const [foundSecret, setFoundSecret] = useState(false);
+  const [found1400, setFound1400] = useState(() => hasFound1400());
+
+  useEffect(() => {
+    const onSecret = () => setFound1400(hasFound1400());
+    window.addEventListener('orbe:secret', onSecret);
+    return () => window.removeEventListener('orbe:secret', onSecret);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -78,23 +87,41 @@ export function CreditsPage() {
         </div>
       </section>
 
-      <section className="card p-4">
-        <p className="flex items-center gap-1.5 text-[13px] font-medium"><Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" /> Um detalhe escondido</p>
-        <p className="mt-1 text-[12.5px] leading-5 text-[var(--text-muted)]">
-          Existe uma conquista que não aparece na lista até ser encontrada. Ela não muda nada no app, é só um aceno para quem gosta de procurar.
-        </p>
-        <button
-          className="btn-ghost mt-2 !min-h-8 !px-3 !text-[11.5px]"
-          onClick={() => setFoundSecret(true)}
-          aria-pressed={foundSecret}
-        >
-          <MoonStar className="h-3.5 w-3.5" aria-hidden="true" /> {foundSecret ? 'Você já esteve aqui.' : 'Procurar'}
-        </button>
-        {foundSecret && (
-          <p className="mt-2 text-[12px] text-[var(--accent)]" role="status">
-            Coruja desbloqueada: quem lê os créditos também cuida dos detalhes.
+      <section className="card space-y-3 p-4">
+        <SeasonalMascot />
+        <div className="border-t border-[var(--border)] pt-3">
+          <p className="flex items-center gap-1.5 text-[13px] font-medium"><Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" /> Um detalhe escondido</p>
+          <p className="mt-1 text-[12.5px] leading-5 text-[var(--text-muted)]">
+            Existe uma conquista que não aparece na lista até ser encontrada. Ela não muda nada no app, é só um aceno para quem gosta de procurar.
+            Há também um terminal retrô escondido: tente o código Konami (↑↑↓↓←→←→BA) em qualquer tela, ou abra pelo botão abaixo. Ele só lê os seus dados.
           </p>
-        )}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              className="btn-ghost !min-h-8 !px-3 !text-[11.5px]"
+              onClick={() => setFoundSecret(true)}
+              aria-pressed={foundSecret}
+            >
+              <MoonStar className="h-3.5 w-3.5" aria-hidden="true" /> {foundSecret ? 'Você já esteve aqui.' : 'Procurar'}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary !min-h-8 !px-3 !text-[11.5px]"
+              onClick={() => window.dispatchEvent(new CustomEvent('terminal:open'))}
+            >
+              <Terminal className="h-3.5 w-3.5" aria-hidden="true" /> Abrir terminal retrô
+            </button>
+          </div>
+          {foundSecret && (
+            <p className="mt-2 text-[12px] text-[var(--accent)]" role="status">
+              Coruja desbloqueada: quem lê os créditos também cuida dos detalhes.
+            </p>
+          )}
+          {found1400 && (
+            <p className="mt-2 text-[12px] text-[var(--accent)]" role="status">
+              Sala 1400 encontrada: digite <code className="md-inline-code">1400</code> no terminal para revisitar. O registro fica só neste aparelho.
+            </p>
+          )}
+        </div>
       </section>
 
       <section className="space-y-2">

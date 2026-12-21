@@ -1,6 +1,6 @@
 ﻿import { lazy, useEffect, useRef, useState } from 'react';
 import { TriangleAlert } from 'lucide-react';
-import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AppLayout } from '@/layouts/AppLayout';
 import { BootScreen } from '@/components/BootScreen';
 const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
@@ -37,6 +37,7 @@ const OnboardingPage = lazy(() => import('@/pages/OnboardingPage').then((m) => (
 const LibraryPage = lazy(() => import('@/pages/LibraryPage').then((m) => ({ default: m.LibraryPage })));
 const IntegrationsPage = lazy(() => import('@/pages/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage })));
 const CreditsPage = lazy(() => import('@/pages/CreditsPage').then((m) => ({ default: m.CreditsPage })));
+const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 import { db, STORAGE_WARNING_EVENT } from '@/database/database';
 import { applyCustomization, parseCustomization } from '@/services/customization';
 import { useAppStore } from '@/stores/appStore';
@@ -80,6 +81,17 @@ export function App() {
     };
     window.addEventListener(STORAGE_WARNING_EVENT, onWarning);
     return () => window.removeEventListener(STORAGE_WARNING_EVENT, onWarning);
+  }, []);
+
+  // Ovo de páscoa para quem abre o console: a marca e uma pista dos atalhos.
+  useEffect(() => {
+    try {
+      console.info(
+        '%cORBE%c  Sua vida, conectada.\nPressione ? para ver os atalhos ou Ctrl+K e digite > para comandos. O terminal retrô espera por você.',
+        'font-weight:700;font-size:15px;color:#34d399;letter-spacing:0.04em',
+        'color:inherit;font-size:12px',
+      );
+    } catch { /* console indisponível */ }
   }, []);
 
   useEffect(() => {
@@ -284,7 +296,7 @@ export function App() {
         <Route path="/integracoes" element={<IntegrationsPage />} />
         <Route path="/creditos" element={<CreditsPage />} />
         <Route path="/diario" element={<JournalPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
     </>

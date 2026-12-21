@@ -30,14 +30,15 @@ depende de credenciais, backend ou teste físico. Nada aqui é promessa de integ
 | 5 | Integrações web | ✅ **feito**: catálogo com modo/permissões/estado, .ics, GitHub público, revogar | OAuth segue fora (backend) | Entregue sem simular conexão |
 | 6 | Música avançada | ✅ **feito**: capas, favoritas, histórico, timer de foco e sessões | Bloqueio de apps não existe | Entregue |
 | 7 | Biblioteca | ✅ **feito**: `library_items` + `fileStore` com quota, pastas, etiquetas, preview e download | Backup de arquivos continua manual | Entregue |
-| 8 | Segundo cérebro | ✅ **parcial**: vínculos biblioteca↔tarefa/evento/disciplina/projeto/trabalho/lazer | Notas ainda não recebem vínculos; sem grafo visual | Próxima rodada |
+| 8 | Segundo cérebro | ✅ **feito**: vínculos bidirecionais entre notas/Biblioteca e tarefas, eventos, disciplinas, projetos, trabalhos e lazer; Markdown seguro, wikilinks com autocompletar, backlinks, índice de tags e grafo visual em SVG; mesa de trabalho no desktop | Renomear nota não atualiza wikilinks antigos; sem tabelas/imagens no Markdown | Entregue (detalhes em `docs/EXPERIENCIA-COMPUTADOR.md`) |
 | 9 | UI/UX | ✅ **feito**: Central de ajuda `/ajuda` com busca, FAQ, glossário e link contextual no topo | Refinos visuais pontuais seguem contínuos | Entregue nesta rodada |
 | 10 | Mobile | PWA, barra configurável | Gestos, háptica, compartilhamento, upload | **Etapa 7** (háptica/gestos dependem de plugin e aparelho) |
 | 11 | Modo discreto | ✅ **feito**: Sereno + fundo liso + valores desfocados, aviso de que não é segurança | — | Entregue |
-| 12 | Easter eggs | ✅ **feito**: `/creditos`, conquistas reais e uma secreta | Mascote sazonal/terminal retrô ficam para depois | Entregue |
+| 12 | Easter eggs | ✅ **feito**: `/creditos`, conquistas reais e uma secreta; mascote sazonal, terminal retrô (Konami/paleta/Créditos) que só lê dados e segredo local da sala 1400; arte no console | Nada pendente conhecido | Entregue (detalhes em `docs/EXPERIENCIA-COMPUTADOR.md`) |
 | 13 | Ajuda | ✅ **feito**: `/ajuda` (22 tópicos, FAQ, glossário, busca, “refazer tour”) | Tutorial em vídeo/imagem não existe | Entregue nesta rodada |
-| 14 | Confiabilidade | Backup, lixeira parcial, testes | Lixeira global, avisos de não salvo em todos os formulários | **Etapa 3** (com testes) |
-| 15 | Entrega | — | — | Etapas com `tsc` + testes + build + doc |
+| 14 | Confiabilidade | Backup, lixeira global (tarefas, eventos, anotações), avisos de não salvo em tarefas, agenda, anotações, projetos, trabalhos e temas | Lixeira para projetos/disciplinas/trabalhos/hábitos/Biblioteca e avisos em alguns formulários restantes | Parcial: o que falta está listado em `docs/EXPERIENCIA-COMPUTADOR.md` |
+| 15 | Entrega | `tsc`, Vitest, build e `cap sync` executados nesta rodada | Capturas antes/depois e teste em Android físico | Parcial: sem capturas nesta rodada |
+| 16 | Modo computador | ✅ **feito**: mesa de anotações, diálogo de atalhos (`?`), modo foco (`F`), paleta com modo comando (`>`), atalhos de desktop | Teste manual em navegador real e leitor de tela | Entregue (detalhes em `docs/EXPERIENCIA-COMPUTADOR.md`) |
 
 ## 2. Decisões de produto (mantidas)
 

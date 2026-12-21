@@ -47,6 +47,19 @@ export type AssistantIntent =
   | 'complete_task'
   | 'postpone_task'
   | 'note_to_task'
+  | 'create_event'
+  | 'create_note'
+  | 'create_project'
+  | 'create_assignment'
+  | 'create_finance'
+  | 'delete_task'
+  | 'delete_note'
+  | 'delete_event'
+  | 'toggle_habit'
+  | 'navigate'
+  | 'theme'
+  | 'focus'
+  | 'overview'
   | 'unknown';
 
 export interface AssistantSnapshot {
@@ -343,15 +356,279 @@ export function resolveNoteTarget(notes: Note[], query: string): NoteResolution 
   return { status: 'found', note: best.note, candidates: [best.note] };
 }
 
+/* ================= Ações ampliadas: evento, nota, projeto, finanças ======= */
+
+const ACTION_HABIT = /^(?:(?:marcar|concluir|finalizar|cumprir)\s+(?:o\s+)?habito\b|(?:marquei|cumpri)\s+\S|fiz\s+(?:o\s+)?habito\b)/;
+const HABIT_VERB_RAW = /^(?:marcar|concluir|finalizar|cumprir|marquei|cumpri|fiz)\s+(?:o\s+)?(?:h[áa]bito\s+)?/i;
+const ACTION_CREATE_EVENT = /^(?:agendar|agende|marcar|novo\s+evento|criar\s+(?:um\s+)?evento|adicionar\s+(?:um\s+)?evento|novo\s+compromisso|criar\s+(?:um\s+)?compromisso|adicionar\s+(?:um\s+)?compromisso)\b/;
+const EVENT_VERB_RAW = /^(?:agendar|agende|marcar|novo\s+evento|criar\s+(?:um\s+)?evento|adicionar\s+(?:um\s+)?evento|novo\s+compromisso|criar\s+(?:um\s+)?compromisso|adicionar\s+(?:um\s+)?compromisso)\s*[:,]?\s*/i;
+const ACTION_CREATE_NOTE = /^(?:nova\s+nota|criar\s+(?:uma\s+)?nota|criar\s+(?:uma\s+)?anotacao|nova\s+anotacao|adicionar\s+(?:uma\s+)?nota|adicionar\s+(?:uma\s+)?anotacao|guardar\s+(?:uma\s+)?(?:nota|anotacao)|salvar\s+(?:uma\s+)?nota)\b/;
+const NOTE_VERB_RAW = /^(?:nova\s+nota|criar\s+(?:uma\s+)?nota|criar\s+(?:uma\s+)?anota[cç][aã]o|nova\s+anota[cç][aã]o|adicionar\s+(?:uma\s+)?nota|adicionar\s+(?:uma\s+)?anota[cç][aã]o|guardar\s+(?:uma\s+)?(?:nota|anota[cç][aã]o)|salvar\s+(?:uma\s+)?nota)\s*[:,]?\s*/i;
+const ACTION_CREATE_PROJECT = /^(?:novo\s+projeto|criar\s+(?:um\s+)?projeto|adicionar\s+(?:um\s+)?projeto|iniciar\s+(?:um\s+)?projeto)\b/;
+const PROJECT_VERB_RAW = /^(?:novo\s+projeto|criar\s+(?:um\s+)?projeto|adicionar\s+(?:um\s+)?projeto|iniciar\s+(?:um\s+)?projeto)\s*[:,]?\s*/i;
+const ACTION_CREATE_ASSIGNMENT = /^(?:novo\s+trabalho|criar\s+(?:um\s+)?trabalho|adicionar\s+(?:um\s+)?trabalho|nova\s+entrega|marcar\s+(?:um\s+)?trabalho)\b/;
+const ASSIGNMENT_VERB_RAW = /^(?:novo\s+trabalho|criar\s+(?:um\s+)?trabalho|adicionar\s+(?:um\s+)?trabalho|nova\s+entrega|marcar\s+(?:um\s+)?trabalho)\s*[:,]?\s*/i;
+const ACTION_CREATE_FINANCE = /^(?:gastei|paguei|comprei|recebi|ganhei|registrar\s+(?:um\s+)?(?:gasto|despesa|receita|recebimento)|adicionar\s+(?:um\s+)?(?:gasto|despesa|receita|recebimento)|anotar\s+(?:um\s+)?gasto|novo\s+gasto|nova\s+(?:despesa|receita)|lancar\s+(?:um\s+)?(?:gasto|despesa|receita))\b/;
+const ACTION_DELETE_TASK = /^(?:excluir|exclui|apagar|apaga|remover|remove|deletar|deleta)\s+(?:a\s+|o\s+|uma\s+|um\s+)?tarefa\b/;
+const ACTION_DELETE_NOTE = /^(?:excluir|exclui|apagar|apaga|remover|remove|deletar|deleta)\s+(?:a\s+|o\s+|uma\s+|um\s+)?(?:anotacao|nota)\b/;
+const ACTION_DELETE_EVENT = /^(?:excluir|exclui|apagar|apaga|remover|remove|cancelar|cancela|deletar|deleta)\s+(?:a\s+|o\s+|uma\s+|um\s+)?(?:evento|compromisso)\b/;
+const DELETE_VERB_RAW = /^(?:excluir|exclui|apagar|apaga|remover|remove|cancelar|cancela|deletar|deleta)\s+(?:a\s+|o\s+|uma\s+|um\s+)?(?:tarefa|anota[cç][aã]o|nota|evento|compromisso)\s*[:,]?\s*/i;
+const ACTION_NAVIGATE = /^(?:abrir|abre|ir\s+para|ir\s+pra|va\s+para|va\s+pra|navegar\s+para|me\s+leva\s+(?:para|pra|a)|leva\s+(?:para|pra)|acessar|acessa)\b/;
+const NAV_VERB_RAW = /^(?:abrir|abre|ir\s+para|ir\s+pra|v[áa]\s+para|v[áa]\s+pra|navegar\s+para|me\s+leva\s+(?:para|pra|a)|leva\s+(?:para|pra)|acessar|acessa)\s+/i;
+const ACTION_THEME = /^(?:(?:ativar|usar|mudar\s+para|colocar|trocar\s+para|por)\s+(?:o\s+)?tema\s+(?:escuro|claro|dark|light)|tema\s+(?:escuro|claro|dark|light)|modo\s+(?:escuro|claro))\b/;
+const ACTION_FOCUS = /^(?:(?:ativar|entrar\s+no|sair\s+do|desligar|desativar|ligar)\s+(?:o\s+)?modo\s+foco|modo\s+foco)\b/;
+
+export type AssistantUiAction =
+  | { type: 'navigate'; to: string }
+  | { type: 'theme'; theme: 'dark' | 'light' }
+  | { type: 'focus'; on: boolean };
+
+/** Opção de esclarecimento: sempre traz o texto que será reenviado ao assistente. */
+export interface AssistantOption {
+  id: string;
+  title: string;
+  hint?: string;
+  followUp: string;
+}
+
+export interface AssistantEventDraft {
+  title: string;
+  startDate: string;
+  startTime: string | null;
+  type: EventItem['type'];
+}
+
+export interface AssistantNoteDraft {
+  title: string;
+  content: string;
+  category: string;
+}
+
+export interface AssistantProjectDraft {
+  name: string;
+  dueDate: string | null;
+}
+
+export interface AssistantAssignmentDraft {
+  title: string;
+  dueDate: string | null;
+  priority: Assignment['priority'];
+}
+
+export interface AssistantFinanceDraft {
+  type: 'income' | 'expense';
+  amount: number;
+  category: string;
+  categoryLabel: string;
+  description: string;
+  date: string;
+  method: string;
+}
+
+const EVENT_TYPE_PT: Record<string, string> = {
+  exam: 'prova', class: 'aula', assignment: 'entrega', appointment: 'compromisso',
+  workout: 'treino', personal: 'pessoal', other: 'outro',
+};
+
+function guessEventType(title: string): EventItem['type'] {
+  const n = normalize(title);
+  if (/prova|avaliacao|exame|simulado/.test(n)) return 'exam';
+  if (/aula|faculdade|ifba|colegio|escola/.test(n)) return 'class';
+  if (/treino|academia|corrida|jogo|futebol/.test(n)) return 'workout';
+  if (/entrega|trabalho/.test(n)) return 'assignment';
+  if (/aniversario|festa|encontro|jantar|almoco/.test(n)) return 'personal';
+  return 'appointment';
+}
+
+/** Separa título e conteúdo de “nova nota título: conteúdo”. */
+export function splitNoteDraft(text: string): { title: string; content: string } {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  const colon = clean.search(/[:–—]\s+/);
+  if (colon > 0) {
+    const title = clean.slice(0, colon).trim();
+    const content = clean.slice(colon + 1).replace(/^\s*[-–—:]\s*/, '').trim();
+    if (title) return { title: title.slice(0, 90), content };
+  }
+  const sentence = clean.match(/^(.{3,80}?[.!?])(?:\s+|$)/);
+  if (sentence) return { title: sentence[1]!.replace(/[.!?]+$/, '').slice(0, 90), content: clean };
+  if (clean.length <= 80) return { title: clean, content: '' };
+  return { title: clean.slice(0, 77).trimEnd() + '…', content: clean };
+}
+
+/* ------------------------------ Resolução genérica por título ------------ */
+
+export interface NamedResolution<T> {
+  status: 'found' | 'ambiguous' | 'not_found' | 'empty_query';
+  item: T | null;
+  candidates: T[];
+}
+
+/** Resolve um item pelo título: exato vence; empate ou palavra repetida = ambíguo. */
+export function resolveNamed<T>(items: T[], titleOf: (item: T) => string, query: string): NamedResolution<T> {
+  const q = normalize(query);
+  const words = q.split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+  if (words.length === 0) return { status: 'empty_query', item: null, candidates: [] };
+  const exact = items.filter((item) => normalize(titleOf(item)) === q);
+  if (exact.length === 1) return { status: 'found', item: exact[0]!, candidates: exact };
+  if (exact.length > 1) return { status: 'ambiguous', item: null, candidates: exact };
+  const scored = items.map((item) => {
+    const hay = normalize(titleOf(item));
+    const titleWords = hay.split(/[^a-z0-9]+/).filter(Boolean);
+    let score = 0;
+    for (const word of words) {
+      if (hay.includes(word)) score += titleWords.includes(word) ? 3 : 2;
+    }
+    if (hay.includes(q)) score += 2;
+    return { item, score };
+  }).filter((entry) => entry.score > 0).sort((a, b) => b.score - a.score);
+  if (scored.length === 0) return { status: 'not_found', item: null, candidates: [] };
+  const best = scored[0]!;
+  const tied = scored.filter((entry) => entry.score === best.score);
+  if (tied.length > 1) return { status: 'ambiguous', item: null, candidates: tied.map((entry) => entry.item) };
+  return { status: 'found', item: best.item, candidates: [best.item] };
+}
+
+/* ------------------------------ Navegação por voz natural ---------------- */
+
+const NAV_ALIASES: Array<{ alias: string; to: string }> = [
+  { alias: 'inicio', to: '/' }, { alias: 'meu dia', to: '/' }, { alias: 'home', to: '/' }, { alias: 'painel', to: '/' },
+  { alias: 'tarefas', to: '/tarefas' }, { alias: 'tarefa', to: '/tarefas' }, { alias: 'afazeres', to: '/tarefas' },
+  { alias: 'agenda', to: '/agenda' }, { alias: 'compromissos', to: '/agenda' }, { alias: 'calendario', to: '/agenda' },
+  { alias: 'anotacoes', to: '/anotacoes' }, { alias: 'anotacao', to: '/anotacoes' }, { alias: 'notas', to: '/anotacoes' }, { alias: 'segundo cerebro', to: '/anotacoes' }, { alias: 'mapa de conexoes', to: '/anotacoes' },
+  { alias: 'caixa', to: '/caixa' }, { alias: 'caixa de entrada', to: '/caixa' }, { alias: 'inbox', to: '/caixa' },
+  { alias: 'financas', to: '/financas' }, { alias: 'financeiro', to: '/financas' }, { alias: 'dinheiro', to: '/financas' }, { alias: 'gastos', to: '/financas' },
+  { alias: 'habitos', to: '/habitos' }, { alias: 'treinos', to: '/treinos' }, { alias: 'diario', to: '/diario' },
+  { alias: 'desenvolvimento', to: '/desenvolvimento' }, { alias: 'trilhas', to: '/desenvolvimento' },
+  { alias: 'lazer', to: '/lazer' }, { alias: 'musica', to: '/musica' }, { alias: 'biblioteca', to: '/biblioteca' },
+  { alias: 'projetos', to: '/projetos' }, { alias: 'projeto', to: '/projetos' }, { alias: 'glowup', to: '/glowup' }, { alias: 'glow up', to: '/glowup' },
+  { alias: 'estudos', to: '/estudos' }, { alias: 'disciplinas', to: '/estudos' }, { alias: 'flashcards', to: '/flashcards' },
+  { alias: 'trabalhos', to: '/trabalhos' }, { alias: 'trabalho', to: '/trabalhos' }, { alias: 'revisao', to: '/revisao' },
+  { alias: 'planejamento', to: '/planejamento' }, { alias: 'bloqueios', to: '/bloqueios' }, { alias: 'relatorios', to: '/relatorios' },
+  { alias: 'historico', to: '/historico' }, { alias: 'alarmes', to: '/alarmes' }, { alias: 'dados', to: '/dados' }, { alias: 'backup', to: '/dados' },
+  { alias: 'integracoes', to: '/integracoes' }, { alias: 'meu espaco', to: '/meu-espaco' }, { alias: 'perfil', to: '/meu-espaco' },
+  { alias: 'configuracoes', to: '/configuracoes' }, { alias: 'ajuda', to: '/ajuda' }, { alias: 'temas', to: '/temas' },
+  { alias: 'personalizar', to: '/personalizar' }, { alias: 'creditos', to: '/creditos' },
+];
+
+const NAV_TITLES: Record<string, string> = {
+  '/': 'Meu dia', '/tarefas': 'Tarefas', '/agenda': 'Agenda', '/planejamento': 'Planejamento', '/bloqueios': 'Bloqueios fixos',
+  '/habitos': 'Hábitos', '/treinos': 'Treinos', '/diario': 'Diário', '/financas': 'Finanças', '/desenvolvimento': 'Desenvolvimento',
+  '/lazer': 'Lazer', '/musica': 'Música', '/biblioteca': 'Biblioteca', '/projetos': 'Projetos', '/glowup': 'Glow Up',
+  '/estudos': 'Estudos', '/flashcards': 'Flashcards', '/trabalhos': 'Trabalhos', '/caixa': 'Caixa de entrada',
+  '/anotacoes': 'Anotações', '/revisao': 'Revisão', '/relatorios': 'Relatórios', '/historico': 'Histórico', '/alarmes': 'Alarmes',
+  '/dados': 'Dados & IA', '/integracoes': 'Integrações', '/meu-espaco': 'Meu Espaço', '/configuracoes': 'Configurações',
+  '/ajuda': 'Ajuda', '/temas': 'Temas', '/personalizar': 'Personalizar', '/creditos': 'Créditos',
+};
+
+/** Traduz “abrir minhas anotações” → rota real do app (ou null se não existir). */
+export function resolveNavigation(raw: string): { to: string; title: string } | null {
+  const target = normalize(raw)
+    .replace(NAV_VERB_RAW, '')
+    .replace(/^(?:a|o|as|os|minha|minhas|meu|meus|para|pra|no|na|em)\s+/, '')
+    .replace(/[?!.]+$/, '')
+    .trim();
+  if (!target) return null;
+  const exact = NAV_ALIASES.find((entry) => entry.alias === target);
+  if (exact) return { to: exact.to, title: NAV_TITLES[exact.to] ?? exact.to };
+  const titleMatch = Object.entries(NAV_TITLES).find(([, title]) => normalize(title) === target);
+  if (titleMatch) return { to: titleMatch[0], title: titleMatch[1] };
+  const partial = NAV_ALIASES.find((entry) => target.includes(entry.alias) && entry.alias.length >= 4);
+  if (partial) return { to: partial.to, title: NAV_TITLES[partial.to] ?? partial.to };
+  return null;
+}
+
+/* ------------------------------ Finanças em linguagem natural ------------ */
+
+const FINANCE_EXPENSE_RE = /(gastei|paguei|comprei|gasto|despesa|saiu|torrei|lancar\s+(?:um\s+)?gasto)/;
+const FINANCE_INCOME_RE = /(recebi|ganhei|entrou|caiu|salario|mesada|receita|recebimento)/;
+
+const FINANCE_HINTS: Array<{ re: RegExp; category: string; label: string }> = [
+  { re: /(alimenta|comida|mercado|lanche|janta|jantar|almoc|padaria|cafe|restaurante|pizza|ifood)/, category: 'alimentacao', label: 'Alimentação' },
+  { re: /(onibus|uber|99|passagem|gasolina|metro|transporte|combustivel)/, category: 'transporte', label: 'Transporte' },
+  { re: /(cinema|jogo|filme|show|netflix|spotify|lazer|passeio|festa)/, category: 'lazer', label: 'Lazer' },
+  { re: /(livro|curso|faculdade|material escolar|apostila|caneta|caderno|xerox)/, category: 'educacao', label: 'Educação' },
+  { re: /(remedio|farmacia|medico|consulta|saude|academia|dentista)/, category: 'saude', label: 'Saúde' },
+  { re: /(roupa|tenis|camisa|calc|vestuario)/, category: 'vestuario', label: 'Vestuário' },
+  { re: /(celular|fone|notebook|computador|tecnologia|carregador|assinatura|app)/, category: 'tecnologia', label: 'Tecnologia' },
+];
+
+const INCOME_HINTS: Array<{ re: RegExp; category: string; label: string }> = [
+  { re: /mesada/, category: 'mesada', label: 'Mesada' },
+  { re: /presente/, category: 'presentes', label: 'Presentes' },
+  { re: /(trabalho|salario|freela|servico|bolsa|estagio)/, category: 'trabalhos', label: 'Trabalhos' },
+];
+
+/** Entende “gastei 25 reais com lanche ontem” → rascunho de lançamento financeiro. */
+export function parseFinanceText(raw: string, today: string = todayISO()): AssistantFinanceDraft | null {
+  const normalized = normalize(raw);
+  const isExpense = FINANCE_EXPENSE_RE.test(normalized);
+  const isIncome = FINANCE_INCOME_RE.test(normalized) && !isExpense;
+  if (!isExpense && !isIncome) return null;
+  const money = raw.match(/r\$\s*(\d+(?:[.,]\d{1,2})?)/i);
+  const withCurrency = raw.match(/(\d+(?:[.,]\d{1,2})?)\s*(?:reais|real|conto|pila)\b/i);
+  const plain = raw.match(/(\d+(?:[.,]\d{1,2})?)/);
+  const valueRaw = money?.[1] ?? withCurrency?.[1] ?? plain?.[1];
+  const amount = valueRaw ? Number(valueRaw.replace(',', '.')) : NaN;
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+
+  const type = isIncome ? 'income' : 'expense';
+  const hints = isIncome ? INCOME_HINTS : FINANCE_HINTS;
+  const hint = hints.find((item) => item.re.test(normalized));
+  const category = hint?.category ?? 'outros';
+  const categoryLabel = hint?.label ?? 'Outros';
+
+  const parsedWhen = parseTaskText(raw, today);
+  let date = parsedWhen.dueDate ?? today;
+  if (/\bontem\b/.test(normalized)) date = addDaysISO(today, -1);
+
+  let method = 'dinheiro';
+  if (/\bpix\b/.test(normalized)) method = 'pix';
+  else if (/\bcredito\b|cartao\s+de\s+credito/.test(normalized)) method = 'credito';
+  else if (/\bdebito\b|cartao/.test(normalized)) method = 'debito';
+
+  let text = raw.normalize('NFC');
+  const strip = [
+    /\b(?:gastei|paguei|comprei|recebi|ganhei|registrar|registrei|adicionar|adicionei|anotar|anotei|lancar|lancei|novo|nova)\b/gi,
+    /r\$\s*\d+(?:[.,]\d{1,2})?/gi,
+    /\b\d+(?:[.,]\d{1,2})?\s*(?:reais|real|conto|pila)\b/gi,
+    /\b\d+(?:[.,]\d{1,2})?\b/g,
+    /\b(?:de|do|da|com|em|no|na|para|pra|num|numa|um|uma|o|a|e)\b/gi,
+    /\b(?:hoje|ontem|amanha|amanhã|pix|credito|debito|cartao)\b/gi,
+  ];
+  for (let pass = 0; pass < 2; pass += 1) for (const pattern of strip) text = text.replace(pattern, ' ');
+  text = text.replace(/\s+/g, ' ').replace(/^[\s,;:\-–—]+|[\s,;:\-–—]+$/g, '').trim();
+  // "gastei 20 no lanche" → sobra "lanche". Se o texto removido deixou espaços, tenta de novo sem o "no".
+  const description = (text.charAt(0).toUpperCase() + text.slice(1)).slice(0, 120) || (isIncome ? 'Recebimento' : 'Gasto');
+
+  return { type, amount: Math.round(amount * 100) / 100, category, categoryLabel, description, date, method };
+}
+
+export function formatBRL(value: number): string {
+  return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
 export function detectIntent(raw: string): AssistantIntent {
   const q = normalize(raw);
   if (!q) return 'unknown';
   if (ACTION_NOTE_TO_TASK.test(q)) return 'note_to_task';
+  if (ACTION_HABIT.test(q)) return 'toggle_habit';
+  if (ACTION_DELETE_TASK.test(q)) return 'delete_task';
+  if (ACTION_DELETE_NOTE.test(q)) return 'delete_note';
+  if (ACTION_DELETE_EVENT.test(q)) return 'delete_event';
   if (ACTION_COMPLETE.test(q)) return 'complete_task';
   if (ACTION_POSTPONE.test(q)) return 'postpone_task';
+  if (ACTION_CREATE_EVENT.test(q)) return 'create_event';
+  if (ACTION_CREATE_NOTE.test(q)) return 'create_note';
+  if (ACTION_CREATE_PROJECT.test(q)) return 'create_project';
+  if (ACTION_CREATE_ASSIGNMENT.test(q)) return 'create_assignment';
+  if (ACTION_CREATE_FINANCE.test(q)) return 'create_finance';
   if (ACTION_CREATE.test(q)) return 'create_task';
+  if (ACTION_THEME.test(q)) return 'theme';
+  if (ACTION_FOCUS.test(q)) return 'focus';
+  if (ACTION_NAVIGATE.test(q)) return 'navigate';
   if (/\b(?:organizar|organiza|arrumar|arruma|triagem|montar\s+o\s+dia|planejar)\b/.test(q)) return 'organize';
   if (/\b(?:como\s+(?:faco|usar|funciona)|o\s+que\s+voce\s+(?:faz|sabe)|ajuda|help|comandos)\b/.test(q)) return 'help';
+  if (/\b(?:resumo\s+(?:do\s+dia|geral)|visao\s+geral|panorama|briefing|como\s+estou\s+indo)\b/.test(q)) return 'overview';
   if (/\b(?:atrasad|vencid|esquec)/.test(q)) return 'overdue';
   if (/\b(?:nota|media|boletim|suap|unidade|avaliac)/.test(q) && !/trabalho/.test(q)) return 'grades';
   if (/\b(?:trabalho|entrega|assignment|prazo)/.test(q)) return 'assignments';
@@ -446,7 +723,10 @@ export function findTask(tasks: TaskWithSubtasks[], query: string): TaskWithSubt
 
 /* ==================== Prévia e confirmação de ações ===================== */
 
-export type AssistantActionIntent = 'create_task' | 'complete_task' | 'postpone_task' | 'note_to_task';
+export type AssistantActionIntent =
+  | 'create_task' | 'complete_task' | 'postpone_task' | 'note_to_task'
+  | 'create_event' | 'create_note' | 'create_project' | 'create_assignment' | 'create_finance'
+  | 'delete_task' | 'delete_note' | 'delete_event' | 'toggle_habit';
 
 export interface AssistantConfirmPlan {
   kind: 'confirm';
@@ -456,25 +736,77 @@ export interface AssistantConfirmPlan {
   detail?: string;
   parsed?: ParsedTask;
   task?: TaskWithSubtasks;
-  /** Anotação de origem quando a ação é transformar uma anotação em tarefa. */
+  /** Anotação de origem (transformar em tarefa) ou alvo de exclusão. */
   note?: Note;
+  event?: EventItem;
+  habit?: HabitWithLogs;
+  eventDraft?: AssistantEventDraft;
+  noteDraft?: AssistantNoteDraft;
+  projectDraft?: AssistantProjectDraft;
+  assignmentDraft?: AssistantAssignmentDraft;
+  financeDraft?: AssistantFinanceDraft;
+  /** Dias a adiar (sempre ≥ 1). */
   days?: number;
 }
 
 export interface AssistantClarifyPlan {
   kind: 'clarify';
-  intent: AssistantActionIntent;
+  intent: AssistantIntent;
   message: string;
-  /** Opções para o usuário escolher quando há mais de uma tarefa parecida. */
-  options: TaskWithSubtasks[];
+  /** Opções para o usuário escolher quando há mais de uma possibilidade. */
+  options: AssistantOption[];
 }
 
 export interface AssistantAnswerPlan {
   kind: 'answer';
   reply: AssistantReply;
+  /** Efeito no app depois de responder (navegar, tema, modo foco). */
+  ui?: AssistantUiAction;
 }
 
 export type AssistantTurnPlan = AssistantConfirmPlan | AssistantClarifyPlan | AssistantAnswerPlan;
+
+function taskOptions(tasks: TaskWithSubtasks[], verb: 'concluir' | 'adiar' | 'excluir tarefa'): AssistantOption[] {
+  return tasks.slice(0, 6).map((task) => ({
+    id: task.id,
+    title: task.title,
+    hint: task.dueDate ? formatDateBR(task.dueDate) : undefined,
+    followUp: `${verb} ${task.title}`,
+  }));
+}
+
+function daysBetween(from: string, to: string): number {
+  const [ay, am, ad] = from.split('-').map(Number);
+  const [by, bm, bd] = to.split('-').map(Number);
+  const a = Date.UTC(ay ?? 1970, (am ?? 1) - 1, ad ?? 1);
+  const b = Date.UTC(by ?? 1970, (bm ?? 1) - 1, bd ?? 1);
+  return Math.round((b - a) / 86400000);
+}
+
+/** “resumo de biologia para sexta” → { query: 'resumo de biologia', date: '...' }. */
+export function splitPostponeDate(target: string, today: string): { query: string; date: string } | null {
+  const match = target.match(/^(.*\S)\s+(?:para|pra)\s+(\S.*)$/i);
+  if (!match) return null;
+  const parsed = parseTaskText(match[2]!, today);
+  if (!parsed.dueDate) return null;
+  const query = match[1]!.replace(/\s+(?:para|pra)$/i, '').trim();
+  if (!query) return null;
+  return { query, date: parsed.dueDate };
+}
+
+const EMPTY_CLARIFY = (intent: AssistantIntent, message: string): AssistantClarifyPlan =>
+  ({ kind: 'clarify', intent, options: [], message });
+
+/** Remove conectivos de data que sobram no fim do título (“app de receitas até”). */
+function tidyParsedTitle(title: string): string {
+  let out = title.trim();
+  for (let i = 0; i < 3; i += 1) {
+    const next = out.replace(/\s+(?:at[eé]|para|pra|no|na|em|dia|de)\s*$/i, '').trim();
+    if (next === out) break;
+    out = next;
+  }
+  return out || title.trim();
+}
 
 /**
  * Planeja a resposta a uma frase: para ações, devolve uma prévia que precisa
@@ -484,7 +816,10 @@ export type AssistantTurnPlan = AssistantConfirmPlan | AssistantClarifyPlan | As
 export function planAssistantTurn(raw: string, snapshot: AssistantSnapshot): AssistantTurnPlan {
   const clean = raw.trim();
   const today = snapshot.today ?? todayISO();
+  const q = normalize(clean);
   const intent = detectIntent(clean);
+  const pending = snapshot.tasks.filter(isTaskPending);
+
   if (intent === 'note_to_task') {
     const query = noteTarget(clean);
     const resolution = resolveNoteTarget(snapshot.notes, query);
@@ -493,7 +828,7 @@ export function planAssistantTurn(raw: string, snapshot: AssistantSnapshot): Ass
       return {
         kind: 'confirm', intent, note,
         preview: `Criar a tarefa “${note.title}” a partir da anotação`,
-        detail: `A tarefa nasce com o título da anotação e vence hoje. A anotação continua intacta; você pode desfazer depois.`,
+        detail: 'A tarefa nasce com o título da anotação e vence hoje. A anotação continua intacta; você pode desfazer depois.',
       };
     }
     const titles = snapshot.notes.slice(0, 5).map((note) => `“${note.title}”`).join(' • ');
@@ -504,35 +839,231 @@ export function planAssistantTurn(raw: string, snapshot: AssistantSnapshot): Ass
         : `Não achei a anotação${query ? ` “${query}”` : ''}. Suas anotações: ${titles}. Diga “transformar a anotação [título] em tarefa”.`;
     return { kind: 'clarify', intent, options: [], message };
   }
+
+  /* ---------------------------- Interface (sem alterar dados) ------------- */
+  if (intent === 'theme') {
+    const theme = /(?:claro|light)/.test(q) ? 'light' : 'dark';
+    return {
+      kind: 'answer',
+      reply: { intent, text: theme === 'dark' ? 'Tema escuro ativado.' : 'Tema claro ativado.' },
+      ui: { type: 'theme', theme },
+    };
+  }
+  if (intent === 'focus') {
+    const off = /\b(?:sair|desligar|desativar|desliga|desativa)\b/.test(q);
+    return {
+      kind: 'answer',
+      reply: { intent, text: off ? 'Modo foco desligado: a barra lateral voltou.' : 'Modo foco ativado: a barra lateral fica escondida até você desligar.' },
+      ui: { type: 'focus', on: !off },
+    };
+  }
+  if (intent === 'navigate') {
+    const nav = resolveNavigation(clean);
+    if (!nav) {
+      return {
+        kind: 'answer',
+        reply: { intent, text: 'Não achei essa área. Tente “abrir tarefas”, “abrir anotações”, “abrir agenda”, “abrir finanças”, “abrir ajuda” ou “abrir meu espaço”.' },
+      };
+    }
+    return { kind: 'answer', reply: { intent, text: `Abrindo ${nav.title}…` }, ui: { type: 'navigate', to: nav.to } };
+  }
+
+  /* ---------------------------- Novos compromissos ------------------------ */
+  if (intent === 'create_event') {
+    const rest = clean.replace(EVENT_VERB_RAW, '').trim();
+    if (!rest) return EMPTY_CLARIFY(intent, 'O que você quer agendar? Exemplo: “agendar dentista amanhã às 10h”.');
+    const parsed = parseTaskText(rest, today);
+    const eventTitle = tidyParsedTitle(parsed.title);
+    if (!eventTitle || eventTitle === 'Nova tarefa') return EMPTY_CLARIFY(intent, 'Escreva o nome do compromisso. Exemplo: “agendar dentista sexta às 10h”.');
+    if (!parsed.dueDate) return EMPTY_CLARIFY(intent, `Para qual dia é “${eventTitle}”? Diga, por exemplo, “agendar ${eventTitle} amanhã${parsed.dueTime ? ` às ${parsed.dueTime}` : ' às 10h'}”.`);
+    const type = guessEventType(eventTitle);
+    const when = `${humanDate(parsed.dueDate, today)} (${formatDateBR(parsed.dueDate)})${parsed.dueTime ? ` às ${parsed.dueTime}` : ' · sem horário definido'}`;
+    return {
+      kind: 'confirm', intent,
+      eventDraft: { title: eventTitle, startDate: parsed.dueDate, startTime: parsed.dueTime, type },
+      preview: `Agendar “${eventTitle}”`,
+      detail: `${when} · tipo ${EVENT_TYPE_PT[type] ?? type}. Entra na Agenda; você pode desfazer depois.`,
+    };
+  }
+
+  /* ---------------------------- Novas anotações --------------------------- */
+  if (intent === 'create_note') {
+    const rest = clean.replace(NOTE_VERB_RAW, '').trim();
+    if (!rest) return EMPTY_CLARIFY(intent, 'O que a anotação deve guardar? Exemplo: “criar nota ideias de presente: caneca, livro, fone”.');
+    const draft = splitNoteDraft(rest);
+    if (!draft.title) return EMPTY_CLARIFY(intent, 'Escreva um título para a anotação. Exemplo: “criar nota receitas: bolo de cenoura”.');
+    return {
+      kind: 'confirm', intent,
+      noteDraft: { title: draft.title, content: draft.content, category: 'personal' },
+      preview: `Criar a anotação “${draft.title}”`,
+      detail: draft.content ? `Conteúdo: ${draft.content.slice(0, 140)}${draft.content.length > 140 ? '…' : ''}` : 'Só o título; você pode completar depois em Anotações.',
+    };
+  }
+
+  /* ---------------------------- Novos projetos / trabalhos ---------------- */
+  if (intent === 'create_project') {
+    const rest = clean.replace(PROJECT_VERB_RAW, '').trim();
+    if (!rest) return EMPTY_CLARIFY(intent, 'Qual é o projeto? Exemplo: “novo projeto app de receitas até sexta”.');
+    const parsed = parseTaskText(rest, today);
+    const rawName = tidyParsedTitle(parsed.title);
+    const name = rawName && rawName !== 'Nova tarefa' ? rawName : '';
+    if (!name) return EMPTY_CLARIFY(intent, 'Qual é o nome do projeto? Exemplo: “novo projeto horta em casa”.');
+    return {
+      kind: 'confirm', intent,
+      projectDraft: { name, dueDate: parsed.dueDate },
+      preview: `Criar o projeto “${name}”`,
+      detail: parsed.dueDate ? `Prazo ${humanDate(parsed.dueDate, today)} (${formatDateBR(parsed.dueDate)}) · começa como ativo em Projetos.` : 'Sem prazo; começa como ativo em Projetos, onde você adiciona etapas.',
+    };
+  }
+  if (intent === 'create_assignment') {
+    const rest = clean.replace(ASSIGNMENT_VERB_RAW, '').trim();
+    if (!rest) return EMPTY_CLARIFY(intent, 'Qual é o trabalho? Exemplo: “novo trabalho resumo de história para sexta”.');
+    const parsed = parseTaskText(rest, today);
+    const workTitle = tidyParsedTitle(parsed.title);
+    if (!workTitle || workTitle === 'Nova tarefa') return EMPTY_CLARIFY(intent, 'Escreva o nome do trabalho. Exemplo: “criar trabalho maquete de geografia para dia 24”.');
+    const priority = parsed.priority;
+    return {
+      kind: 'confirm', intent,
+      assignmentDraft: { title: workTitle, dueDate: parsed.dueDate, priority },
+      preview: `Criar o trabalho “${workTitle}”`,
+      detail: [
+        parsed.dueDate ? `Entrega ${humanDate(parsed.dueDate, today)} (${formatDateBR(parsed.dueDate)})` : 'Sem prazo de entrega',
+        priority !== 'medium' ? `prioridade ${priority === 'urgent' ? 'urgente' : priority === 'high' ? 'alta' : 'baixa'}` : '',
+      ].filter(Boolean).join(' · '),
+    };
+  }
+
+  /* ---------------------------- Finanças ----------------------------------- */
+  if (intent === 'create_finance') {
+    const draft = parseFinanceText(clean, today);
+    if (!draft) {
+      return EMPTY_CLARIFY(intent, 'Qual foi o valor? Sem ele não dá para lançar em Finanças. Exemplo: “gastei 25 reais com lanche”.');
+    }
+    const what = draft.type === 'income' ? 'recebimento' : 'gasto';
+    return {
+      kind: 'confirm', intent, financeDraft: draft,
+      preview: `Registrar ${what} de ${formatBRL(draft.amount)} — “${draft.description}”`,
+      detail: `Categoria ${draft.categoryLabel} · ${humanDate(draft.date, today)} (${formatDateBR(draft.date)}) · ${draft.method}. Entra em Finanças; você pode desfazer depois.`,
+    };
+  }
+
+  /* ---------------------------- Hábitos ------------------------------------ */
+  if (intent === 'toggle_habit') {
+    const target = clean.replace(HABIT_VERB_RAW, '').trim();
+    const activeHabits = snapshot.habits.filter((h) => h.active);
+    if (activeHabits.length === 0) return EMPTY_CLARIFY(intent, 'Você ainda não tem hábitos ativos. Crie um em Hábitos e depois diga “marquei [hábito]”.');
+    const doneToday = (h: HabitWithLogs) => h.logs.some((l) => l.completed && l.date === today);
+    const res = resolveNamed(activeHabits, (h) => h.name, target);
+    const asOptions = (list: HabitWithLogs[]): AssistantOption[] => list.slice(0, 6).map((h) => ({
+      id: h.id, title: h.name, hint: doneToday(h) ? 'feito hoje' : undefined, followUp: `marquei ${h.name}`,
+    }));
+    if (res.status === 'found' && res.item) {
+      if (doneToday(res.item)) {
+        return { kind: 'answer', reply: { intent, text: `“${res.item.name}” já está marcado como feito hoje. Nada foi alterado.` } };
+      }
+      return {
+        kind: 'confirm', intent, habit: res.item,
+        preview: `Marcar o hábito “${res.item.name}” como feito hoje`,
+        detail: `${humanDate(today, today)} (${formatDateBR(today)}) · você pode desfazer depois.`,
+      };
+    }
+    if (res.status === 'ambiguous') {
+      return { kind: 'clarify', intent, options: asOptions(res.candidates), message: `Mais de um hábito combina com “${target || 'isso'}”. Qual deles você fez?` };
+    }
+    return {
+      kind: 'clarify', intent, options: asOptions(activeHabits),
+      message: target
+        ? `Não achei o hábito “${target}”. Seus hábitos ativos: ${activeHabits.slice(0, 5).map((h) => h.name).join(' • ')}.`
+        : 'Qual hábito você quer marcar como feito hoje?',
+    };
+  }
+
+  /* ---------------------------- Exclusões (sempre com confirmação) --------- */
+  if (intent === 'delete_task') {
+    const target = clean.replace(DELETE_VERB_RAW, '').trim();
+    if (!target) return { kind: 'clarify', intent, options: taskOptions(pending, 'excluir tarefa'), message: 'Qual tarefa você quer excluir? Ela vai para a Lixeira e pode ser restaurada.' };
+    const res = resolveTaskTarget(snapshot.tasks, target);
+    if (res.status === 'found' && res.task) {
+      return {
+        kind: 'confirm', intent, task: res.task,
+        preview: `Excluir a tarefa “${res.task.title}”`,
+        detail: 'Ela vai para Dados & IA → Lixeira e pode ser restaurada; você também pode desfazer logo abaixo.',
+      };
+    }
+    if (res.status === 'ambiguous') {
+      return { kind: 'clarify', intent, options: taskOptions(res.candidates, 'excluir tarefa'), message: `Mais de uma tarefa combina com “${target}”. Qual delas excluir?` };
+    }
+    return {
+      kind: 'clarify', intent, options: taskOptions(pending, 'excluir tarefa'),
+      message: pending.length ? `Não achei “${target}” nas tarefas pendentes. Você tem: ${pending.slice(0, 5).map((t) => t.title).join(' • ')}.` : `Não achei “${target}” e não há tarefas pendentes agora.`,
+    };
+  }
+  if (intent === 'delete_note') {
+    const target = clean.replace(DELETE_VERB_RAW, '').trim();
+    if (!target) return EMPTY_CLARIFY(intent, 'Qual anotação você quer excluir? Exemplo: “excluir a anotação viagem”.');
+    const res = resolveNoteTarget(snapshot.notes, target);
+    if (res.status === 'found' && res.note) {
+      return {
+        kind: 'confirm', intent, note: res.note,
+        preview: `Excluir a anotação “${res.note.title}”`,
+        detail: 'Ela vai para Dados & IA → Lixeira (os vínculos [[wikilinks]] não voltam ao restaurar); você também pode desfazer logo abaixo.',
+      };
+    }
+    const noteOptions = (list: Note[]): AssistantOption[] => list.slice(0, 6).map((n) => ({ id: n.id, title: n.title, followUp: `excluir a anotação ${n.title}` }));
+    if (res.status === 'ambiguous') {
+      return { kind: 'clarify', intent, options: noteOptions(res.candidates), message: `Mais de uma anotação combina com “${target}”. Qual delas excluir?` };
+    }
+    if (snapshot.notes.length === 0) return EMPTY_CLARIFY(intent, 'Você não tem anotações para excluir.');
+    return { kind: 'clarify', intent, options: noteOptions(snapshot.notes), message: `Não achei a anotação “${target}”. Suas anotações: ${snapshot.notes.slice(0, 5).map((n) => n.title).join(' • ')}.` };
+  }
+  if (intent === 'delete_event') {
+    const target = clean.replace(DELETE_VERB_RAW, '').trim();
+    if (!target) return EMPTY_CLARIFY(intent, 'Qual compromisso você quer cancelar? Exemplo: “cancelar evento dentista”.');
+    const res = resolveNamed(snapshot.events, (e) => e.title, target);
+    const eventOptions = (list: EventItem[]): AssistantOption[] => list.slice(0, 6).map((e) => ({
+      id: e.id, title: e.title, hint: formatDateBR(e.startDate), followUp: `cancelar evento ${e.title}`,
+    }));
+    if (res.status === 'found' && res.item) {
+      const event = res.item;
+      return {
+        kind: 'confirm', intent, event,
+        preview: `Excluir o compromisso “${event.title}”`,
+        detail: `${humanDate(event.startDate, today)} (${formatDateBR(event.startDate)})${event.startTime ? ` às ${event.startTime.slice(0, 5)}` : ''} · vai para Dados & IA → Lixeira; você também pode desfazer logo abaixo.`,
+      };
+    }
+    if (res.status === 'ambiguous') return { kind: 'clarify', intent, options: eventOptions(res.candidates), message: `Mais de um compromisso combina com “${target}”. Qual deles excluir?` };
+    if (snapshot.events.length === 0) return EMPTY_CLARIFY(intent, 'Não há compromissos registrados para excluir.');
+    return {
+      kind: 'clarify', intent, options: eventOptions(snapshot.events),
+      message: `Não achei o compromisso “${target}”. Compromissos registrados: ${snapshot.events.slice(0, 5).map((e) => e.title).join(' • ')}.`,
+    };
+  }
+
+  /* ---------------------------- Perguntas ---------------------------------- */
   if (intent !== 'create_task' && intent !== 'complete_task' && intent !== 'postpone_task') {
     return { kind: 'answer', reply: answerQuestion(clean, snapshot) };
   }
 
+  /* ---------------------------- Tarefas: criar, concluir, adiar ------------ */
   const target = actionTarget(clean);
   if (!target) {
     if (intent === 'create_task') {
-      return {
-        kind: 'clarify', intent, options: [],
-        message: 'O que você quer adicionar? Exemplo: “adicionar pagar boleto amanhã às 9h”.',
-      };
+      return EMPTY_CLARIFY(intent, 'O que você quer adicionar? Exemplo: “adicionar pagar boleto amanhã às 9h”.');
     }
-    const pending = snapshot.tasks.filter(isTaskPending);
+    const verb = intent === 'complete_task' ? 'concluir' : 'adiar';
     return {
       kind: 'clarify', intent,
       message: intent === 'complete_task'
         ? 'Qual tarefa você quer concluir? Diga o nome dela. Exemplo: “concluir lavar louça”.'
-        : 'Qual tarefa você quer adiar? Diga o nome dela. Exemplo: “adiar resumo de biologia”.',
-      options: pending.slice(0, 5),
+        : 'Qual tarefa você quer adiar? Diga o nome dela. Exemplo: “adiar resumo de biologia para sexta”.',
+      options: taskOptions(pending, verb),
     };
   }
 
   if (intent === 'create_task') {
     const parsed = parseTaskText(target, today);
     if (parsed.title === 'Nova tarefa' && !parsed.dueDate && !parsed.dueTime) {
-      return {
-        kind: 'clarify', intent, options: [],
-        message: 'Escreva o que precisa ser feito. Exemplo: “adicionar estudar matemática amanhã às 15h”.',
-      };
+      return EMPTY_CLARIFY(intent, 'Escreva o que precisa ser feito. Exemplo: “adicionar estudar matemática amanhã às 15h”.');
     }
     const when = describeParsed(parsed, today);
     return {
@@ -543,26 +1074,28 @@ export function planAssistantTurn(raw: string, snapshot: AssistantSnapshot): Ass
     };
   }
 
-  const res = resolveTaskTarget(snapshot.tasks, target);
+  const dateSplit = intent === 'postpone_task' ? splitPostponeDate(target, today) : null;
+  const query = dateSplit?.query ?? target;
+  const res = resolveTaskTarget(snapshot.tasks, query);
+  const verb = intent === 'complete_task' ? 'concluir' : 'adiar';
   if (res.status === 'empty_query') {
     return {
-      kind: 'clarify', intent, options: snapshot.tasks.filter(isTaskPending).slice(0, 5),
-      message: `Diga o nome da tarefa que você quer ${intent === 'complete_task' ? 'concluir' : 'adiar'}.`,
+      kind: 'clarify', intent, options: taskOptions(pending, verb),
+      message: `Diga o nome da tarefa que você quer ${verb}.`,
     };
   }
   if (res.status === 'not_found') {
-    const pending = snapshot.tasks.filter(isTaskPending);
     return {
-      kind: 'clarify', intent, options: pending.slice(0, 5),
+      kind: 'clarify', intent, options: taskOptions(pending, verb),
       message: pending.length
-        ? `Não achei “${target}” nas tarefas pendentes. Você tem: ${pending.slice(0, 5).map((t) => t.title).join(' • ')}.`
-        : `Não achei “${target}” e não há tarefas pendentes agora.`,
+        ? `Não achei “${query}” nas tarefas pendentes. Você tem: ${pending.slice(0, 5).map((t) => t.title).join(' • ')}.`
+        : `Não achei “${query}” e não há tarefas pendentes agora.`,
     };
   }
   if (res.status === 'ambiguous') {
     return {
-      kind: 'clarify', intent, options: res.candidates.slice(0, 6),
-      message: `Mais de uma tarefa combina com “${target}”. Qual delas?`,
+      kind: 'clarify', intent, options: taskOptions(res.candidates, verb),
+      message: `Mais de uma tarefa combina com “${query}”. Qual delas?`,
     };
   }
 
@@ -577,14 +1110,32 @@ export function planAssistantTurn(raw: string, snapshot: AssistantSnapshot): Ass
       ].filter(Boolean).join(' · '),
     };
   }
+
+  const currentDetail = [
+    task.dueDate ? `Prazo atual ${formatDateBR(task.dueDate)}` : 'Sem prazo atual',
+    task.priority === 'urgent' || task.priority === 'high' ? `prioridade ${task.priority === 'urgent' ? 'urgente' : 'alta'}` : '',
+  ].filter(Boolean).join(' · ');
+
+  if (dateSplit) {
+    const base = task.dueDate && task.dueDate > today ? task.dueDate : today;
+    if (dateSplit.date <= base) {
+      return {
+        kind: 'clarify', intent, options: [],
+        message: `“${task.title}” tem prazo ${formatDateBR(base)}. Escolha uma data depois dessa para adiar, por exemplo “adiar ${task.title} para semana que vem”.`,
+      };
+    }
+    return {
+      kind: 'confirm', intent, task, days: daysBetween(base, dateSplit.date),
+      preview: `Adiar a tarefa “${task.title}” para ${humanDate(dateSplit.date, today)} (${formatDateBR(dateSplit.date)})`,
+      detail: currentDetail,
+    };
+  }
+
   const nextDate = addDaysISO(today, 1);
   return {
     kind: 'confirm', intent, task, days: 1,
     preview: `Adiar a tarefa “${task.title}” para amanhã (${formatDateBR(nextDate)})`,
-    detail: [
-      task.dueDate ? `Prazo atual ${formatDateBR(task.dueDate)}` : 'Sem prazo atual',
-      task.priority === 'urgent' || task.priority === 'high' ? `prioridade ${task.priority === 'urgent' ? 'urgente' : 'alta'}` : '',
-    ].filter(Boolean).join(' · '),
+    detail: currentDetail,
   };
 }
 
@@ -673,6 +1224,26 @@ export function answerQuestion(raw: string, snapshot: AssistantSnapshot): Assist
       const done = todayHabits.filter((h) => h.logs.some((l) => l.completed && l.date === today));
       if (todayHabits.length === 0) return reply('Nenhum hábito programado para hoje. Você pode criar ou ajustar hábitos em Hábitos.');
       return reply(`Hábitos de hoje: ${done.length}/${todayHabits.length} concluído(s). ${todayHabits.map((h) => `${h.name}${done.some((d) => d.id === h.id) ? ' (feito)' : ''}`).join(' • ')}. Sem cobrança: o importante é retomar.`);
+    }
+
+    case 'overview': {
+      const dueHabits = habits.filter((h) => h.active && isScheduledOn(h, today));
+      const doneHabits = dueHabits.filter((h) => h.logs.some((l) => l.completed && l.date === today));
+      const income = finance.filter((f) => f.type === 'income').reduce((s, f) => s + f.amount, 0);
+      const expense = finance.filter((f) => f.type === 'expense').reduce((s, f) => s + f.amount, 0);
+      const parts: string[] = [`Resumo de ${formatDateBR(today)}:`];
+      parts.push(`${pending.length} tarefa(s) pendente(s), ${todayTasks.length} para hoje${overdue.length ? ` e ${overdue.length} atrasada(s)` : ''}.`);
+      parts.push(todayEvents.length
+        ? `Compromissos hoje: ${todayEvents.map((e) => `${e.title}${e.startTime ? ` às ${e.startTime.slice(0, 5)}` : ''}`).join(' • ')}.`
+        : 'Sem compromissos hoje.');
+      if (dueHabits.length) parts.push(`Hábitos: ${doneHabits.length}/${dueHabits.length} feitos.`);
+      if (openAssignments.length) parts.push(`Trabalhos em aberto: ${openAssignments.length}${dueSoon.length ? ` (${dueSoon.length} nos próximos 7 dias)` : ''}.`);
+      if (notes.length) parts.push(`${notes.length} anotação(ões) guardada(s).`);
+      if (finance.length) parts.push(`Saldo ${brl(income - expense)}.`);
+      const next = [...todayTasks].sort((a, b) => (a.dueTime ?? '99').localeCompare(b.dueTime ?? '99'))[0] ?? overdue[0];
+      if (next) parts.push(`Próximo passo sugerido: “${next.title}”.`);
+      parts.push('Posso agir por você: “agendar dentista amanhã às 10h”, “criar nota ideias: …”, “gastei 20 reais com lanche”, “marcar hábito academia” — sempre com prévia.');
+      return reply(parts.join(' '));
     }
 
     case 'today': {
@@ -806,19 +1377,19 @@ export function answerQuestion(raw: string, snapshot: AssistantSnapshot): Assist
     }
 
     case 'help':
-      return reply('Pergunte do seu jeito, eu leio só os dados deste aparelho. Exemplos: “o que tenho hoje?”, “e amanhã?”, “organizar meu dia”, “tarefas atrasadas”, “como estão minhas notas?”, “quanto gastei este mês?”. E dá para agir: “adicionar estudar matemática amanhã às 15h”, “concluir lavar louça”, “adiar resumo de biologia”, “transformar a anotação [título] em tarefa”. Nada é alterado sem a sua confirmação, e toda ação pode ser desfeita.');
+      return reply('Pergunte do seu jeito, eu leio só os dados deste aparelho. Perguntas: “o que tenho hoje?”, “e amanhã?”, “resumo do dia”, “organizar meu dia”, “tarefas atrasadas”, “como estão minhas notas?”, “quanto gastei este mês?”. Ações (sempre com prévia, confirmação e desfazer): “adicionar estudar matemática amanhã às 15h”, “concluir lavar louça”, “adiar resumo de biologia para sexta”, “excluir tarefa X”, “agendar dentista sexta às 10h”, “criar nota ideias: …”, “excluir a anotação X”, “novo projeto horta em casa”, “novo trabalho resumo de história para dia 24”, “gastei 25 reais com lanche”, “recebi 100 reais de mesada”, “marcar hábito academia”, “transformar a anotação [título] em tarefa”. Também abro áreas (“abrir finanças”, “abrir anotações”), troco o tema (“tema escuro”) e ligo o modo foco (“ativar modo foco”). Nada é alterado sem a sua confirmação.');
 
     default: {
       // Sem intenção clara: tenta achar uma tarefa parecida e depois procura no resto do acervo local.
       const guess = findTask(tasks, raw);
       if (guess) {
-        return reply(`Não entendi se é pergunta ou ação. Se for sobre “${guess.title}” (${guess.dueDate ? formatDateBR(guess.dueDate) : 'sem prazo'}), posso concluir ou adiar. Se for uma tarefa nova, diga “adicionar ${raw.trim()}”.`, 'unknown');
+        return reply(`Não entendi se é pergunta ou ação. Se for sobre “${guess.title}” (${guess.dueDate ? formatDateBR(guess.dueDate) : 'sem prazo'}), posso concluir, adiar ou excluir. Se for uma tarefa nova, diga “adicionar ${raw.trim()}”.`, 'unknown');
       }
       const found = searchEverything(raw, snapshot);
       if (found.length > 0) {
-        return reply(`Achei relacionado a isso: ${listOf(found, 5)} Para agir, diga “adicionar …”, “concluir …” ou “organizar meu dia”.`, 'unknown');
+        return reply(`Achei relacionado a isso: ${listOf(found, 5)} Para agir, diga “adicionar …”, “concluir …”, “abrir …” ou “organizar meu dia”.`, 'unknown');
       }
-      return reply('Ainda não peguei essa. Tente algo como “o que tenho hoje?”, “organizar meu dia”, “tarefas atrasadas”, “como estão minhas notas?” ou “adicionar pagar boleto amanhã”.', 'unknown');
+      return reply('Ainda não peguei essa. Tente “resumo do dia”, “o que tenho hoje?”, “organizar meu dia”, “agendar dentista amanhã às 10h”, “criar nota ideias: …”, “gastei 20 reais com lanche”, “abrir anotações” ou diga “ajuda” para ver tudo o que sei fazer.', 'unknown');
     }
   }
 }
@@ -856,10 +1427,11 @@ export function suggestionsFor(snapshot: AssistantSnapshot): string[] {
   const pending = snapshot.tasks.filter(isTaskPending);
   const overdue = pending.filter((t) => isTaskOverdue(t, today));
   const brief = buildOrganizerBrief(snapshot);
-  const base = ['O que tenho hoje?', 'E amanhã?', 'Como estão minhas notas?'];
+  const base = ['O que tenho hoje?', 'Resumo do dia', 'Como estão minhas notas?'];
   if (overdue.length > 0) base.unshift('Tarefas atrasadas');
   if (brief.suggestions.length > 0) base.unshift('Organizar meu dia');
   if (pending.length > 0) base.push('O que priorizar agora?');
-  base.push('Como está meu saldo?');
+  if (snapshot.notes.length > 0) base.push('Abrir anotações');
+  if (pending.length === 0) base.push('Como está meu saldo?');
   return [...new Set(base)].slice(0, 5);
 }

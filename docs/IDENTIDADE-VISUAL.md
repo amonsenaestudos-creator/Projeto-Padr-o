@@ -1,10 +1,11 @@
-# Ritmo — identidade visual e telas de abertura
+# ORBE — identidade visual e telas de abertura
 
 Documento curto para as decisões visuais. A regra é simples: cada efeito precisa servir a alguma coisa. O que era decoração genérica saiu.
 
 ## Marca
 
-- **Nome:** Ritmo. É curto, acolhedor e conversa com a proposta de organizar o dia com flexibilidade. A pessoa ainda pode dar outro nome ao próprio espaço.
+- **Nome:** ORBE, com a assinatura “Sua vida, conectada.” — a ideia de um centro que conecta dia, projetos, estudos, notas e memória em vez de um app para cada coisa. A pessoa ainda pode dar outro nome ao próprio espaço (espaços chamados “Ritmo” ou “Central de Rotina” voltam a exibir ORBE).
+- **Metadados:** `index.html` (título, descrição, splash), `public/manifest.webmanifest`, `public/sw.js` (cache `orbe-*`), `capacitor.config.ts` e notificações locais usam ORBE.
 
 - **Conceito:** um mostrador de dia. O anel da rotina é aberto no canto superior direito e o ponteiro aponta para fora. A rotina organiza o dia, não prende.
 - **Desenho:** chapado, sem gradiente, sem brilho, sem sombra colorida. O anel e o ponteiro usam a cor de destaque do tema; o ponto central usa a tinta do texto (`--text`), então funciona em temas claros e escuros.
@@ -45,3 +46,11 @@ Documento curto para as decisões visuais. A regra é simples: cada efeito preci
 5. Movimento só para mudança de estado. Nada de escala no hover de elementos que não são botões. `prefers-reduced-motion` desliga animações e transições.
 6. Fundo padrão é “Papel”: liso com uma sombra monocromática no topo. “Liso” e “Grade” continuam disponíveis.
 7. Estados nunca dependem só da cor: selos, rótulos e ícones acompanham.
+
+## Segundo cérebro e modo computador
+
+- **Anotações**: Markdown em React (sem HTML cru), wikilinks em tom de destaque com sublinhado discreto; wikilink sem anotação usa o tom de atenção e tracejado, nunca só a cor. Backlinks e relações usam os mesmos cartões e chips do resto do app.
+- **Grafo**: anotações em `--accent`, Biblioteca em `--text`, entidades em `--ok`, fantasmas em `--warn` com contorno tracejado. Linhas cheias são vínculos; tracejadas, wikilinks sem anotação.
+- **Mesa de trabalho**: a partir de 1024 px, explorador, editor e pré-visualização; a partir de 1536 px, painel de backlinks. No celular, cartões e o mesmo editor em coluna única.
+- **Modo foco**: esconde a barra lateral e reduz o topo. Não cria um tema novo nem muda tokens de cor.
+- **Easter eggs**: o terminal usa paleta própria escura de fósforo, com texto claro e foco visível; o mascote usa ícones de traço (sem emoji) e movimento curto que `prefers-reduced-motion` desliga. Ambos ficam fora do fluxo principal e não competem com o conteúdo.

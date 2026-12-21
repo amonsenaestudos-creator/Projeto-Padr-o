@@ -7,6 +7,7 @@ import type { EventItem } from '@/types';
 import { CalendarDays, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
 import { ConfirmDialog, EmptyState, Field, PageHeader, Segmented, SkeletonList } from '@/components/ui';
+import { LinkedKnowledge } from '@/components/LinkedKnowledge';
 import { useSaveStatus } from '@/hooks/useSaveStatus';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { StatusMessage } from '@/components/ui';
@@ -267,6 +268,11 @@ export function AgendaPage() {
               }
             }}
           />
+          {editing && (
+            <div className="mt-6 border-t border-[var(--border)] pt-5">
+              <LinkedKnowledge targetType="event" targetId={editing.id} />
+            </div>
+          )}
         </div>
       )}
 

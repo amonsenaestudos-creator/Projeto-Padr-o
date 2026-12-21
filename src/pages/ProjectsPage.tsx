@@ -5,9 +5,10 @@ import { useTaskStore } from '@/stores/taskStore';
 import { projectProgress } from '@/services/projects';
 import type { ProjectStatus, ProjectWithDetails } from '@/types';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
-import { PageHeader } from '@/components/ui';
+import { PageHeader, ConfirmDialog } from '@/components/ui';
 import { LinkedKnowledge } from '@/components/LinkedKnowledge';
 import { isTaskPending } from '@/services/priorities';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 
 const STATUS_LABEL: Record<ProjectStatus, string> = { active: 'Ativo', paused: 'Pausado', done: 'Concluído' };
 const STATUS_BADGE: Record<ProjectStatus, string> = { active: 'badge-ok', paused: 'badge-warn', done: 'badge-neutral' };
@@ -29,9 +30,19 @@ export function ProjectsPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
+  const [savedForm, setSavedForm] = useState<FormState>(emptyForm);
+  const [confirmClose, setConfirmClose] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+
+  const formDirty = showForm && (
+    form.name !== savedForm.name || form.objective !== savedForm.objective || form.description !== savedForm.description
+    || form.dueDate !== savedForm.dueDate || form.status !== savedForm.status
+  );
+  useUnsavedChanges(formDirty && !busy);
+  const closeForm = () => { setShowForm(false); setEditingId(null); setConfirmClose(false); };
+  const requestCloseForm = () => { if (formDirty) setConfirmClose(true); else closeForm(); };
 
   const visible = useMemo(() => projects.filter((p) => filter === 'all' || p.status === filter), [projects, filter]);
   const counts = useMemo(() => ({
@@ -41,10 +52,13 @@ export function ProjectsPage() {
     done: projects.filter((p) => p.status === 'done').length,
   }), [projects]);
 
-  const openNew = () => { setEditingId(null); setForm(emptyForm); setError(null); setShowForm(true); };
+  const openNew = () => { setEditingId(null); setForm(emptyForm); setSavedForm(emptyForm); setConfirmClose(false); setError(null); setShowForm(true); };
   const openEdit = (p: ProjectWithDetails) => {
+    const initial: FormState = { name: p.name, objective: p.objective, description: p.description, dueDate: p.dueDate ?? '', status: p.status };
     setEditingId(p.id);
-    setForm({ name: p.name, objective: p.objective, description: p.description, dueDate: p.dueDate ?? '', status: p.status });
+    setForm(initial);
+    setSavedForm(initial);
+    setConfirmClose(false);
     setError(null); setShowForm(true);
   };
 
@@ -55,7 +69,7 @@ export function ProjectsPage() {
     try {
       const payload = { name: form.name, objective: form.objective, description: form.description, dueDate: form.dueDate || null, status: form.status };
       if (editingId) await update(editingId, payload); else await create(payload);
-      setShowForm(false); setForm(emptyForm); setEditingId(null);
+      setShowForm(false); setForm(emptyForm); setSavedForm(emptyForm); setEditingId(null); setConfirmClose(false);
     } catch (err) { setError(err instanceof Error ? err.message : 'Não foi possível salvar o projeto.'); }
     finally { setBusy(false); }
   };
@@ -115,7 +129,7 @@ export function ProjectsPage() {
         <form onSubmit={(e) => void submit(e)} className="card space-y-4 p-5 md:p-6">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-semibold">{editingId ? 'Editar projeto' : 'Novo projeto'}</h2>
-            <button type="button" className="icon-btn !h-9 !w-9" onClick={() => { setShowForm(false); setEditingId(null); }} aria-label="Fechar formulário"><X className="h-4 w-4" aria-hidden="true" /></button>
+            <button type="button" className="icon-btn !h-9 !w-9" onClick={requestCloseForm} aria-label="Fechar formulário"><X className="h-4 w-4" aria-hidden="true" /></button>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
@@ -146,10 +160,21 @@ export function ProjectsPage() {
           {error && <p className="text-sm text-[var(--danger)]" role="alert">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <button type="submit" className="btn-primary" disabled={busy}><Check className="h-4 w-4" aria-hidden="true" /> {editingId ? 'Salvar alterações' : 'Criar projeto'}</button>
-            <button type="button" className="btn-secondary" onClick={() => { setShowForm(false); setEditingId(null); }} disabled={busy}>Cancelar</button>
+            <button type="button" className="btn-secondary" onClick={requestCloseForm} disabled={busy}>Cancelar</button>
           </div>
         </form>
       )}
+
+      <ConfirmDialog
+        open={confirmClose}
+        title="Descartar alterações?"
+        description="Há mudanças não salvas neste projeto. Se fechar agora, elas serão perdidas."
+        confirmLabel="Descartar"
+        cancelLabel="Continuar editando"
+        tone="danger"
+        onConfirm={closeForm}
+        onCancel={() => setConfirmClose(false)}
+      />
 
       {!loading && projects.length === 0 && !showForm && (
         <div className="empty-state">

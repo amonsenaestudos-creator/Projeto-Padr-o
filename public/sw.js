@@ -9,7 +9,7 @@
  * - Atualização só quando o usuário aceita o aviso ("Nova versão disponível").
  */
 const VERSION = 'v3';
-const CACHE = `central-rotina-${VERSION}`;
+const CACHE = `orbe-${VERSION}`;
 const SCOPE = self.registration.scope;
 
 const SHELL = ['', 'index.html', 'manifest.webmanifest', 'icon.svg', 'favicon-32.png', 'icon-180.png', 'icon-192.png', 'icon-512.png']
@@ -28,7 +28,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => key.startsWith('central-rotina-') && key !== CACHE).map((key) => caches.delete(key)));
+    await Promise.all(keys.filter((key) => (key.startsWith('central-rotina-') || key.startsWith('orbe-')) && key !== CACHE).map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });

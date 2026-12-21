@@ -19,10 +19,12 @@ export async function listNotes(): Promise<Note[]> {
   const rows = await db.query<any>('SELECT * FROM notes ORDER BY pinned DESC, updated_at DESC');
   return rows.map(mapNote);
 }
-export async function createNote(i: NoteInput): Promise<void> {
+export async function createNote(i: NoteInput): Promise<string> {
   const ts = nowIso();
+  const id = createId();
   await db.run('INSERT INTO notes (id, title, content, category, tags, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [createId(), i.title.trim(), i.content, i.category, JSON.stringify(i.tags), i.pinned ? 1 : 0, ts, ts]);
+    [id, i.title.trim(), i.content, i.category, JSON.stringify(i.tags), i.pinned ? 1 : 0, ts, ts]);
+  return id;
 }
 export async function updateNote(id: string, i: NoteInput): Promise<void> {
   await db.run('UPDATE notes SET title = ?, content = ?, category = ?, tags = ?, pinned = ?, updated_at = ? WHERE id = ?',

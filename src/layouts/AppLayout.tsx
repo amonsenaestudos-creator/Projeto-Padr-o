@@ -1,9 +1,9 @@
-﻿import type { ReactElement } from 'react';
-import { Suspense, lazy, useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+﻿import type { FormEvent, ReactElement } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight,
-  BookMarked, CircleHelp, ClipboardCheck, Code2, Database, Dumbbell, Eye, EyeOff, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Moon, Music2, Palette, Plug, Pencil, Plus, Scissors, Search, Settings, SlidersHorizontal, Sparkles, Sun, UserRound, Wallet,
+  BookMarked, CircleHelp, ClipboardCheck, Code2, Command, Database, Dumbbell, Eye, EyeOff, FileText, Focus, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, Keyboard, LayoutGrid, ListChecks, Minimize2, Moon, Music2, Palette, Plug, Pencil, Plus, Scissors, Search, Settings, SlidersHorizontal, Sparkles, Sun, UserRound, Wallet,
 } from 'lucide-react';
 import { MENU_ITEMS } from '@/config/navItems';
 import { BottomNav } from '@/components/BottomNav';
@@ -11,6 +11,10 @@ import { BottomNav } from '@/components/BottomNav';
 const SearchCommand = lazy(() => import('@/components/SearchCommand').then((m) => ({ default: m.SearchCommand })));
 const AssistantChat = lazy(() => import('@/components/AssistantChat').then((m) => ({ default: m.AssistantChat })));
 const QuickAddSheet = lazy(() => import('@/components/QuickAddSheet').then((m) => ({ default: m.QuickAddSheet })));
+const ShortcutsDialog = lazy(() => import('@/components/ShortcutsDialog').then((m) => ({ default: m.ShortcutsDialog })));
+const RetroTerminal = lazy(() => import('@/components/RetroTerminal').then((m) => ({ default: m.RetroTerminal })));
+const CommandCenter = lazy(() => import('@/components/CommandCenter').then((m) => ({ default: m.CommandCenter })));
+import { isKonamiSequence, pushKeyBuffer, resolveGotoSequence } from '@/services/shortcuts';
 import { MobilePersonalizationMenu } from '@/components/MobilePersonalizationMenu';
 import { ConnectionBadge, UpdateBanner } from '@/components/PwaStatus';
 import { NotificationsBell } from '@/components/NotificationsBell';
@@ -39,6 +43,7 @@ const navItems: NavItem[] = MENU_ITEMS.map((item) => ({
 }));
 
 export function AppLayout() {
+  const navigate = useNavigate();
   const theme = useAppStore((s) => s.theme);
   const toggleTheme = useAppStore((s) => s.toggleTheme);
   const collapsed = useAppStore((s) => s.sidebarCollapsed);
@@ -63,6 +68,22 @@ export function AppLayout() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [terminalOpen, setTerminalOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [assistantAsk, setAssistantAsk] = useState<{ text: string; seq: number } | null>(null);
+  const [omni, setOmni] = useState('');
+  const [focusMode, setFocusMode] = useState<boolean>(() => {
+    try { return localStorage.getItem('orbe_focus_mode') === '1'; } catch { return false; }
+  });
+  const keyBufferRef = useRef<string[]>([]);
+
+  // Modo foco (desktop): esconde a barra lateral e dá mais espaço à página.
+  useEffect(() => {
+    document.documentElement.classList.toggle('focus-mode', focusMode);
+    try { localStorage.setItem('orbe_focus_mode', focusMode ? '1' : '0'); } catch { /* localStorage indisponível */ }
+  }, [focusMode]);
+  useEffect(() => () => { document.documentElement.classList.remove('focus-mode'); }, []);
 
   const toggleSection = (section: string) => {
     const next = collapsedSections.includes(section) ? collapsedSections.filter((s) => s !== section) : [...collapsedSections, section];
@@ -82,19 +103,55 @@ export function AppLayout() {
         setSearchOpen(true);
         return;
       }
-      if (e.key.toLowerCase() === 'n' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
         e.preventDefault();
-        setQuickOpen(true);
+        window.dispatchEvent(new CustomEvent('assistant:open'));
         return;
       }
-      if (!typing && e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-        setSearchOpen(true);
+      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        keyBufferRef.current = pushKeyBuffer(keyBufferRef.current, e.key);
+        // Código Konami: um terminal antigo ainda mora por aqui.
+        if (isKonamiSequence(keyBufferRef.current)) {
+          keyBufferRef.current = [];
+          setTerminalOpen(true);
+          return;
+        }
+        // “G” + tecla pula direto para uma área (precisa vir antes das teclas soltas).
+        const goto = resolveGotoSequence(keyBufferRef.current);
+        if (goto) {
+          keyBufferRef.current = [];
+          navigate(goto);
+          return;
+        }
+        if (e.key.toLowerCase() === 'n') {
+          e.preventDefault();
+          keyBufferRef.current = [];
+          setQuickOpen(true);
+          return;
+        }
+        if (e.key === '/') {
+          e.preventDefault();
+          keyBufferRef.current = [];
+          setSearchOpen(true);
+          return;
+        }
+        if (e.key === '?') {
+          e.preventDefault();
+          keyBufferRef.current = [];
+          setShortcutsOpen(true);
+          return;
+        }
+        if (e.key.toLowerCase() === 'f') {
+          e.preventDefault();
+          keyBufferRef.current = [];
+          setFocusMode((v) => !v);
+          return;
+        }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [navigate]);
 
   // O assistente é carregado sob demanda, mas abre já no primeiro clique.
   useEffect(() => {
@@ -109,6 +166,47 @@ export function AppLayout() {
     window.addEventListener('quick-add:open', openQuickAdd);
     return () => window.removeEventListener('quick-add:open', openQuickAdd);
   }, []);
+
+  // Eventos usados pela paleta de comandos, terminal retrô, 404 e central de comando.
+  useEffect(() => {
+    const openShortcuts = () => setShortcutsOpen(true);
+    const openTerminal = () => { keyBufferRef.current = []; setTerminalOpen(true); };
+    const toggleFocus = () => setFocusMode((v) => !v);
+    const setFocus = (event: Event) => setFocusMode(Boolean((event as CustomEvent<boolean>).detail));
+    const openSearch = () => setSearchOpen(true);
+    const openCommand = () => setCommandOpen(true);
+    const askAssistant = (event: Event) => {
+      const text = typeof (event as CustomEvent<unknown>).detail === 'string' ? String((event as CustomEvent<string>).detail) : '';
+      if (!text.trim()) { setAssistantOpen(true); return; }
+      setAssistantAsk({ text, seq: Date.now() });
+      setAssistantOpen(true);
+    };
+    window.addEventListener('shortcuts:open', openShortcuts);
+    window.addEventListener('terminal:open', openTerminal);
+    window.addEventListener('focus:toggle', toggleFocus);
+    window.addEventListener('focus:set', setFocus);
+    window.addEventListener('search:open', openSearch);
+    window.addEventListener('command:open', openCommand);
+    window.addEventListener('assistant:ask', askAssistant);
+    return () => {
+      window.removeEventListener('shortcuts:open', openShortcuts);
+      window.removeEventListener('terminal:open', openTerminal);
+      window.removeEventListener('focus:toggle', toggleFocus);
+      window.removeEventListener('focus:set', setFocus);
+      window.removeEventListener('search:open', openSearch);
+      window.removeEventListener('command:open', openCommand);
+      window.removeEventListener('assistant:ask', askAssistant);
+    };
+  }, []);
+
+  const submitOmni = (event: FormEvent) => {
+    event.preventDefault();
+    const text = omni.trim();
+    if (!text) return;
+    setOmni('');
+    setAssistantAsk({ text, seq: Date.now() });
+    setAssistantOpen(true);
+  };
 
   const page = pageMeta(location.pathname);
 
@@ -131,7 +229,7 @@ export function AppLayout() {
         {/* ------------------------------- Sidebar ------------------------------ */}
         <aside
           className={cn(
-            'sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[var(--border)] bg-[var(--bg-elev)] transition-[width] duration-200 md:flex',
+            'app-sidebar sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[var(--border)] bg-[var(--bg-elev)] transition-[width] duration-200 md:flex',
             collapsed ? 'w-[84px]' : 'w-[272px] xl:w-[288px]',
           )}
         >
@@ -275,7 +373,7 @@ export function AppLayout() {
 
         {/* ------------------------------- Conteúdo ----------------------------- */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="safe-top sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]">
+          <header className="app-topbar safe-top sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]">
             <div className="flex min-h-[60px] items-center justify-between gap-3 px-4 md:min-h-[72px] md:px-7 lg:px-9">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="md:hidden">
@@ -295,7 +393,21 @@ export function AppLayout() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <form onSubmit={submitOmni} className="omni-bar ml-2 hidden min-w-0 flex-1 lg:flex" role="search" aria-label="Barra de comando do ORBE">
+                <Command className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                <input
+                  value={omni}
+                  onChange={(e) => setOmni(e.target.value)}
+                  className="omni-input"
+                  placeholder="Pergunte ao ORBE ou peça uma ação…"
+                  aria-label="Pergunte ao ORBE ou peça uma ação"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <kbd className="omni-kbd">Enter</kbd>
+              </form>
+
+              <div className="flex shrink-0 items-center gap-2">
                 <button
                   onClick={() => setQuickOpen(true)}
                   className="btn-primary hidden !min-h-9 !px-3 text-xs md:inline-flex"
@@ -306,8 +418,17 @@ export function AppLayout() {
                   <span className="hidden sm:inline">Nova</span>
                 </button>
                 <button
+                  onClick={() => setCommandOpen(true)}
+                  className="btn-secondary hidden !min-h-9 !px-3 text-xs xl:inline-flex"
+                  aria-label="Abrir a central de comando"
+                  title="Central de comando: ações rápidas, pulso do dia e atalhos"
+                >
+                  <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+                  Central
+                </button>
+                <button
                   onClick={() => window.dispatchEvent(new CustomEvent('assistant:open'))}
-                  className="btn-secondary hidden !min-h-9 !px-3 text-xs lg:inline-flex"
+                  className="btn-secondary focus-hide hidden !min-h-9 !px-3 text-xs 2xl:inline-flex"
                   aria-label="Perguntar ao assistente"
                   title="Perguntar ao assistente"
                 >
@@ -324,10 +445,32 @@ export function AppLayout() {
                   <span className="hidden text-xs font-medium lg:inline">Buscar</span>
                   <kbd className="hidden rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-[10px] font-semibold lg:inline">Ctrl K</kbd>
                 </button>
-                <ConnectionBadge className="hidden sm:inline-flex lg:inline-flex" />
+                <button
+                  onClick={() => setFocusMode((v) => !v)}
+                  className={cn(
+                    'hidden h-10 w-10 items-center justify-center rounded-xl border bg-[var(--bg-elev)] transition-colors lg:inline-flex',
+                    focusMode
+                      ? 'border-[color-mix(in_srgb,var(--accent)_45%,var(--border))] bg-[var(--accent-muted)] text-[var(--accent)]'
+                      : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]',
+                  )}
+                  aria-label={focusMode ? 'Sair do modo foco' : 'Entrar no modo foco'}
+                  aria-pressed={focusMode}
+                  title={focusMode ? 'Sair do modo foco (F)' : 'Modo foco: esconde a barra lateral (F)'}
+                >
+                  {focusMode ? <Minimize2 className="h-[18px] w-[18px]" aria-hidden="true" /> : <Focus className="h-[18px] w-[18px]" aria-hidden="true" />}
+                </button>
+                <button
+                  onClick={() => setShortcutsOpen(true)}
+                  className="focus-hide hidden h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-elev)] text-[var(--text-muted)] transition-colors hover:text-[var(--text)] xl:inline-flex"
+                  aria-label="Atalhos de teclado"
+                  title="Atalhos de teclado (?)"
+                >
+                  <Keyboard className="h-[18px] w-[18px]" aria-hidden="true" />
+                </button>
+                <ConnectionBadge className="focus-hide hidden sm:inline-flex lg:inline-flex" />
                 <Link
                   to={`/ajuda?de=${encodeURIComponent(location.pathname)}`}
-                  className="hidden h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-elev)] text-[var(--text-muted)] transition-colors hover:text-[var(--text)] sm:flex"
+                  className="focus-hide hidden h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-elev)] text-[var(--text-muted)] transition-colors hover:text-[var(--text)] sm:flex"
                   aria-label="Ajuda desta tela"
                   title="Ajuda desta tela"
                 >
@@ -366,9 +509,18 @@ export function AppLayout() {
       <UpdateBanner />
       <BottomNav onQuickAdd={() => setQuickOpen(true)} />
       <Suspense fallback={null}>
-        {assistantOpen && <AssistantChat initialOpen />}
+        {assistantOpen && (
+          <AssistantChat
+            initialOpen
+            ask={assistantAsk}
+            onAskHandled={() => setAssistantAsk(null)}
+          />
+        )}
         {searchOpen && <SearchCommand open onClose={() => setSearchOpen(false)} />}
         {quickOpen && <QuickAddSheet open onClose={() => setQuickOpen(false)} />}
+        <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+        <RetroTerminal open={terminalOpen} onClose={() => setTerminalOpen(false)} />
+        <CommandCenter open={commandOpen} onClose={() => setCommandOpen(false)} />
       </Suspense>
     </div>
   );
@@ -386,7 +538,7 @@ function pageMeta(pathname: string): { title: string; subtitle?: string } {
     '/glowup': { title: 'Glow Up', subtitle: 'Cabelo, pele e autocuidado' },
     '/bloqueios': { title: 'Bloqueios fixos', subtitle: 'Aulas, ônibus, igreja, descanso' },
   };
-  return map[pathname] ?? { title: 'ORBE', subtitle: 'Sua vida, conectada.' };
+  return map[pathname] ?? { title: 'Página não encontrada', subtitle: 'Essa página saiu do ORBE — use a busca ou volte ao início.' };
 }
 
 function capitalizeFirst(s: string) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }

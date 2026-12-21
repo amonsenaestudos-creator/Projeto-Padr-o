@@ -37,12 +37,14 @@ export async function listTransactions(): Promise<FinanceTx[]> {
   const rows = await db.query<any>('SELECT * FROM finance_transactions ORDER BY date DESC, created_at DESC');
   return rows.map(mapTx);
 }
-export async function addTransaction(i: { type: TxType; amount: number; category: string; description: string; date: string; method: string; notes?: string }): Promise<void> {
+export async function addTransaction(i: { type: TxType; amount: number; category: string; description: string; date: string; method: string; notes?: string }): Promise<string> {
   if (!Number.isFinite(i.amount) || i.amount <= 0) throw new Error('Informe um valor maior que zero.');
+  const id = createId();
   await db.run(
     'INSERT INTO finance_transactions (id, type, amount, category, description, date, method, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [createId(), i.type, Math.round(i.amount * 100) / 100, i.category, i.description.trim().slice(0, 120), i.date, i.method, (i.notes ?? '').trim().slice(0, 300), nowIso()],
+    [id, i.type, Math.round(i.amount * 100) / 100, i.category, i.description.trim().slice(0, 120), i.date, i.method, (i.notes ?? '').trim().slice(0, 300), nowIso()],
   );
+  return id;
 }
 export async function deleteTransaction(id: string): Promise<void> {
   await db.run('DELETE FROM finance_transactions WHERE id = ?', [id]);

@@ -344,3 +344,12 @@ Tudo menos OAuth, como pedido. `tsc`, suíte de testes e build verdes; deploy no
 | Gestos de navegação e háptica nativa | Plugin Capacitor + teste físico |
 | Widgets Android, notificação com app fechado | Código nativo Kotlin + permissões |
 | Agenda anual, diário com fotos, anexos no backup | Fases futuras (arquivos ficam no IndexedDB) |
+
+## 10. Execução — rodada de 20/12/2026 (ORBE: segundo cérebro, modo computador e easter eggs)
+
+- **Anotações/segundo cérebro**: parser Markdown próprio e seguro (sem `dangerouslySetInnerHTML`), wikilinks `[[Título]]` com autocompletar, backlinks por wikilink e por menção, índice de tags, grafo SVG determinístico com filtros e mesa de trabalho em três colunas no desktop. `LinkedKnowledge` passou a aparecer também em Tarefas, Agenda e Trabalhos.
+- **Modo computador**: diálogo de atalhos (`?`), modo foco (`F`) persistido em `orbe_focus_mode`, paleta com modo comando (`>`) e comandos para atalhos, foco, mapa de conexões e terminal. Atalhos antigos preservados.
+- **Easter eggs**: terminal retrô somente leitura (Konami, paleta e Créditos) com comandos que leem tarefas, notas, agenda, Biblioteca e vínculos; comando `1400` registra o segredo só no `localStorage`; mascote sazonal do hemisfério sul nos Créditos; arte no console. A conquista secreta Coruja foi mantida.
+- **Confiabilidade**: Trabalhos ganhou aviso de alterações não salvas; a lixeira global existente segue limitada a tarefas, eventos e anotações nesta rodada.
+- **Testes novos**: `knowledge` (7), `markdown` (4), `noteEditor` (6), `shortcuts` (3), `season` (2), `retroTerminal` (8). A suíte completa e o build estão registrados no relatório da rodada.
+- **Ainda pendente**: capturas antes/depois, teste em Android físico, lixeira para os módulos restantes, avisos de não salvo nos formulários restantes e atualização automática de wikilinks ao renomear uma nota. Detalhes em `docs/EXPERIENCIA-COMPUTADOR.md`.
