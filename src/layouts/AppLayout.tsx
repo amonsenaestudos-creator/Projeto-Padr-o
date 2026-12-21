@@ -384,7 +384,7 @@ export function AppLayout() {
                 <div className={cn('hidden min-w-0 md:block')}>
                   <div className="flex items-center gap-2">
                     <p className="truncate text-[15px] font-semibold tracking-[-0.01em] md:text-[16px]">{page.title}</p>
-                    <span className="hidden items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-elev)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-muted)] sm:inline-flex">
+                    <span className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--bg-elev)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-muted)] lg:inline-flex">
                       <CalendarDays className="h-3 w-3" aria-hidden="true" />
                       {dateShort}
                     </span>
@@ -530,6 +530,7 @@ function pageMeta(pathname: string): { title: string; subtitle?: string } {
   const item = navItems.find((i) => i.to === pathname);
   if (item) return { title: item.label, subtitle: item.hint };
   const map: Record<string, { title: string; subtitle?: string }> = {
+    '/boas-vindas': { title: 'Boas-vindas', subtitle: 'Primeiros passos no ORBE' },
     '/menu': { title: 'Menu', subtitle: 'Todos os módulos em um só lugar' },
     '/caixa': { title: 'Caixa de entrada', subtitle: 'Capture agora, organize depois' },
     '/projetos': { title: 'Projetos', subtitle: 'Objetivos, etapas e tarefas' },
