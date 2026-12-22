@@ -33,7 +33,7 @@ const NAV_ROUTES = [
   { to: '/', label: 'Meu dia' }, { to: '/tarefas', label: 'Tarefas' }, { to: '/agenda', label: 'Agenda' },
   { to: '/planejamento', label: 'Planejamento' }, { to: '/bloqueios', label: 'Bloqueios fixos' }, { to: '/habitos', label: 'Hábitos' },
   { to: '/treinos', label: 'Treinos' }, { to: '/diario', label: 'Diário' }, { to: '/financas', label: 'Finanças' },
-  { to: '/desenvolvimento', label: 'Desenvolvimento' }, { to: '/lazer', label: 'Lazer' }, { to: '/musica', label: 'Música' }, { to: '/projetos', label: 'Projetos' },
+  { to: '/desenvolvimento', label: 'Desenvolvimento' }, { to: '/lazer', label: 'Lazer' }, { to: '/jogos', label: 'Jogos' }, { to: '/musica', label: 'Música' }, { to: '/projetos', label: 'Projetos' },
   { to: '/glowup', label: 'Glow Up' }, { to: '/estudos', label: 'Estudos' }, { to: '/trabalhos', label: 'Trabalhos' },
   { to: '/caixa', label: 'Caixa de entrada' }, { to: '/anotacoes', label: 'Anotações' }, { to: '/revisao', label: 'Revisão' },
   { to: '/relatorios', label: 'Relatórios' }, { to: '/historico', label: 'Histórico' }, { to: '/alarmes', label: 'Alarmes' },

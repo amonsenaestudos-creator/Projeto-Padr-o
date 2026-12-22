@@ -1,32 +1,25 @@
 import { NavLink } from 'react-router-dom';
-import {
-  BookOpen, CalendarDays, FolderKanban, HeartPulse, Home, ListChecks, Menu, Plus, Wallet,
-} from 'lucide-react';
+import { Home, Menu, Plus } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { MENU_ITEMS } from '@/config/navItems';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { MOBILE_NAV_KEY, parseMobileNav } from '@/services/mobileNav';
 import { cn } from '@/utils/date';
 
-const ICONS: Record<string, typeof Home> = {
-  '/': Home,
-  '/tarefas': ListChecks,
-  '/agenda': CalendarDays,
-  '/menu': Menu,
-  '/habitos': HeartPulse,
-  '/estudos': BookOpen,
-  '/financas': Wallet,
-  '/projetos': FolderKanban,
-};
+/**
+ * Rótulo e ícone de cada atalho vêm da navegação principal (`MENU_ITEMS`).
+ *
+ * Antes existia um mapa só com alguns módulos: escolher Música ou Biblioteca
+ * na barra inferior mostrava o caminho cru ("/musica") e o ícone de Início.
+ */
+const META = new Map<string, { label: string; icon: LucideIcon }>([
+  ...MENU_ITEMS.map((item) => [item.to, { label: item.title, icon: item.icon }] as const),
+  ['/menu', { label: 'Menu', icon: Menu }],
+]);
 
-const LABELS: Record<string, string> = {
-  '/': 'Início',
-  '/tarefas': 'Tarefas',
-  '/agenda': 'Agenda',
-  '/menu': 'Menu',
-  '/habitos': 'Hábitos',
-  '/estudos': 'Estudos',
-  '/financas': 'Finanças',
-  '/projetos': 'Projetos',
-};
+export function mobileNavMeta(to: string): { label: string; icon: LucideIcon } {
+  return META.get(to) ?? { label: to, icon: Home };
+}
 
 /**
  * Barra inferior (somente celular) com o FAB de captura no centro.
@@ -38,7 +31,7 @@ const LABELS: Record<string, string> = {
 export function BottomNav({ onQuickAdd }: { onQuickAdd: () => void }) {
   const raw = useSettingsStore((s) => s.values[MOBILE_NAV_KEY]);
   const nav = parseMobileNav(raw);
-  const items = nav.map((to) => ({ to, label: LABELS[to] ?? to, icon: ICONS[to] ?? Home }));
+  const items = nav.map((to) => ({ to, ...mobileNavMeta(to) }));
   const leftCount = Math.ceil(items.length / 2);
   const left = items.slice(0, leftCount);
   const right = items.slice(leftCount);
@@ -69,7 +62,7 @@ export function BottomNav({ onQuickAdd }: { onQuickAdd: () => void }) {
   );
 }
 
-function NavItem({ to, label, icon: Icon }: { to: string; label: string; icon: typeof Home }) {
+function NavItem({ to, label, icon: Icon }: { to: string; label: string; icon: LucideIcon }) {
   return (
     <NavLink
       to={to}

@@ -500,7 +500,8 @@ const NAV_ALIASES: Array<{ alias: string; to: string }> = [
   { alias: 'financas', to: '/financas' }, { alias: 'financeiro', to: '/financas' }, { alias: 'dinheiro', to: '/financas' }, { alias: 'gastos', to: '/financas' },
   { alias: 'habitos', to: '/habitos' }, { alias: 'treinos', to: '/treinos' }, { alias: 'diario', to: '/diario' },
   { alias: 'desenvolvimento', to: '/desenvolvimento' }, { alias: 'trilhas', to: '/desenvolvimento' },
-  { alias: 'lazer', to: '/lazer' }, { alias: 'musica', to: '/musica' }, { alias: 'biblioteca', to: '/biblioteca' },
+  { alias: 'lazer', to: '/lazer' }, { alias: 'jogos', to: '/jogos' }, { alias: 'jogo', to: '/jogos' }, { alias: 'pausa', to: '/jogos' },
+  { alias: 'musica', to: '/musica' }, { alias: 'biblioteca', to: '/biblioteca' },
   { alias: 'projetos', to: '/projetos' }, { alias: 'projeto', to: '/projetos' }, { alias: 'glowup', to: '/glowup' }, { alias: 'glow up', to: '/glowup' },
   { alias: 'estudos', to: '/estudos' }, { alias: 'disciplinas', to: '/estudos' }, { alias: 'flashcards', to: '/flashcards' },
   { alias: 'trabalhos', to: '/trabalhos' }, { alias: 'trabalho', to: '/trabalhos' }, { alias: 'revisao', to: '/revisao' },
@@ -514,7 +515,7 @@ const NAV_ALIASES: Array<{ alias: string; to: string }> = [
 const NAV_TITLES: Record<string, string> = {
   '/': 'Meu dia', '/tarefas': 'Tarefas', '/agenda': 'Agenda', '/planejamento': 'Planejamento', '/bloqueios': 'Bloqueios fixos',
   '/habitos': 'Hábitos', '/treinos': 'Treinos', '/diario': 'Diário', '/financas': 'Finanças', '/desenvolvimento': 'Desenvolvimento',
-  '/lazer': 'Lazer', '/musica': 'Música', '/biblioteca': 'Biblioteca', '/projetos': 'Projetos', '/glowup': 'Glow Up',
+  '/lazer': 'Lazer', '/jogos': 'Jogos', '/musica': 'Música', '/biblioteca': 'Biblioteca', '/projetos': 'Projetos', '/glowup': 'Glow Up',
   '/estudos': 'Estudos', '/flashcards': 'Flashcards', '/trabalhos': 'Trabalhos', '/caixa': 'Caixa de entrada',
   '/anotacoes': 'Anotações', '/mapas': 'Mapas mentais', '/revisao': 'Revisão', '/relatorios': 'Relatórios', '/historico': 'Histórico', '/alarmes': 'Alarmes',
   '/dados': 'Dados & IA', '/integracoes': 'Integrações', '/meu-espaco': 'Meu Espaço', '/configuracoes': 'Configurações',
