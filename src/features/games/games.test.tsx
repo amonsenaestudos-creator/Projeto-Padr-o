@@ -3,6 +3,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryGame } from './MemoryGame';
 import { MathGame } from './MathGame';
 import { ReflexGame } from './ReflexGame';
+import { SimonGame } from './SimonGame';
+import { HangmanGame } from './HangmanGame';
+import { AnagramGame } from './AnagramGame';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -60,5 +63,33 @@ describe('jogo de reflexo na tela', () => {
     fireEvent.click(screen.getByRole('button', { name: /Toque para começar/ }));
     fireEvent.click(screen.getByRole('button', { name: /Espere o verde/ }));
     expect(screen.getByRole('button', { name: /Cedo demais/ })).toBeTruthy();
+  });
+});
+
+describe('sequência, forca e anagrama', () => {
+  it('mostra o padrão e libera a vez depois da exibição', () => {
+    vi.useFakeTimers();
+    render(<SimonGame best={2} onFinish={() => undefined} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Começar' }));
+    expect(screen.getByText(/Olhe o padrão/)).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(4000); });
+    expect(screen.getByText(/Sua vez/)).toBeTruthy();
+  });
+
+  it('tem as 26 letras e trava a letra já usada', () => {
+    const { container } = render(<HangmanGame best={null} onFinish={() => undefined} />);
+    const letters = container.querySelectorAll('button[aria-label^="Letra "]');
+    expect(letters).toHaveLength(26);
+    fireEvent.click(letters[0] as HTMLElement);
+    expect((letters[0] as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('diz que a palavra digitada está errada', () => {
+    render(<AnagramGame best={null} onFinish={() => undefined} />);
+    fireEvent.click(screen.getByRole('button', { name: /Jogar 60 segundos/ }));
+    const input = screen.getByLabelText('Palavra que você acha que é');
+    fireEvent.change(input, { target: { value: 'ZZZZZZ' } });
+    fireEvent.submit(input.closest('form') as HTMLFormElement);
+    expect(screen.getByText(/Não é essa/)).toBeTruthy();
   });
 });

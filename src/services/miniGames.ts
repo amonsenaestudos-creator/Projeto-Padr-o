@@ -19,10 +19,15 @@ export interface GameRecords {
   memory: MemoryScore | null;
   reflex: number | null;
   math: number | null;
+  sequence: number | null;
+  hangman: number | null;
+  anagram: number | null;
   plays: number;
 }
 
-export const EMPTY_RECORDS: GameRecords = { memory: null, reflex: null, math: null, plays: 0 };
+export const EMPTY_RECORDS: GameRecords = {
+  memory: null, reflex: null, math: null, sequence: null, hangman: null, anagram: null, plays: 0,
+};
 
 const positive = (value: unknown): number | null => {
   const n = typeof value === 'number' ? value : Number(value);
@@ -48,6 +53,9 @@ export function parseGameRecords(raw: string | null | undefined): GameRecords {
       memory: parseMemory(data.memory),
       reflex: positive(data.reflex),
       math: positive(data.math),
+      sequence: positive(data.sequence),
+      hangman: positive(data.hangman),
+      anagram: positive(data.anagram),
       plays: Math.max(0, Math.round(Number(data.plays) || 0)),
     };
   } catch {
@@ -80,6 +88,25 @@ export function recordMath(records: GameRecords, score: number): GameRecords {
   const value = Math.max(0, Math.round(Number(score) || 0));
   const math = records.math === null ? value : Math.max(records.math, value);
   return { ...records, math, plays: records.plays + 1 };
+}
+
+const bestOf = (current: number | null, value: unknown): number | null => {
+  const next = positive(value);
+  if (next === null) return current;
+  const rounded = Math.round(next);
+  return current === null ? rounded : Math.max(current, rounded);
+};
+
+export function recordSequence(records: GameRecords, level: number): GameRecords {
+  return { ...records, sequence: bestOf(records.sequence, level), plays: records.plays + 1 };
+}
+
+export function recordHangman(records: GameRecords, solved: number): GameRecords {
+  return { ...records, hangman: bestOf(records.hangman, solved), plays: records.plays + 1 };
+}
+
+export function recordAnagram(records: GameRecords, solved: number): GameRecords {
+  return { ...records, anagram: bestOf(records.anagram, solved), plays: records.plays + 1 };
 }
 
 /* ============================== MEMÓRIA ============================== */
@@ -218,4 +245,133 @@ export function mathScoreLabel(score: number | null): string {
   if (score === null) return 'Sem recorde';
   if (score === 1) return '1 acerto em 60 s';
   return `${score} acertos em 60 s`;
+}
+
+/* ============================== SEQUÊNCIA ============================== */
+
+export const SIMON_PADS = ['verde', 'amarelo', 'azul', 'vermelho'] as const;
+export type SimonPad = (typeof SIMON_PADS)[number];
+
+export const SIMON_PAD_LABEL: Record<SimonPad, string> = {
+  verde: 'Verde',
+  amarelo: 'Amarelo',
+  azul: 'Azul',
+  vermelho: 'Vermelho',
+};
+
+export function randomPad(rng: () => number = Math.random): SimonPad {
+  const index = Math.min(SIMON_PADS.length - 1, Math.floor(rng() * SIMON_PADS.length));
+  return SIMON_PADS[index] ?? 'verde';
+}
+
+/** Cada nível acrescenta um passo ao padrão, sem apagar os anteriores. */
+export function nextSimonSequence(current: SimonPad[], rng: () => number = Math.random): SimonPad[] {
+  return [...current, randomPad(rng)];
+}
+
+export function simonScoreLabel(level: number | null): string {
+  if (level === null) return 'Sem recorde';
+  return `Nível ${level}`;
+}
+
+/* ================================ FORCA =============================== */
+
+export interface HangmanWord {
+  word: string;
+  hint: string;
+}
+
+/** Palavras sem acento e sem cedilha: a pessoa digita no teclado comum. */
+export const HANGMAN_WORDS: HangmanWord[] = [
+  { word: 'CANETA', hint: 'Objeto de escrever' },
+  { word: 'AGENDA', hint: 'Onde ficam os compromissos' },
+  { word: 'PROVA', hint: 'Avaliação da disciplina' },
+  { word: 'ROTINA', hint: 'O que se repete todo dia' },
+  { word: 'MUSICA', hint: 'Arte do som' },
+  { word: 'BIBLIOTECA', hint: 'Lugar de livros (e de silêncio)' },
+  { word: 'TRABALHO', hint: 'Entrega com prazo' },
+  { word: 'HABITO', hint: 'Repetição que vira costume' },
+  { word: 'FINANCAS', hint: 'Contas, gastos e metas' },
+  { word: 'PROJETO', hint: 'Ideia com etapas' },
+  { word: 'ESTUDO', hint: 'Tempo com o caderno aberto' },
+  { word: 'MOCHILA', hint: 'Vai nas costas para a aula' },
+  { word: 'CADERNO', hint: 'Folhas para anotar' },
+  { word: 'DESCANSO', hint: 'Pausa de verdade' },
+  { word: 'OBJETIVO', hint: 'Onde você quer chegar' },
+  { word: 'CALENDARIO', hint: 'Organiza os dias do mês' },
+];
+
+export const HANGMAN_MAX_ERRORS = 6;
+export const HANGMAN_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+export function pickHangmanWord(rng: () => number = Math.random, exclude?: string): HangmanWord {
+  const pool = HANGMAN_WORDS.filter((item) => item.word !== exclude);
+  const list = pool.length > 0 ? pool : HANGMAN_WORDS;
+  const index = Math.min(list.length - 1, Math.floor(rng() * list.length));
+  return list[index] ?? HANGMAN_WORDS[0]!;
+}
+
+export function hangmanWrongLetters(word: string, guessed: string[]): string[] {
+  const target = word.toUpperCase();
+  return guessed.map((letter) => letter.toUpperCase()).filter((letter) => !target.includes(letter));
+}
+
+export function hangmanSolved(word: string, guessed: string[]): boolean {
+  const target = word.toUpperCase();
+  const set = new Set(guessed.map((letter) => letter.toUpperCase()));
+  return [...target].every((letter) => set.has(letter));
+}
+
+/** "A _ E _ _" com as letras já descobertas. */
+export function maskWord(word: string, guessed: string[]): string {
+  const set = new Set(guessed.map((letter) => letter.toUpperCase()));
+  return [...word.toUpperCase()].map((letter) => (set.has(letter) ? letter : '_')).join(' ');
+}
+
+/* ============================== ANAGRAMA ============================== */
+
+export const ANAGRAM_WORDS: HangmanWord[] = [
+  { word: 'ESCOLA', hint: 'Lugar de aula' },
+  { word: 'LIVRO', hint: 'Tem páginas e capa' },
+  { word: 'AMIGO', hint: 'Quem fica do seu lado' },
+  { word: 'FAMILIA', hint: 'Casa e parentes' },
+  { word: 'SAUDE', hint: 'Sem ela, nada rende' },
+  { word: 'TEMPO', hint: 'O que nunca sobra' },
+  { word: 'IDEIA', hint: 'Nasce do nada e vira projeto' },
+  { word: 'FUTURO', hint: 'O que ainda vai acontecer' },
+  { word: 'CIDADE', hint: 'Tem ruas e bairros' },
+  { word: 'TRABALHO', hint: 'Ocupa o dia (ou a noite)' },
+  { word: 'CANETA', hint: 'Escreve e apaga o erro' },
+  { word: 'JANELA', hint: 'Deixa entrar luz' },
+  { word: 'CAMINHO', hint: 'Leva de um ponto a outro' },
+  { word: 'ROTINA', hint: 'Repete sem pedir licença' },
+  { word: 'MUSICA', hint: 'Entra pelo ouvido' },
+  { word: 'PLANETA', hint: 'A Terra é um' },
+];
+
+export const ANAGRAM_SECONDS = 60;
+
+export function pickAnagramWord(rng: () => number = Math.random, exclude?: string): HangmanWord {
+  const pool = ANAGRAM_WORDS.filter((item) => item.word !== exclude);
+  const list = pool.length > 0 ? pool : ANAGRAM_WORDS;
+  const index = Math.min(list.length - 1, Math.floor(rng() * list.length));
+  return list[index] ?? ANAGRAM_WORDS[0]!;
+}
+
+/** Embaralha as letras e garante que o resultado não seja a própria palavra. */
+export function scrambleWord(word: string, rng: () => number = Math.random): string {
+  const letters = [...word.toUpperCase()];
+  if (letters.length < 2) return word.toUpperCase();
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const mixed = shuffle(letters, rng).join('');
+    if (mixed !== word.toUpperCase()) return mixed;
+  }
+  // Fallback determinístico para palavra com letras repetidas.
+  return `${letters.slice(1).join('')}${letters[0]}`;
+}
+
+/** Compara sem acento, sem espaço e sem diferenciar maiúscula. */
+export function anagramSolved(word: string, guess: string): boolean {
+  const norm = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '').toUpperCase();
+  return norm(word) === norm(guess);
 }

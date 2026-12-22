@@ -121,6 +121,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'jogos', title: 'Jogos', route: '/jogos', summary: 'Memória, reflexo e cálculo em partidas curtas, com recordes no aparelho.',
     bullets: [
+      'Seis jogos: memória, reflexo, cálculo, sequência de padrão, forca e anagrama.',
       'Tudo roda sem internet, sem conta e sem placar online.',
       'Os recordes ficam na preferência game_records e entram no backup JSON.',
       'Reflexo e memória variam com sono, café e cansaço: use como pausa, não como prova de nada.',
@@ -181,6 +182,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'assistente', title: 'Assistente', route: '/', summary: 'Chat local que conversa, responde e age no app com prévia, confirmação e desfazer.',
     bullets: [
       'Perguntas: “o que tenho hoje?”, “e amanhã?”, “resumo do dia”, “organizar meu dia”, “como estão minhas notas?”, “quanto gastei este mês?”.',
+      'Fala do seu jeito: gíria, abreviação (“vc”, “hj”, “tô”, “bora”) e frase sem acento. Também conversa: “oi”, “tô perdido”, “quem é você”, “o que você sabe fazer”.',
+      'Se a resposta tiver sido longa, o botão Ouvir lê em voz alta usando a voz pt-BR do próprio navegador, quando existir.',
       'Ações com prévia: criar, concluir, adiar para um dia específico e excluir tarefas; agendar compromissos; criar anotações, projetos, trabalhos; registrar gastos e receitas; marcar hábitos; transformar anotação em tarefa.',
       'Interface: “abrir finanças” navega para a área, “tema escuro” troca o tema e “ativar modo foco” esconde a barra lateral.',
       'Quando há dúvida ou mais de uma opção, oferece escolhas em vez de adivinhar; exclusões vão para a Lixeira e toda ação confirmada tem botão Desfazer.',

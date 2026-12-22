@@ -32,6 +32,7 @@ import { greetingLine, parseIdentity } from '@/services/identity';
 import { IdentityCard } from '@/features/profile/IdentityCard';
 import { UserAvatar } from '@/components/UserAvatar';
 import { AvatarPicker } from '@/features/profile/AvatarPicker';
+import { OrganizeRitual } from '@/features/dashboard/OrganizeRitual';
 import { EmptyState, StatusMessage } from '@/components/ui';
 import { useSaveStatus } from '@/hooks/useSaveStatus';
 import { LIFE_MODE_LABEL, parseLifeMode, type LifeMode } from '@/utils/menuPrefs';
@@ -165,6 +166,7 @@ export function DashboardPage() {
   const [booted, setBooted] = useState(false);
   const [customizing, setCustomizing] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
+  const [ritualOpen, setRitualOpen] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const dashLayout = useMemo(() => parseDashLayout(values.dash_layout), [values.dash_layout]);
   const homeStyle = parseHomeStyle(values.home_style);
@@ -1496,6 +1498,7 @@ export function DashboardPage() {
       </div>}
 
       <AvatarPicker open={avatarOpen} onClose={() => setAvatarOpen(false)} />
+      <OrganizeRitual open={ritualOpen} onClose={() => setRitualOpen(false)} />
     </div>
   );
 }
