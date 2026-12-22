@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bot, Check, Loader2, Send, Sparkles, Undo2, X } from 'lucide-react';
+import { Bot, Check, Loader2, Send, Sparkles, Square, Undo2, Volume2, X } from 'lucide-react';
 import { useTaskStore } from '@/stores/taskStore';
 import { useEventStore } from '@/stores/eventStore';
 import { useAcademicsStore } from '@/stores/academicsStore';
@@ -17,6 +17,7 @@ import {
 import { executeAssistantPlan } from '@/services/assistantRunner';
 import { expandCustomCommand, parseCustomization } from '@/services/customization';
 import { uiFeedback } from '@/services/sound';
+import { speak, speechAvailable, stopSpeaking } from '@/services/speech';
 import { addDaysISO } from '@/services/smartPlanner';
 import { formatDateBR, todayISO } from '@/utils/date';
 import {
@@ -28,7 +29,7 @@ interface Message { id: number; role: 'user' | 'bot'; text: string; undo?: () =>
 
 export interface AssistantAsk { text: string; seq: number }
 
-const WELCOME = 'Oi! Sou o ORBE, seu assistente local. Leio tarefas, compromissos, notas, trabalhos, hábitos, projetos e finanças deste aparelho — e ajo por você: crio e concluo tarefas, agendo compromissos, crio notas, projetos e trabalhos, registro gastos e receitas, marco hábitos, excluo com lixeira, abro áreas, troco o tema e ligo o modo foco. Toda ação mostra uma prévia, pede confirmação e pode ser desfeita.';
+const WELCOME = 'Oi! Sou o ORBE, seu assistente local. Fale do seu jeito: gíria, abreviação e frase sem acento eu entendo. Leio só o que está salvo neste aparelho e posso responder (“o que tenho hoje?”), organizar (“organizar meu dia”, “tô perdido”) ou fazer com prévia e desfazer (“agendar dentista amanhã às 10h”). Diga “o que você sabe fazer?” para ver tudo.';
 
 let messageId = 0;
 const nextId = () => ++messageId;
@@ -69,6 +70,9 @@ export function AssistantChat({
   const projects = useProjectStore((s) => s.projects);
   const settingsValues = useSettingsStore((s) => s.values);
   const assistantName = useMemo(() => parseCustomization(settingsValues.customization, settingsValues).assistant.name || 'Assistente', [settingsValues]);
+  const userName = useMemo(() => (settingsValues.user_name ?? '').trim() || undefined, [settingsValues.user_name]);
+  const canSpeak = useMemo(() => speechAvailable(), []);
+  const [speakingId, setSpeakingId] = useState<number | null>(null);
   const [finance, setFinance] = useState<FinanceTx[]>([]);
   const [goals, setGoals] = useState<FinanceGoal[]>([]);
   const [tracks, setTracks] = useState<LearningTrack[]>([]);
@@ -108,6 +112,13 @@ export function AssistantChat({
     if (open) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, pending, open, thinking]);
 
+  useEffect(() => {
+    if (!open) {
+      stopSpeaking();
+      setSpeakingId(null);
+    }
+  }, [open]);
+
   // A barra superior do desktop abre o assistente por aqui.
   useEffect(() => {
     const openAssistant = () => setOpen(true);
@@ -129,8 +140,8 @@ export function AssistantChat({
 
   const snapshot: AssistantSnapshot = useMemo(() => ({
     tasks, events, subjects, assignments, habits, notes, projects,
-    finance, goals, tracks, skills, leisure, journal,
-  }), [tasks, events, subjects, assignments, habits, notes, projects, finance, goals, tracks, skills, leisure, journal]);
+    finance, goals, tracks, skills, leisure, journal, userName,
+  }), [tasks, events, subjects, assignments, habits, notes, projects, finance, goals, tracks, skills, leisure, journal, userName]);
 
   const chips = useMemo(() => suggestionsFor(snapshot), [snapshot]);
 
@@ -169,6 +180,8 @@ export function AssistantChat({
     }
     setThinking(false);
     if (plan.kind === 'answer') {
+      // Respiro curto: a resposta local é instantânea, mas ler em 0 ms soa robótico.
+      if (plan.reply.text.length > 40) await new Promise((resolve) => window.setTimeout(resolve, 180));
       pushBot(plan.reply.text);
       applyUi(plan);
       return;
@@ -255,7 +268,7 @@ export function AssistantChat({
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-muted)] text-[var(--accent)]"><Bot className="h-5 w-5" aria-hidden="true" /></span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">{assistantName}</p>
-              <p className="truncate text-[11px] text-[var(--text-muted)]">Local e privado · entende, responde e age com sua confirmação</p>
+              <p className="truncate text-[11px] text-[var(--text-muted)]">Local e privado · entende gíria, responde e age com sua confirmação</p>
             </div>
             <button className="icon-btn !h-8 !w-8" onClick={() => setOpen(false)} aria-label="Fechar assistente"><X className="h-4 w-4" aria-hidden="true" /></button>
           </header>
@@ -265,15 +278,40 @@ export function AssistantChat({
               <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
                 <div className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-5 ${m.role === 'user' ? 'rounded-br-md bg-[var(--accent)] text-[var(--accent-contrast)]' : 'rounded-bl-md bg-[var(--bg-muted)] text-[var(--text)]'}`}>
                   <p className="whitespace-pre-wrap break-words">{m.text}</p>
-                  {m.undo && (
-                    <button
-                      type="button"
-                      className="mt-1.5 inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elev)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--accent)] disabled:opacity-60"
-                      onClick={() => void runUndo(m)}
-                      disabled={busy}
-                    >
-                      <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Desfazer
-                    </button>
+                  {(m.undo || (canSpeak && m.role === 'bot')) && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      {m.undo && (
+                        <button
+                          type="button"
+                          className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elev)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--accent)] disabled:opacity-60"
+                          onClick={() => void runUndo(m)}
+                          disabled={busy}
+                        >
+                          <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> Desfazer
+                        </button>
+                      )}
+                      {canSpeak && m.role === 'bot' && (
+                        <button
+                          type="button"
+                          className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+                          aria-label={speakingId === m.id ? 'Parar leitura em voz alta' : 'Ouvir esta resposta em voz alta'}
+                          aria-pressed={speakingId === m.id}
+                          onClick={() => {
+                            if (speakingId === m.id) {
+                              stopSpeaking();
+                              setSpeakingId(null);
+                              return;
+                            }
+                            const started = speak(m.text, () => setSpeakingId(null));
+                            setSpeakingId(started ? m.id : null);
+                          }}
+                        >
+                          {speakingId === m.id
+                            ? <><Square className="h-3 w-3" aria-hidden="true" /> Parar</>
+                            : <><Volume2 className="h-3.5 w-3.5" aria-hidden="true" /> Ouvir</>}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>

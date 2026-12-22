@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  EMPTY_RECORDS, MEMORY_PAIR_KEYS, betterMemory, makeMathQuestion, mathScoreLabel, memoryDeck,
-  parseGameRecords, recordMath, recordMemory, recordReflex, reflexAverage, reflexBand, serializeGameRecords,
+  ANAGRAM_WORDS, EMPTY_RECORDS, HANGMAN_MAX_ERRORS, HANGMAN_WORDS, MEMORY_PAIR_KEYS, SIMON_PADS,
+  anagramSolved, betterMemory, hangmanSolved, hangmanWrongLetters, makeMathQuestion, maskWord, mathScoreLabel,
+  memoryDeck, nextSimonSequence, parseGameRecords, pickAnagramWord, pickHangmanWord, recordAnagram, recordHangman,
+  recordMath, recordMemory, recordReflex, recordSequence, reflexAverage, reflexBand, scrambleWord, serializeGameRecords,
 } from './miniGames';
 
 /** Gerador determinístico só para o teste. */
@@ -18,12 +20,15 @@ describe('recordes dos jogos', () => {
     expect(parseGameRecords(undefined)).toEqual(EMPTY_RECORDS);
     expect(parseGameRecords('{isso não é json')).toEqual(EMPTY_RECORDS);
     expect(parseGameRecords('{"memory":{"moves":-3,"seconds":0},"reflex":"x","math":12,"plays":4}')).toEqual({
-      memory: null, reflex: null, math: 12, plays: 4,
+      memory: null, reflex: null, math: 12, sequence: null, hangman: null, anagram: null, plays: 4,
     });
   });
 
   it('vai e volta do formato salvo', () => {
-    const records = { memory: { moves: 12, seconds: 41.5 }, reflex: 214, math: 19, plays: 7 };
+    const records = {
+      memory: { moves: 12, seconds: 41.5 }, reflex: 214, math: 19,
+      sequence: 7, hangman: 4, anagram: 11, plays: 7,
+    };
     expect(parseGameRecords(serializeGameRecords(records))).toEqual(records);
   });
 
@@ -103,5 +108,78 @@ describe('jogo de reflexo', () => {
     expect(reflexBand(250)).toBe('bom');
     expect(reflexBand(320)).toBe('medio');
     expect(reflexBand(500)).toBe('lento');
+  });
+});
+
+
+describe('sequência de padrão', () => {
+  it('cresce um passo por nível, sempre com um pad válido', () => {
+    let sequence: ReturnType<typeof nextSimonSequence> = [];
+    for (let level = 1; level <= 6; level += 1) {
+      sequence = nextSimonSequence(sequence, seeded(level));
+      expect(sequence).toHaveLength(level);
+      expect(sequence.every((pad) => SIMON_PADS.includes(pad))).toBe(true);
+    }
+  });
+
+  it('mantém os passos anteriores', () => {
+    const first = nextSimonSequence([], seeded(3));
+    const second = nextSimonSequence(first, seeded(4));
+    expect(second.slice(0, 1)).toEqual(first);
+  });
+});
+
+describe('forca', () => {
+  it('esconde as letras ainda não descobertas', () => {
+    expect(maskWord('PROVA', ['P', 'A'])).toBe('P _ _ _ A');
+    expect(maskWord('PROVA', ['P', 'R', 'O', 'V', 'A'])).toBe('P R O V A');
+  });
+
+  it('sabe quando a palavra foi resolvida e quantos erros existem', () => {
+    expect(hangmanSolved('PROVA', ['p', 'r', 'o', 'v'])).toBe(false);
+    expect(hangmanSolved('PROVA', ['p', 'r', 'o', 'v', 'a'])).toBe(true);
+    expect(hangmanWrongLetters('PROVA', ['P', 'X', 'Z'])).toEqual(['X', 'Z']);
+    expect(HANGMAN_MAX_ERRORS).toBe(6);
+  });
+
+  it('sorteia palavra sem repetir a anterior', () => {
+    const first = pickHangmanWord(seeded(5));
+    const second = pickHangmanWord(seeded(5), first.word);
+    expect(second.word).not.toBe(first.word);
+    expect(HANGMAN_WORDS.length).toBeGreaterThan(10);
+  });
+});
+
+describe('anagrama', () => {
+  it('embaralha mantendo exatamente as mesmas letras', () => {
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const word = pickAnagramWord(seeded(seed)).word;
+      const mixed = scrambleWord(word, seeded(seed + 100));
+      expect(mixed).not.toBe(word);
+      expect([...mixed].sort().join('')).toBe([...word].sort().join(''));
+    }
+  });
+
+  it('aceita resposta com acento ou espaço e recusa troca de letra', () => {
+    expect(anagramSolved('MUSICA', 'música')).toBe(true);
+    expect(anagramSolved('FAMILIA', 'FAMÍLIA')).toBe(true);
+    expect(anagramSolved('MUSICA', 'MUSICO')).toBe(false);
+    expect(ANAGRAM_WORDS.length).toBeGreaterThan(10);
+  });
+});
+
+describe('recordes dos jogos novos', () => {
+  it('guarda o melhor nível, a melhor sequência de forca e o melhor anagrama', () => {
+    let records = EMPTY_RECORDS;
+    records = recordSequence(records, 4);
+    records = recordSequence(records, 2);
+    records = recordHangman(records, 3);
+    records = recordHangman(records, 5);
+    records = recordAnagram(records, 6);
+    records = recordAnagram(records, 2);
+    expect(records.sequence).toBe(4);
+    expect(records.hangman).toBe(5);
+    expect(records.anagram).toBe(6);
+    expect(records.plays).toBe(6);
   });
 });

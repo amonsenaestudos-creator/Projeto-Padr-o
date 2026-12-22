@@ -22,6 +22,8 @@ import { buildOrganizerBrief } from '@/services/organizer';
 
 /* ============================== Tipos ================================== */
 
+import { detectTalk, expandSlang, stripSoftening, talkIntent, talkReply, type TalkContext } from '@/services/assistantTalk';
+
 export type AssistantIntent =
   | 'greeting'
   | 'priorities'
@@ -60,6 +62,7 @@ export type AssistantIntent =
   | 'theme'
   | 'focus'
   | 'overview'
+  | 'smalltalk'
   | 'unknown';
 
 export interface AssistantSnapshot {
@@ -78,6 +81,8 @@ export interface AssistantSnapshot {
   journal: JournalEntry[];
   /** Data de referência (padrão: hoje). */
   today?: string;
+  /** Nome de quem está usando, para a conversa soar pessoal. */
+  userName?: string;
 }
 
 export interface AssistantReply {
@@ -104,7 +109,8 @@ export interface ParsedTask {
 /* ============================ Utilidades =============================== */
 
 export function normalize(text: string): string {
-  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const base = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  return expandSlang(base);
 }
 
 function pad(n: number): string {
@@ -610,7 +616,7 @@ export function formatBRL(value: number): string {
 }
 
 export function detectIntent(raw: string): AssistantIntent {
-  const q = normalize(raw);
+  const q = stripSoftening(normalize(raw));
   if (!q) return 'unknown';
   if (ACTION_NOTE_TO_TASK.test(q)) return 'note_to_task';
   if (ACTION_HABIT.test(q)) return 'toggle_habit';
@@ -628,6 +634,9 @@ export function detectIntent(raw: string): AssistantIntent {
   if (ACTION_THEME.test(q)) return 'theme';
   if (ACTION_FOCUS.test(q)) return 'focus';
   if (ACTION_NAVIGATE.test(q)) return 'navigate';
+  // Antes de qualquer palavra fraca ("dia", "aula"): a frase inteira é conversa?
+  const talk = detectTalk(q);
+  if (talk) return talkIntent(talk);
   if (/\b(?:organizar|organiza|arrumar|arruma|triagem|montar\s+o\s+dia|planejar)\b/.test(q)) return 'organize';
   if (/\b(?:como\s+(?:faco|usar|funciona)|o\s+que\s+voce\s+(?:faz|sabe)|ajuda|help|comandos)\b/.test(q)) return 'help';
   if (/\b(?:resumo\s+(?:do\s+dia|geral)|visao\s+geral|panorama|briefing|como\s+estou\s+indo)\b/.test(q)) return 'overview';
@@ -1265,6 +1274,26 @@ export function answerQuestion(raw: string, snapshot: AssistantSnapshot): Assist
     .filter((a) => a.dueDate && a.dueDate >= today && a.dueDate <= addDaysISO(today, 7))
     .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
 
+  const talk = detectTalk(stripSoftening(q));
+  if (talk) {
+    const todayHabits = habits.filter((h) => h.active && isScheduledOn(h, today));
+    const doneHabits = todayHabits.filter((h) => h.logs.some((l) => l.completed && l.date === today));
+    const context: TalkContext = {
+      name: snapshot.userName,
+      hour: new Date().getHours(),
+      pending: pending.length,
+      todayTasks: todayTasks.length,
+      overdue: overdue.length,
+      events: todayEvents.length,
+      habitsDone: doneHabits.length,
+      habitsTotal: todayHabits.length,
+      nextTask: [...todayTasks].sort((a, b) => (a.dueTime ?? '99').localeCompare(b.dueTime ?? '99'))[0]?.title
+        ?? [...overdue].sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))[0]?.title
+        ?? null,
+    };
+    return reply(talkReply(talk, context), talkIntent(talk));
+  }
+
   switch (intent) {
     case 'greeting': {
       const next = [...todayTasks].sort((a, b) => (a.dueTime ?? '99').localeCompare(b.dueTime ?? '99'))[0];
@@ -1554,5 +1583,6 @@ export function suggestionsFor(snapshot: AssistantSnapshot): string[] {
   if (pending.length > 0) base.push('O que priorizar agora?');
   if (snapshot.notes.length > 0) base.push('Abrir anotações');
   if (pending.length === 0) base.push('Como está meu saldo?');
+  base.push('O que você sabe fazer?');
   return [...new Set(base)].slice(0, 5);
 }

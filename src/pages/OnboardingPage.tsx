@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, ArrowRight, BellRing, Check, Moon, Palette, Sparkles, Sun, Target, Wand2, X,
+  ArrowLeft, ArrowRight, BellRing, Check, Compass, Database, Gamepad2, Moon, Palette, Sparkles, Sun, Target, Wand2, X,
 } from 'lucide-react';
+import { MENU_ITEMS, MENU_SECTIONS } from '@/config/navItems';
 import { AvatarMark } from '@/components/AvatarMark';
 import { PageHeader } from '@/components/ui';
 import { AVATAR_KEYS, type AvatarKey } from '@/services/identity';
@@ -31,7 +32,7 @@ import { cn, todayISO } from '@/utils/date';
 type StepId = 'welcome' | 'goal' | 'identity' | 'look' | 'routine' | 'capture' | 'assistant' | 'notifications';
 
 const STEPS: Array<{ id: StepId; title: string; description: string }> = [
-  { id: 'welcome', title: 'Bem-vindo ao ORBE', description: 'Sua vida, conectada: um resumo curto do que dá para fazer aqui, você escolhe o ritmo.' },
+  { id: 'welcome', title: 'Bem-vindo ao ORBE', description: 'Sua vida, conectada. Seis coisas resolvem quase tudo; o resto fica guardado, não na sua cara.' },
   { id: 'goal', title: 'Qual é o seu foco agora?', description: 'Isso só ajusta os atalhos do painel. Não cria tarefas nem compromissos.' },
   { id: 'identity', title: 'Como quer ser chamado?', description: 'Opcional. Nome e avatar aparecem na saudação. Nada sai do aparelho.' },
   { id: 'look', title: 'Um visual que combine com você', description: 'Dá para mudar depois em Temas e Personalizar.' },
@@ -194,18 +195,42 @@ export function OnboardingPage() {
           </div>
 
           {step.id === 'welcome' && (
-            <div className="grid gap-2 sm:grid-cols-3">
-              {[
-                { icon: Wand2, title: 'Capture em uma frase', text: 'O app entende data, hora e o tipo do registro.' },
-                { icon: Target, title: 'Um dia por vez', text: 'O painel mostra o próximo passo, não uma lista infinita.' },
-                { icon: Sparkles, title: 'Tudo local', text: 'Seus dados ficam neste aparelho, com backup quando quiser.' },
-              ].map((item) => (
-                <div key={item.title} className="rounded-[13px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
-                  <item.icon className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-                  <p className="mt-2 text-[13px] font-medium">{item.title}</p>
-                  <p className="mt-1 text-[11.5px] leading-4 text-[var(--text-muted)]">{item.text}</p>
+            <div className="space-y-2">
+              <div className="grid gap-2 sm:grid-cols-2">
+                {[
+                  { icon: Wand2, title: 'Capture em uma frase', text: 'Tarefa, gasto, ideia ou compromisso: escreva como fala, o app classifica.' },
+                  { icon: Target, title: 'Meu dia decidido', text: 'Um próximo passo por vez, com o que atrasou e o que é de hoje.' },
+                  { icon: Compass, title: 'Se organiza com você', text: 'Ritual de 2 minutos, plano do dia e revisão do fechamento.' },
+                  { icon: Sparkles, title: 'Assistente local', text: 'Entende gíria, responde e age com prévia e desfazer.' },
+                  { icon: Gamepad2, title: 'Pausa de verdade', text: 'Seis jogos curtos, sem conta e sem internet.' },
+                  { icon: Database, title: 'Tudo no aparelho', text: 'Sem login, sem nuvem. Backup em um arquivo quando quiser.' },
+                ].map((item) => (
+                  <div key={item.title} className="flex items-start gap-2 rounded-[13px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+                    <item.icon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className="text-[12.5px] font-medium">{item.title}</p>
+                      <p className="mt-0.5 text-[11.5px] leading-4 text-[var(--text-muted)]">{item.text}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <details className="rounded-[13px] border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2">
+                <summary className="cursor-pointer text-[12px] font-medium">
+                  Ver todos os módulos ({MENU_ITEMS.length})
+                </summary>
+                <div className="mt-2 space-y-2">
+                  {MENU_SECTIONS.map((section) => (
+                    <div key={section}>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">{section}</p>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {MENU_ITEMS.filter((item) => item.section === section).map((item) => (
+                          <span key={item.to} className="chip !min-h-6 !px-2 !text-[10.5px]">{item.title}</span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </details>
             </div>
           )}
 
@@ -302,6 +327,15 @@ export function OnboardingPage() {
           {step.id === 'routine' && (
             <div className="space-y-2 text-[13px] leading-5 text-[var(--text-muted)]">
               <p>A rotina junta o que acontece sempre no mesmo horário: aulas, ônibus, igreja, treino, sono. O planejador usa isso para não sugerir tarefa em cima de um compromisso.</p>
+              <div className="rounded-[13px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+                <p className="text-[12.5px] font-medium text-[var(--text)]">O app se organiza junto com você</p>
+                <ul className="mt-1.5 space-y-1 text-[11.5px]">
+                  <li><span className="font-medium text-[var(--text)]">Ritual de 2 minutos:</span> escreva o que está solto, escolha uma coisa para hoje e confirme. As tarefas nascem prontas.</li>
+                  <li><span className="font-medium text-[var(--text)]">Plano do dia:</span> o painel cruza rotina, prazos e carga e sugere por onde começar.</li>
+                  <li><span className="font-medium text-[var(--text)]">Revisão:</span> no fim do dia você fecha o que saiu e deixa o amanhã encaminhado.</li>
+                </ul>
+                <p className="mt-1.5 text-[11px]">Nada é inventado: toda sugestão vem do que você cadastrou e pode ser ignorada.</p>
+              </div>
               <div className="rounded-[13px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
                 <p className="text-[12.5px] font-medium text-[var(--text)]">Nada é criado automaticamente aqui.</p>
                 <p className="mt-1 text-[11.5px]">Quando quiser, abra Bloqueios fixos ou importe a rotina base em Dados → Importar.</p>
