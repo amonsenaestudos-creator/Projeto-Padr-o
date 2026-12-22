@@ -2,7 +2,7 @@
 import { Link } from 'react-router-dom';
 import {
   ArrowDown, ArrowRight, ArrowUp, BellRing, BookHeart, BookOpen, BriefcaseBusiness, CalendarDays, Check, CircleAlert, Clock, CloudRain, CloudSun, Code2, Dumbbell,
-  ChevronDown, ChevronRight, CircleHelp, Compass, Eye, EyeOff, Flame, FolderKanban, Gamepad2, HeartPulse, Layers, ListChecks, Pencil, Plus, RotateCcw, Scissors, Sparkles, Target, TriangleAlert, Wallet,
+  ChevronDown, ChevronRight, CircleHelp, Compass, Eye, EyeOff, Flame, FolderKanban, Gamepad2, HeartPulse, Joystick, Layers, ListChecks, Pencil, Plus, RotateCcw, Scissors, Sparkles, Target, TriangleAlert, Wallet,
 } from 'lucide-react';
 import { useTaskStore } from '@/stores/taskStore';
 import { useEventStore, addDays } from '@/stores/eventStore';
@@ -12,6 +12,7 @@ import { useRoutineStore } from '@/stores/routineStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { projectProgress } from '@/services/projects';
 import { HOME_STYLES, parseHomeStyle, presetLayout, type HomeStyle } from '@/services/homeStyle';
+import { GAME_RECORDS_KEY, parseGameRecords } from '@/services/miniGames';
 import { getBackupAge, type BackupAge } from '@/services/backup';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { listLeisure, listTransactions } from '@/services/life';
@@ -167,6 +168,7 @@ export function DashboardPage() {
   const [showMore, setShowMore] = useState(false);
   const dashLayout = useMemo(() => parseDashLayout(values.dash_layout), [values.dash_layout]);
   const homeStyle = parseHomeStyle(values.home_style);
+  const gameRecords = useMemo(() => parseGameRecords(values[GAME_RECORDS_KEY]), [values]);
   const saveLayout = (next: { order: DashWidgetId[]; hidden: DashWidgetId[] }) => {
     void setSetting('dash_layout', JSON.stringify(next));
     // Mantém o painel ativo da Personalizar em sincronia com a edição rápida do Dashboard.
@@ -1419,6 +1421,11 @@ export function DashboardPage() {
                   to="/lazer" icon={Gamepad2} label="Lazer"
                   value={String(leisureWishlist)}
                   hint={leisureWishlist > 0 ? 'ideia(s) para quando estiver livre' : 'Adicione algo para o tempo livre'}
+                />
+                <QuickTile
+                  to="/jogos" icon={Joystick} label="Pausa"
+                  value={gameRecords.plays > 0 ? String(gameRecords.plays) : '—'}
+                  hint={gameRecords.plays > 0 ? 'partida(s) de memória, reflexo e cálculo' : 'Três jogos de dois minutos'}
                 />
               </section>
             )}

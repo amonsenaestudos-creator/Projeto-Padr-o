@@ -1,6 +1,6 @@
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ClipboardCheck,
-  BookMarked, BookOpenCheck, CircleHelp, Code2, Database, Dumbbell, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, ListChecks, Music2, Network, Palette, Plug, Scissors,
+  BookMarked, BookOpenCheck, CircleHelp, Code2, Database, Dumbbell, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, Joystick, ListChecks, Music2, Network, Palette, Plug, Scissors,
   Award, Settings, SlidersHorizontal, UserRound, Wallet,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -32,6 +32,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { to: '/financas', title: 'Finanças', description: 'Receitas, gastos, orçamento e metas.', icon: Wallet, section: 'Vida' },
   { to: '/desenvolvimento', title: 'Desenvolvimento', description: 'Trilhas de aprendizado, habilidades e horas de estudo.', icon: Code2, section: 'Vida' },
   { to: '/lazer', title: 'Lazer', description: 'Jogos, filmes, lugares e o que fazer quando estiver livre.', icon: Gamepad2, section: 'Vida' },
+  { to: '/jogos', title: 'Jogos', description: 'Memória, reflexo e cálculo em partidas de dois minutos.', icon: Joystick, section: 'Vida' },
   { to: '/musica', title: 'Música', description: 'Playlists por contexto com links; o som abre no player oficial.', icon: Music2, section: 'Vida' },
   { to: '/biblioteca', title: 'Biblioteca', description: 'PDFs, imagens, links e anotações com pastas, etiquetas e vínculos.', icon: BookMarked, section: 'Vida' },
   { to: '/projetos', title: 'Projetos', description: 'Objetivos com etapas, prazos e tarefas ligadas.', icon: FolderKanban, section: 'Vida' },

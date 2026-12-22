@@ -111,8 +111,21 @@ export const HELP_TOPICS: HelpTopic[] = [
   },
   {
     id: 'lazer', title: 'Lazer', route: '/lazer', summary: 'Ideias para o tempo livre, com filtro e sorteio.',
-    bullets: ['Jogos, filmes, séries, livros, lugares e atividades.', 'Busca opcional de livros na Open Library.'],
+    bullets: [
+      'Jogos, filmes, séries, livros, lugares e atividades.',
+      'Busca opcional de livros na Open Library.',
+      'Os jogos rápidos de memória, reflexo e cálculo ficam em Jogos, no mesmo menu.',
+    ],
     keywords: ['lazer', 'filme', 'livro', 'jogo', 'descanso'],
+  },
+  {
+    id: 'jogos', title: 'Jogos', route: '/jogos', summary: 'Memória, reflexo e cálculo em partidas curtas, com recordes no aparelho.',
+    bullets: [
+      'Tudo roda sem internet, sem conta e sem placar online.',
+      'Os recordes ficam na preferência game_records e entram no backup JSON.',
+      'Reflexo e memória variam com sono, café e cansaço: use como pausa, não como prova de nada.',
+    ],
+    keywords: ['jogo', 'pausa', 'memoria', 'reflexo', 'calculo', 'descanso', 'descansar'],
   },
   {
     id: 'notas', title: 'Anotações e segundo cérebro', route: '/anotacoes',

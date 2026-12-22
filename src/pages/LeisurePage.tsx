@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Dices, Gamepad2, Plus, Star, Trash2 } from 'lucide-react';
+import { ArrowRight, Check, Dices, Gamepad2, Plus, Star, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import {
   addLeisure, deleteLeisure, LEISURE_KIND_PT, LEISURE_STATUS_PT, listLeisure, rateLeisure, setLeisureStatus,
   type LeisureItem, type LeisureKind, type LeisureStatus,
@@ -55,6 +56,20 @@ export function LeisurePage() {
         title="Lazer"
         description="Jogos, filmes, livros, lugares e coisas para experimentar. Descansar também faz parte de se organizar."
       />
+
+      <section className="card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)]">
+            <Gamepad2 className="h-4 w-4" aria-hidden="true" /> Pausa de dois minutos
+          </p>
+          <p className="mt-1 text-sm leading-6 text-[var(--text-muted)]">
+            Memória, reflexo e cálculo rodam no próprio aparelho, sem instalar nada. Os recordes ficam salvos.
+          </p>
+        </div>
+        <Link to="/jogos" className="btn-secondary shrink-0">
+          Jogar agora <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </section>
 
       {error && <p className="rounded-[12px] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{error}</p>}
 

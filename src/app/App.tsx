@@ -27,6 +27,7 @@ const GlowUpPage = lazy(() => import('@/pages/GlowUpPage').then((m) => ({ defaul
 const FixedBlocksPage = lazy(() => import('@/pages/FixedBlocksPage').then((m) => ({ default: m.FixedBlocksPage })));
 const FinancePage = lazy(() => import('@/pages/FinancePage').then((m) => ({ default: m.FinancePage })));
 const LearningPage = lazy(() => import('@/pages/LearningPage').then((m) => ({ default: m.LearningPage })));
+const PlayPage = lazy(() => import('@/pages/PlayPage').then((m) => ({ default: m.PlayPage })));
 const LeisurePage = lazy(() => import('@/pages/LeisurePage').then((m) => ({ default: m.LeisurePage })));
 const MusicPage = lazy(() => import('@/pages/MusicPage').then((m) => ({ default: m.MusicPage })));
 const JournalPage = lazy(() => import('@/pages/JournalPage').then((m) => ({ default: m.JournalPage })));
@@ -292,6 +293,7 @@ export function App() {
         <Route path="/financas" element={<FinancePage />} />
         <Route path="/desenvolvimento" element={<LearningPage />} />
         <Route path="/lazer" element={<LeisurePage />} />
+        <Route path="/jogos" element={<PlayPage />} />
         <Route path="/musica" element={<MusicPage />} />
         <Route path="/biblioteca" element={<LibraryPage />} />
         <Route path="/mapas" element={<MindMapsPage />} />

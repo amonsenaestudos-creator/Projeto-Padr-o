@@ -19,6 +19,7 @@ export const MOBILE_NAV_OPTIONS: MobileNavOption[] = [
   { key: '/flashcards', label: 'Flashcards' },
   { key: '/financas', label: 'Finanças' },
   { key: '/projetos', label: 'Projetos' },
+  { key: '/jogos', label: 'Jogos' },
   { key: '/musica', label: 'Música' },
   { key: '/biblioteca', label: 'Biblioteca' },
   { key: '/menu', label: 'Menu' },

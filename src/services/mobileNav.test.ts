@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_MOBILE_NAV, MOBILE_NAV_MAX, MOBILE_NAV_MIN, moveMobileNav, parseMobileNav, serializeMobileNav, toggleMobileNav,
+  DEFAULT_MOBILE_NAV, MOBILE_NAV_MAX, MOBILE_NAV_MIN, MOBILE_NAV_OPTIONS, moveMobileNav, parseMobileNav, serializeMobileNav, toggleMobileNav,
 } from './mobileNav';
+import { MENU_ITEMS } from '@/config/navItems';
 
 describe('barra inferior configurável', () => {
   it('usa o padrão quando não há nada salvo ou está quebrado', () => {
@@ -25,6 +26,13 @@ describe('barra inferior configurável', () => {
     const minimal = ['/', '/tarefas', '/agenda'];
     expect(toggleMobileNav(minimal, '/tarefas').error).toContain('pelo menos');
     expect(toggleMobileNav(minimal, '/menu').nav).toEqual(['/', '/tarefas', '/agenda', '/menu']);
+  });
+
+  it('todo atalho oferecido existe na navegação principal', () => {
+    const known = new Set([...MENU_ITEMS.map((item) => item.to), '/menu']);
+    for (const option of MOBILE_NAV_OPTIONS) {
+      expect(known.has(option.key)).toBe(true);
+    }
   });
 
   it('reordena e serializa', () => {

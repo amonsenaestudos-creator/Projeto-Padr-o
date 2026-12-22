@@ -6,7 +6,7 @@ import { EXCHANGE_FORMAT, EXCHANGE_VERSION } from './dataTransfer';
  * Usado no prompt que pede à IA um JSON completo com todas as áreas do app.
  */
 export const BACKUP_TABLE_DOCS: Record<string, string> = {
-  settings: 'key (PK), value (texto), updated_at, preferências: theme, accent_color, day_start, sleep_time, academic_min_grade, attendance_min_percent, user_name, workspace_name, assistant_name, ui_bg, ui_density, ui_style, greeting_tone, user_avatar, notifications_enabled, sound_enabled, vibration_enabled, auto_done_enabled, auto_done_after_minutes, life_mode, nav_hidden, nav_sections_collapsed, dash_layout, glowup_*',
+  settings: 'key (PK), value (texto), updated_at, preferências: theme, accent_color, day_start, sleep_time, academic_min_grade, attendance_min_percent, user_name, workspace_name, assistant_name, ui_bg, ui_density, ui_style, greeting_tone, user_avatar, notifications_enabled, sound_enabled, vibration_enabled, auto_done_enabled, auto_done_after_minutes, life_mode, nav_hidden, nav_sections_collapsed, dash_layout, home_style, game_records, glowup_*',
   routines: 'id, title, description, days_of_week (JSON [0..6], 0=domingo), color, active (0/1), created_at, updated_at',
   routine_activities: 'id, routine_id (FK routines), title, start_time (HH:mm), end_time (HH:mm), kind (focus|study|meal|exercise|rest|custom), notes, sort_order, created_at, updated_at',
   routine_logs: 'id, routine_id (FK), activity_id (FK routine_activities), date (AAAA-MM-DD), status (done|skipped|postponed), moved_to_time (HH:mm|null), created_at, updated_at, único por (activity_id, date)',
