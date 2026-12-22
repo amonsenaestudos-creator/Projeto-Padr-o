@@ -848,6 +848,9 @@ function BackupPanel() {
                     <span key={t} className="badge badge-neutral">{TABLE_LABEL[t]}: {parsed.counts[t]}</span>
                   ))}
                 </div>
+                <p className="mt-2 text-[11.5px] leading-5 text-[var(--text-muted)]">
+                  Arquivo de outra versão do app ou gerado por IA? Coluna renomeada e data faltando são ajustadas na hora. Só a linha que não der para aproveitar fica de fora, e o motivo aparece depois da restauração.
+                </p>
                 <div className="mt-4 border-t border-[var(--border)] pt-4">
                   {!confirming ? (
                     <button className="btn-danger" onClick={() => setConfirming(true)} disabled={busy !== null}>
@@ -888,12 +891,28 @@ function BackupPanel() {
 
         {restored && (
           <div className="callout callout-accent mt-4" role="status">
-            <p className="font-medium">Backup restaurado com sucesso</p>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">{restored.restoredRows} registro(s) recarregados. As telas já exibem os dados restaurados.</p>
+            <p className="font-medium">Backup restaurado</p>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
+              {restored.restoredRows} registro(s) recarregados. As telas já exibem os dados restaurados.
+              {restored.skipped.length > 0 ? ` ${restored.skipped.length} linha(s) do arquivo não entraram; o motivo está abaixo.` : ''}
+            </p>
             {restored.warnings.length > 0 && (
               <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-[var(--text-muted)]">
                 {restored.warnings.slice(0, 8).map((w, i) => <li key={i}>{w}</li>)}
               </ul>
+            )}
+            {restored.skipped.length > 0 && (
+              <div className="mt-2.5 rounded-[10px] border border-[var(--border)] bg-[var(--bg-elev)] px-3 py-2">
+                <p className="text-xs font-medium">Linhas ignoradas para não derrubar a restauração</p>
+                <ul className="mt-1 space-y-0.5 text-[11.5px] leading-5 text-[var(--text-muted)]">
+                  {restored.skipped.slice(0, 8).map((item, i) => (
+                    <li key={`${item.table}-${item.index}-${i}`}>
+                      {TABLE_LABEL[item.table as keyof typeof TABLE_LABEL] ?? item.table}, linha {item.index}: {item.reason}
+                    </li>
+                  ))}
+                  {restored.skipped.length > 8 && <li>e mais {restored.skipped.length - 8} linha(s).</li>}
+                </ul>
+              </div>
             )}
           </div>
         )}

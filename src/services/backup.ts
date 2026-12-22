@@ -235,14 +235,145 @@ export function parseBackup(input: string | unknown): ParsedBackup {
   };
 }
 
+export interface SkippedRow {
+  table: string;
+  /** Posição da linha no arquivo, começando em 1. */
+  index: number;
+  reason: string;
+}
+
 export interface RestoreResult {
   restoredRows: number;
   tables: Record<string, number>;
-  /** Colunas desconhecidas que foram descartadas para não quebrar o schema atual. */
+  /** Ajustes feitos para o arquivo caber no schema atual (coluna renomeada, data preenchida). */
   warnings: string[];
+  /** Linhas que não puderam entrar, com o motivo, em vez de derrubar a restauração inteira. */
+  skipped: SkippedRow[];
   /** Checagem referencial feita logo após a restauração. */
   integrityOk: boolean;
   orphanRefs: string[];
+}
+
+/* ------------------------- Preparo das linhas --------------------------- */
+
+export interface TableColumn {
+  name: string;
+  notNull: boolean;
+  /** Tem DEFAULT no schema: não precisa vir no arquivo. */
+  hasDefault: boolean;
+  primaryKey: boolean;
+}
+
+/**
+ * Nomes que mudaram entre versões (ou que a importação do ChatGPT inventou).
+ * O valor da coluna antiga é lido como se fosse a nova.
+ */
+export const COLUMN_ALIASES: Partial<Record<BackupTable, Record<string, string>>> = {
+  mind_maps: { title: 'name' },
+};
+
+export interface PreparedRows {
+  rows: Array<Record<string, unknown>>;
+  /** Ajustes aplicados, em texto pronto para a tela. */
+  adapted: string[];
+  skipped: Array<{ index: number; reason: string }>;
+}
+
+const TIMESTAMP_COLUMNS = new Set(['created_at', 'updated_at']);
+
+/**
+ * Deixa as linhas do arquivo no formato que o banco atual aceita.
+ *
+ * Existe porque backup gerado por versão antiga ou por IA costuma trazer coluna
+ * renomeada (`title` em vez de `name`) ou faltando (`updated_at`). Antes disso,
+ * uma única linha assim derrubava a restauração inteira e nada era carregado,
+ * mesmo com o arquivo sendo considerado válido.
+ */
+export function prepareBackupRows(
+  table: BackupTable,
+  rows: Array<Record<string, unknown>>,
+  columns: TableColumn[],
+  options: { exportedAt?: string | null; fallbackTimestamp?: string } = {},
+): PreparedRows {
+  const allowed = new Map(columns.map((column) => [column.name, column]));
+  const aliases = COLUMN_ALIASES[table] ?? {};
+  const required = columns.filter((column) => column.notNull && !column.hasDefault && !column.primaryKey);
+  const fallbackTimestamp = options.fallbackTimestamp ?? options.exportedAt ?? new Date().toISOString();
+  const unknownColumns = new Set<string>();
+  const filledTimestamps = new Set<string>();
+  const aliasUsed = new Set<string>();
+  const out: Array<Record<string, unknown>> = [];
+  const skipped: Array<{ index: number; reason: string }> = [];
+
+  rows.forEach((raw, position) => {
+    const index = position + 1;
+    const clean: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(raw)) {
+      if (!/^[a-z_][a-z0-9_]*$/i.test(key)) continue;
+      const target = allowed.has(key) ? key : aliases[key];
+      if (!target || !allowed.has(target)) {
+        unknownColumns.add(key);
+        continue;
+      }
+      if (target !== key) aliasUsed.add(`${key}→${target}`);
+      clean[target] = typeof value === 'boolean' ? (value ? 1 : 0) : value;
+    }
+    // "title" também serve para "name" mesmo em tabela sem alias declarado.
+    if (clean.name === undefined && typeof clean.title === 'string' && allowed.has('name')) {
+      clean.name = clean.title;
+      delete clean.title;
+      aliasUsed.add('title→name');
+    }
+
+    const timestamp = (column: string): string => {
+      const created = clean.created_at;
+      const updated = clean.updated_at;
+      if (column === 'created_at') {
+        if (typeof created === 'string' && created) return created;
+        if (typeof updated === 'string' && updated) return updated;
+      } else {
+        if (typeof updated === 'string' && updated) return updated;
+        if (typeof created === 'string' && created) return created;
+      }
+      return fallbackTimestamp;
+    };
+
+    for (const column of required) {
+      if (clean[column.name] !== undefined && clean[column.name] !== null) continue;
+      if (TIMESTAMP_COLUMNS.has(column.name)) {
+        clean[column.name] = timestamp(column.name);
+        filledTimestamps.add(column.name);
+      }
+    }
+
+    const missing = required.filter((column) => clean[column.name] === undefined || clean[column.name] === null);
+    if (missing.length > 0) {
+      skipped.push({
+        index,
+        reason: `faltou a coluna obrigatória ${missing.map((column) => `"${column.name}"`).join(', ')}`,
+      });
+      return;
+    }
+
+    const final: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(clean)) {
+      if (value === undefined) { final[key] = null; continue; }
+      if (typeof value === 'object' && value !== null) { final[key] = JSON.stringify(value); continue; }
+      final[key] = value;
+    }
+    if (Object.keys(final).length === 0) {
+      skipped.push({ index, reason: 'nenhuma coluna conhecida' });
+      return;
+    }
+    out.push(final);
+  });
+
+  const adapted: string[] = [];
+  if (aliasUsed.size > 0) adapted.push(`${table}: coluna renomeada lida como atual (${[...aliasUsed].join(', ')}).`);
+  if (filledTimestamps.size > 0) adapted.push(`${table}: ${[...filledTimestamps].join(' e ')} preenchido(s) a partir da data do próprio registro.`);
+  if (unknownColumns.size > 0) adapted.push(`${table}: coluna(s) desconhecida(s) ignorada(s): ${[...unknownColumns].join(', ')}.`);
+  if (skipped.length > 0) adapted.push(`${table}: ${skipped.length} linha(s) não puderam ser restauradas.`);
+  return { rows: out, adapted, skipped };
 }
 
 /**
@@ -254,20 +385,24 @@ export async function restoreBackup(parsed: ParsedBackup): Promise<RestoreResult
   if (!parsed.ok) throw new Error('Backup inválido.');
   const ops: DbOperation[] = [];
   const warnings: string[] = [];
+  const skipped: SkippedRow[] = [];
   for (const table of DELETE_ORDER) ops.push({ sql: `DELETE FROM ${table}` });
   for (const table of INSERT_ORDER) {
     const rows = parsed.tables[table];
     if (!rows || rows.length === 0) continue;
-    const info = await db.query<{ name: string }>(`PRAGMA table_info(${table})`);
-    const allowed = new Set(info.map((c) => String(c.name)));
-    if (allowed.size === 0) throw new Error(`Tabela "${table}" não existe neste banco.`);
-    const dropped = new Set<string>();
-    for (const row of rows) {
-      const cols = Object.keys(row).filter((c) => {
-        if (allowed.has(c)) return true;
-        dropped.add(c);
-        return false;
-      });
+    const info = await db.query<{ name: string; notnull: number; dflt_value: string | null; pk: number }>(`PRAGMA table_info(${table})`);
+    if (info.length === 0) throw new Error(`Tabela "${table}" não existe neste banco.`);
+    const columns: TableColumn[] = info.map((column) => ({
+      name: String(column.name),
+      notNull: Number(column.notnull) === 1,
+      hasDefault: column.dflt_value !== null && column.dflt_value !== undefined,
+      primaryKey: Number(column.pk) > 0,
+    }));
+    const prepared = prepareBackupRows(table, rows, columns, { exportedAt: parsed.exportedAt });
+    warnings.push(...prepared.adapted);
+    for (const item of prepared.skipped) skipped.push({ table, index: item.index, reason: item.reason });
+    for (const row of prepared.rows) {
+      const cols = Object.keys(row);
       if (cols.length === 0) continue;
       ops.push({
         sql: `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
@@ -280,19 +415,25 @@ export async function restoreBackup(parsed: ParsedBackup): Promise<RestoreResult
         }),
       });
     }
-    if (dropped.size > 0) {
-      warnings.push(`${table}: coluna(s) desconhecida(s) ignorada(s): ${[...dropped].join(', ')}.`);
-    }
   }
-  await db.batch(ops);
+  try {
+    await db.batch(ops);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new Error(`A restauração foi interrompida e nada foi alterado (${detail}). Se o arquivo veio de outra versão do app, exporte de novo no aparelho de origem ou use Importar do ChatGPT.`);
+  }
   const tables: Record<string, number> = {};
-  let total = 0;
-  for (const [k, v] of Object.entries(parsed.counts)) { tables[k] = v; total += v; }
+  for (const [table, count] of Object.entries(parsed.counts)) {
+    const restored = skipped.filter((item) => item.table === table).length;
+    tables[table] = Math.max(0, count - restored);
+  }
+  const total = Object.values(tables).reduce((sum, value) => sum + value, 0);
   const integrity = await checkIntegrity();
   return {
     restoredRows: total,
     tables,
     warnings,
+    skipped,
     integrityOk: integrity.ok,
     orphanRefs: integrity.orphanRefs,
   };
