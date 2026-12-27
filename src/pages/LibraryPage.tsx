@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   BookOpen, Check, Download, ExternalLink, FileDown, FileText, FolderOpen, Image as ImageIcon, Link2, Loader2, Pencil, Plus, Search,
@@ -12,12 +12,12 @@ import {
 import { downloadTextFile } from '@/services/dataTransfer';
 import { ImageEditor } from '@/features/library/ImageEditor';
 import {
-  LIBRARY_KIND_PT, LINK_TARGET_PT, addLink, createLibraryItem, deleteLibraryItem, downloadLibraryFile, listFolders,
+  LIBRARY_KIND_PT, LINK_TARGET_PT, addLink, createLibraryItem, deleteLibraryItem, downloadLibraryFile, listAllLinks, listFolders,
   listLibrary, listLinks, normalizeTags, openLibraryFile, removeLink, toggleLibraryFavorite, updateLibraryItem,
   type ItemLink, type LibraryItem, type LibraryKind, type LibraryLinkTarget,
 } from '@/services/library';
 import { loadLinkCandidates } from '@/services/links';
-import { MAX_FILE_BYTES, MAX_TOTAL_BYTES, fileUsage, putFile } from '@/services/fileStore';
+import { MAX_FILE_BYTES, MAX_TOTAL_BYTES, fileUsage, getFile, objectUrl, putFile } from '@/services/fileStore';
 import { formatBytes } from '@/utils/bytes';
 import { cn, todayISO } from '@/utils/date';
 
@@ -64,6 +64,16 @@ export function LibraryPage() {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [confirmDelete, setConfirmDelete] = useState<LibraryItem | null>(null);
 
+  /* --------------------- trilho de pastas e quick drop ------------------ */
+  const [linkCounts, setLinkCounts] = useState<Record<string, number>>({});
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const [dragging, setDragging] = useState(false);
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [renamingFolder, setRenamingFolder] = useState<string | null>(null);
+  const [folderDraft, setFolderDraft] = useState('');
+  const [folderToClear, setFolderToClear] = useState<string | null>(null);
+  const quickInputRef = useRef<HTMLInputElement | null>(null);
+
   /* ------------------------- operações em lote ------------------------- */
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -87,6 +97,41 @@ export function LibraryPage() {
   }, []);
 
   useEffect(() => { void reload(); }, [reload]);
+
+  useEffect(() => {
+    let alive = true;
+    void listAllLinks().then((links) => {
+      if (!alive) return;
+      const counts: Record<string, number> = {};
+      for (const link of links) counts[link.itemId] = (counts[link.itemId] ?? 0) + 1;
+      setLinkCounts(counts);
+    }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [items]);
+
+  // Miniaturas só para imagens: o blob grande nunca vai para o banco.
+  useEffect(() => {
+    let alive = true;
+    const urls: string[] = [];
+    const images = items.filter((item) => item.kind === 'image' && item.fileKey);
+    void (async () => {
+      const next: Record<string, string> = {};
+      for (const item of images) {
+        try {
+          const blob = item.fileKey ? await getFile(item.fileKey) : null;
+          if (!blob) continue;
+          const url = objectUrl(blob);
+          urls.push(url);
+          next[item.id] = url;
+        } catch { /* miniatura é enfeite: falhou, fica o ícone */ }
+      }
+      if (alive) setThumbs(next);
+    })();
+    return () => {
+      alive = false;
+      for (const url of urls) URL.revokeObjectURL(url);
+    };
+  }, [items]);
 
   useEffect(() => {
     if (!detail) return;
@@ -191,6 +236,77 @@ export function LibraryPage() {
       text: `Arquivo “${format === 'json' ? bundle.filenameJson : bundle.filenameMarkdown}” baixado com ${bundle.count} item(ns). ${format === 'json' ? 'O índice não inclui os bytes dos arquivos.' : 'O Markdown traz título, metadados e texto de cada item.'}`,
     });
   };
+
+  /* ---------------------- pastas: criar, mover, limpar ------------------ */
+
+  const quickAdd = async (files: FileList | File[] | null) => {
+    const list = files ? Array.from(files) : [];
+    if (list.length === 0) return;
+    setQuickBusy(true); setError(null); setFeedback(null);
+    const problems: string[] = [];
+    let added = 0;
+    for (const file of list) {
+      try {
+        const stored = await putFile(file);
+        await createLibraryItem({
+          title: file.name.replace(/\.[^.]+$/, '').slice(0, 160) || file.name,
+          kind: 'file',
+          file: stored,
+          folder: folder === 'all' ? '' : folder,
+        });
+        added += 1;
+      } catch (err) {
+        problems.push(`${file.name}: ${err instanceof Error ? err.message : 'não entrou'}`);
+      }
+    }
+    await reload();
+    if (added > 0) setFeedback(`${added} ${added === 1 ? 'arquivo entrou' : 'arquivos entraram'} na biblioteca${folder !== 'all' ? ` em ${folder}` : ''}.`);
+    if (problems.length > 0) setError(`Não entraram: ${problems.join(' · ')}`);
+    setQuickBusy(false);
+  };
+
+  const startRenameFolder = (name: string) => {
+    setRenamingFolder(name);
+    setFolderDraft(name);
+    setError(null);
+  };
+
+  const applyRenameFolder = async (from: string) => {
+    const next = folderDraft.trim().slice(0, 60);
+    if (!next || next === from) { setRenamingFolder(null); return; }
+    const targets = items.filter((item) => item.folder === from);
+    try {
+      for (const item of targets) await updateLibraryItem(item.id, { folder: next });
+      if (folder === from) setFolder(next);
+      setRenamingFolder(null);
+      setFeedback(`Pasta “${from}” agora é “${next}” em ${targets.length} item(ns).`);
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível renomear a pasta.');
+    }
+  };
+
+  const clearFolderItems = async (name: string) => {
+    const targets = items.filter((item) => item.folder === name);
+    setFolderToClear(null);
+    try {
+      for (const item of targets) await updateLibraryItem(item.id, { folder: '' });
+      if (folder === name) setFolder('all');
+      setFeedback(`Pasta “${name}” removida: ${targets.length} item(ns) continuam na biblioteca sem pasta.`);
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível limpar a pasta.');
+    }
+  };
+
+  const folderCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const item of items) {
+      const key = item.folder || 'Sem pasta';
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return counts;
+  }, [items]);
 
   const runBatchDelete = async () => {
     setBatchConfirmDelete(false);
@@ -313,104 +429,240 @@ export function LibraryPage() {
       {error && <p className="rounded-[12px] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{error}</p>}
       {feedback && <p className="text-sm text-[var(--ok)]" role="status">{feedback}</p>}
 
-      <section className="card flex flex-wrap items-center gap-2 p-3">
-        <div className="relative min-w-[220px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-soft)]" aria-hidden="true" />
-          <input className="input !pl-9" placeholder="Buscar por título, etiqueta, texto…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar na biblioteca" />
-        </div>
-        <select className="input !w-auto" value={kind} onChange={(e) => setKind(e.target.value as 'all' | LibraryKind)} aria-label="Tipo">
-          <option value="all">Todos os tipos</option>
-          {KINDS.map((item) => <option key={item} value={item}>{LIBRARY_KIND_PT[item]}</option>)}
-        </select>
-        <select className="input !w-auto" value={folder} onChange={(e) => setFolder(e.target.value)} aria-label="Pasta">
-          <option value="all">Todas as pastas</option>
-          {folders.map((name) => <option key={name} value={name}>{name}</option>)}
-        </select>
-        <button className={cn('chip !min-h-9 !px-3 !text-xs', onlyFavorites && 'chip-active')} aria-pressed={onlyFavorites} onClick={() => setOnlyFavorites((v) => !v)}>
-          <Star className={cn('h-3.5 w-3.5', onlyFavorites && 'fill-current')} aria-hidden="true" /> Favoritos
-        </button>
-      </section>
+      <div className="library-layout">
+        <aside className="media-rail" aria-label="Pastas e envio rápido">
+          <div className="media-rail-head">
+            <p className="section-title">Pastas</p>
+            <button className="icon-btn !h-7 !w-7" onClick={() => setAddOpen(true)} aria-label="Novo item na biblioteca" title="Novo item">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
 
-      {loading ? (
-        <p className="flex items-center gap-2 text-sm text-[var(--text-muted)]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Carregando biblioteca…</p>
-      ) : filtered.length === 0 ? (
-        <div className="empty-state">
-          <FolderOpen className="h-5 w-5" aria-hidden="true" />
-          <p className="font-medium text-[var(--text)]">{items.length === 0 ? 'Sua biblioteca está vazia' : 'Nada neste filtro'}</p>
-          <p className="max-w-md text-sm text-[var(--text-muted)]">
-            {items.length === 0
-              ? 'Guarde PDFs, fotos, links e anotações. Arquivos ficam neste aparelho (até 25 MB cada, 200 MB no total).'
-              : 'Troque o filtro ou limpe a busca.'}
-          </p>
-        </div>
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((item) => {
-            const Icon = KIND_ICON[item.kind];
-            return (
-              <div key={item.id} className="flex items-start gap-2">
-                {selecting && (
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={selected.has(item.id)}
-                    aria-label={`Selecionar item ${item.title}`}
-                    className="batch-check"
-                    onClick={(e) => toggleSelect(item.id, e.shiftKey)}
+          <div
+            className={cn('media-drop', dragging && 'media-drop-active')}
+            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => { e.preventDefault(); setDragging(false); void quickAdd(e.dataTransfer.files); }}
+          >
+            <span className="media-drop-icon" aria-hidden="true"><Upload className="h-4 w-4" /></span>
+            <p className="media-drop-title">{quickBusy ? 'Guardando…' : 'Solte arquivos aqui'}</p>
+            <p className="media-drop-hint">
+              {folder === 'all' ? 'Entram como arquivo, imagem ou PDF.' : `Entram na pasta ${folder}.`}
+            </p>
+            <button type="button" className="btn-secondary !min-h-7 !px-2.5 !text-[11px]" onClick={() => quickInputRef.current?.click()} disabled={quickBusy}>
+              Escolher do aparelho
+            </button>
+            <input
+              ref={quickInputRef}
+              type="file"
+              multiple
+              className="sr-only"
+              aria-label="Enviar arquivos para a biblioteca"
+              onChange={(e) => { void quickAdd(e.target.files); e.target.value = ''; }}
+            />
+          </div>
+
+          <ul className="media-folders">
+            <li>
+              <div className={cn('media-folder', folder === 'all' && 'media-folder-active')}>
+                <button type="button" className="media-folder-main" onClick={() => setFolder('all')} aria-pressed={folder === 'all'}>
+                  <FolderOpen className="h-4 w-4" aria-hidden="true" />
+                  <span className="truncate">Todas as mídias</span>
+                  <span className="media-folder-count">{items.length}</span>
+                </button>
+              </div>
+            </li>
+            {folders.map((name) => (
+              <li key={name}>
+                {renamingFolder === name ? (
+                  <form
+                    className="flex items-center gap-1 rounded-[10px] bg-[var(--bg-muted)] px-1.5 py-1"
+                    onSubmit={(e) => { e.preventDefault(); void applyRenameFolder(name); }}
                   >
-                    {selected.has(item.id) && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />}
-                  </button>
-                )}
-              <article className={cn('card flex min-w-0 flex-1 flex-col p-4', selecting && selected.has(item.id) && 'border-[color-mix(in_srgb,var(--accent)_40%,var(--border))]')}>
-                <div className="flex items-start justify-between gap-2">
-                  <button type="button" className="flex min-w-0 items-start gap-2 text-left" onClick={() => (selecting ? toggleSelect(item.id, false) : openDetail(item))}>
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
-                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    <input
+                      autoFocus
+                      className="input !min-h-7 !py-0.5 !text-[12px]"
+                      value={folderDraft}
+                      maxLength={60}
+                      aria-label={`Novo nome da pasta ${name}`}
+                      onChange={(e) => setFolderDraft(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Escape') setRenamingFolder(null); }}
+                    />
+                    <button type="submit" className="icon-btn !h-7 !w-7" aria-label="Salvar nome da pasta"><Check className="h-3.5 w-3.5" aria-hidden="true" /></button>
+                    <button type="button" className="icon-btn !h-7 !w-7" aria-label="Cancelar renomear pasta" onClick={() => setRenamingFolder(null)}><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
+                  </form>
+                ) : (
+                  <div className={cn('media-folder', folder === name && 'media-folder-active')}>
+                    <button type="button" className="media-folder-main" onClick={() => setFolder(name)} aria-pressed={folder === name}>
+                      <FolderOpen className="h-4 w-4" aria-hidden="true" />
+                      <span className="truncate">{name}</span>
+                      <span className="media-folder-count">{folderCounts[name] ?? 0}</span>
+                    </button>
+                    <span className="media-folder-actions">
+                      <button className="icon-btn !h-7 !w-7" onClick={() => startRenameFolder(name)} aria-label={`Renomear pasta ${name}`} title="Renomear pasta">
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button className="icon-btn !h-7 !w-7 text-[var(--danger)]" onClick={() => setFolderToClear(name)} aria-label={`Remover pasta ${name}`} title="Tirar a pasta dos itens">
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
                     </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-[13.5px] font-medium">{item.title}</span>
-                      <span className="block truncate text-[11.5px] text-[var(--text-muted)]">
-                        {LIBRARY_KIND_PT[item.kind]}{item.folder ? ` · ${item.folder}` : ''}{item.fileSize ? ` · ${formatBytes(item.fileSize)}` : ''}
-                      </span>
-                    </span>
-                  </button>
-                  <button className="icon-btn !h-8 !w-8" onClick={() => void toggleLibraryFavorite(item.id).then(reload)} aria-label={item.favorite ? 'Remover dos favoritos' : 'Favoritar'}>
-                    <Star className={cn('h-4 w-4', item.favorite ? 'fill-[var(--accent)] text-[var(--accent)]' : 'text-[var(--text-soft)]')} aria-hidden="true" />
-                  </button>
-                </div>
-                {item.description && <p className="mt-2 line-clamp-2 text-[12px] leading-5 text-[var(--text-muted)]">{item.description}</p>}
-                {item.tags.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {item.tags.slice(0, 4).map((tag) => <span key={tag} className="badge badge-neutral !text-[10px]">{tag}</span>)}
                   </div>
                 )}
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  {item.kind === 'link' && item.url && (
-                    <a className="btn-secondary !min-h-8 !px-2.5 !text-[11.5px]" href={item.url} target="_blank" rel="noreferrer">
-                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> Abrir
-                    </a>
-                  )}
-                  {(item.kind === 'file' || item.kind === 'pdf' || item.kind === 'image') && (
-                    <>
-                      <button className="btn-secondary !min-h-8 !px-2.5 !text-[11.5px]" onClick={() => void openFile(item)}>Visualizar</button>
-                      {item.kind === 'image' && item.fileKey && (
-                        <button className="btn-secondary !min-h-8 !px-2.5 !text-[11.5px]" onClick={() => setEditorItem(item)}>
-                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Editar imagem
-                        </button>
-                      )}
-                      <button className="btn-ghost !min-h-8 !px-2.5 !text-[11.5px]" onClick={() => void downloadLibraryFile(item)}><Download className="h-3.5 w-3.5" aria-hidden="true" /> Baixar</button>
-                    </>
-                  )}
-                  <button className="btn-ghost !min-h-8 !px-2.5 !text-[11.5px]" onClick={() => void share(item)}><Share2 className="h-3.5 w-3.5" aria-hidden="true" /> Compartilhar</button>
-                  <button className="icon-btn ml-auto !h-8 !w-8 text-[var(--danger)]" onClick={() => setConfirmDelete(item)} aria-label={`Excluir ${item.title}`}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
+              </li>
+            ))}
+            {folderCounts['Sem pasta'] ? (
+              <li>
+                <div className={cn('media-folder', folder === '' && 'media-folder-active')}>
+                  <button type="button" className="media-folder-main" onClick={() => setFolder('')} aria-pressed={folder === ''}>
+                    <FolderOpen className="h-4 w-4" aria-hidden="true" />
+                    <span className="truncate">Sem pasta</span>
+                    <span className="media-folder-count">{folderCounts['Sem pasta']}</span>
+                  </button>
                 </div>
-              </article>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              </li>
+            ) : null}
+          </ul>
 
+          <div className="media-rail-foot">
+            <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+              <span>Neste aparelho</span>
+              <strong className="font-medium text-[var(--text)]">{trimmedBytes(usage.bytes)}</strong>
+            </div>
+            <div className="progress mt-1.5 !h-1.5">
+              <span style={{ width: `${Math.min(100, Math.round((usage.bytes / MAX_TOTAL_BYTES) * 100))}%` }} />
+            </div>
+            <p className="mt-1.5 text-[10.5px] leading-4 text-[var(--text-soft)]">
+              {usage.count} arquivo(s) · limite {formatBytes(MAX_TOTAL_BYTES)} · nada sai do aparelho
+            </p>
+          </div>
+        </aside>
+
+        <div className="min-w-0 space-y-3">
+          <div className="media-toolbar">
+            <div className="min-w-0">
+              <p className="section-title">Biblioteca</p>
+              <h2 className="media-toolbar-title truncate">{folder === 'all' ? 'Arquivos e mídia' : folder || 'Sem pasta'}</h2>
+            </div>
+            <div className="media-toolbar-actions">
+              <div className="relative min-w-[180px] flex-1 sm:min-w-[240px]">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-soft)]" aria-hidden="true" />
+                <input className="input !pl-9" placeholder="Buscar mídia" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar na biblioteca" />
+              </div>
+              <select className="input !w-auto" value={kind} onChange={(e) => setKind(e.target.value as 'all' | LibraryKind)} aria-label="Tipo">
+                <option value="all">Todos os tipos</option>
+                {KINDS.map((item) => <option key={item} value={item}>{LIBRARY_KIND_PT[item]}</option>)}
+              </select>
+              <button className={cn('chip !min-h-9 !px-3 !text-xs', onlyFavorites && 'chip-active')} aria-pressed={onlyFavorites} onClick={() => setOnlyFavorites((v) => !v)}>
+                <Star className={cn('h-3.5 w-3.5', onlyFavorites && 'fill-current')} aria-hidden="true" /> Favoritos
+              </button>
+              <span className="text-[11.5px] text-[var(--text-soft)]">{filtered.length} {filtered.length === 1 ? 'item' : 'itens'}</span>
+            </div>
+          </div>
+
+          {loading ? (
+            <p className="flex items-center gap-2 text-sm text-[var(--text-muted)]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Carregando biblioteca…</p>
+          ) : filtered.length === 0 ? (
+            <div className="empty-state">
+              <FolderOpen className="h-5 w-5" aria-hidden="true" />
+              <p className="font-medium text-[var(--text)]">{items.length === 0 ? 'Sua biblioteca está vazia' : 'Nada neste filtro'}</p>
+              <p className="max-w-md text-sm text-[var(--text-muted)]">
+                {items.length === 0
+                  ? 'Arraste um arquivo para o painel de pastas ou use “Novo item”. PDFs, fotos, links e anotações ficam neste aparelho.'
+                  : 'Troque o filtro, escolha outra pasta ou limpe a busca.'}
+              </p>
+            </div>
+          ) : (
+            <div className="media-grid">
+              {filtered.map((item) => {
+                const Icon = KIND_ICON[item.kind];
+                const thumb = thumbs[item.id];
+                const used = linkCounts[item.id] ?? 0;
+                return (
+                  <article key={item.id} className={cn('media-tile', selecting && selected.has(item.id) && 'media-tile-selected')}>
+                    <button
+                      type="button"
+                      className="media-thumb"
+                      onClick={() => (selecting ? toggleSelect(item.id, false) : openDetail(item))}
+                      aria-label={`Abrir ${item.title}`}
+                    >
+                      {thumb
+                        ? <img src={thumb} alt="" loading="lazy" />
+                        : <span className="media-thumb-fallback"><Icon className="h-7 w-7" aria-hidden="true" /></span>}
+                      <span className="media-kind">{LIBRARY_KIND_PT[item.kind]}</span>
+                      {item.favorite && <span className="media-star" aria-label="Favorito"><Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" /></span>}
+                    </button>
+                    <div className="media-tile-body">
+                      <button type="button" className="media-title" onClick={() => (selecting ? toggleSelect(item.id, false) : openDetail(item))}>
+                        {item.title}
+                      </button>
+                      <p className="media-meta">
+                        <span className="truncate">{item.folder || 'Sem pasta'}</span>
+                        {item.fileSize != null && <span>· {formatBytes(item.fileSize)}</span>}
+                        {used > 0 && <span>· usado {used}x</span>}
+                      </p>
+                      {item.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {item.tags.slice(0, 3).map((tag) => <span key={tag} className="badge badge-neutral !px-1.5 !text-[9.5px]">{tag}</span>)}
+                        </div>
+                      )}
+                      <div className="media-tile-actions">
+                        {selecting ? (
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={selected.has(item.id)}
+                            aria-label={`Selecionar item ${item.title}`}
+                            className="batch-check !static !opacity-100"
+                            onClick={(e) => toggleSelect(item.id, e.shiftKey)}
+                          >
+                            {selected.has(item.id) && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />}
+                          </button>
+                        ) : (
+                          <>
+                            {item.kind === 'link' && item.url ? (
+                              <a className="icon-btn !h-7 !w-7" href={item.url} target="_blank" rel="noreferrer" aria-label={`Abrir ${item.title} no navegador`} title="Abrir link">
+                                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                              </a>
+                            ) : (
+                              <button className="icon-btn !h-7 !w-7" onClick={() => void openFile(item)} aria-label={`Visualizar ${item.title}`} title="Visualizar">
+                                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            )}
+                            {item.kind === 'image' && item.fileKey && (
+                              <button className="icon-btn !h-7 !w-7" onClick={() => setEditorItem(item)} aria-label={`Editar imagem ${item.title}`} title="Editar imagem">
+                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            )}
+                            <button className="icon-btn !h-7 !w-7" onClick={() => void toggleLibraryFavorite(item.id).then(reload)} aria-label={item.favorite ? `Remover ${item.title} dos favoritos` : `Favoritar ${item.title}`} title="Favorito">
+                              <Star className={cn('h-3.5 w-3.5', item.favorite ? 'fill-[var(--accent)] text-[var(--accent)]' : 'text-[var(--text-soft)]')} aria-hidden="true" />
+                            </button>
+                            <button className="icon-btn !h-7 !w-7" onClick={() => void share(item)} aria-label={`Compartilhar ${item.title}`} title="Compartilhar">
+                              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                            <button className="icon-btn !h-7 !w-7 text-[var(--danger)]" onClick={() => setConfirmDelete(item)} aria-label={`Excluir ${item.title}`} title="Excluir">
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={folderToClear !== null}
+        tone="danger"
+        title={`Remover a pasta “${folderToClear ?? ''}”?`}
+        description="Os itens continuam na biblioteca, apenas deixam de ter pasta. Arquivos, links e vínculos não são apagados."
+        confirmLabel="Tirar a pasta"
+        onCancel={() => setFolderToClear(null)}
+        onConfirm={() => { if (folderToClear !== null) void clearFolderItems(folderToClear); }}
+      />
       {selecting && (
         <BatchBar
           count={selected.size}

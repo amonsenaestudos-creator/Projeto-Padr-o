@@ -8,6 +8,7 @@ import {
 } from '@/services/exerciseLogs';
 import { updateExercise } from '@/services/workouts';
 import { useWorkoutStore } from '@/stores/workoutStore';
+import { LoadChart } from './LoadChart';
 
 /**
  * Progressão de treino: mostra o último registro e o recorde de cada exercício e
@@ -114,9 +115,12 @@ export function ExerciseProgress({ workout }: { workout: WorkoutWithExercises })
   return (
     <div className="mt-4 rounded-[16px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-sm font-medium">
-          <TrendingUp className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" /> Progressão
-        </p>
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-sm font-medium">
+            <TrendingUp className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" /> Progressão
+          </p>
+          <p className="mt-0.5 text-[11px] text-[var(--text-soft)]">Carga registrada por exercício, sem meta inventada.</p>
+        </div>
         <button className="btn-secondary !min-h-8 text-xs" onClick={openForm} disabled={workout.exercises.length === 0}>
           Registrar cargas de hoje
         </button>
@@ -134,17 +138,35 @@ export function ExerciseProgress({ workout }: { workout: WorkoutWithExercises })
             const confirming = confirmProgressionId === ex.id;
             const nextWeight = suggestion.suggestedWeight;
             return (
-              <li key={ex.id} className="rounded-[12px] border border-[var(--border)] bg-[var(--bg-muted)] px-3 py-2">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-                  <span className="text-xs font-medium">{ex.name}</span>
-                  <span className="text-[11px] text-[var(--text-muted)] tabular">
-                    {last
-                      ? `${last.date === todayISO() ? 'hoje' : formatDateBR(last.date)} · ${last.sets ?? '—'}×${last.reps || '—'}${last.weight != null ? ` · ${last.weight.toLocaleString('pt-BR')} kg` : ''}`
-                      : 'sem registro'}
-                    {pr != null && <span className="ml-1.5 text-[var(--accent)]">PR {pr.toLocaleString('pt-BR')} kg</span>}
-                  </span>
+              <li key={ex.id} className="rounded-[14px] border border-[var(--border)] bg-[var(--bg-muted)] p-3">
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,190px)] sm:items-start">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-semibold">{ex.name}</p>
+                        <p className="mt-0.5 text-[11px] text-[var(--text-soft)]">
+                          {ex.muscleGroup || 'Grupo livre'} · ficha {ex.setsCount} × {ex.reps || 'livre'}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[18px] font-semibold leading-none tabular">
+                          {last?.weight != null ? `${last.weight.toLocaleString('pt-BR')} kg` : '—'}
+                        </p>
+                        <p className="mt-1 text-[10.5px] text-[var(--text-soft)]">
+                          {last ? (last.date === todayISO() ? 'hoje' : formatDateBR(last.date)) : 'sem registro'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {pr != null && <span className="chip px-2 py-0 text-[10px]">Recorde {pr.toLocaleString('pt-BR')} kg</span>}
+                      <span className="chip px-2 py-0 text-[10px]">
+                        {last ? `${last.sets ?? '—'} séries × ${last.reps || '—'}` : 'sem série registrada'}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-[11px] leading-4 text-[var(--text-soft)]">{progressionHint(ex, last)}</p>
+                  </div>
+                  <LoadChart logs={logs} exerciseName={ex.name} />
                 </div>
-                <p className="mt-0.5 text-[11px] leading-4 text-[var(--text-soft)]">{progressionHint(ex, last)}</p>
                 {suggestion.kind === 'increase' && nextWeight != null && (
                   confirming ? (
                     <div className="mt-2 flex flex-wrap items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--bg-elev)] px-2.5 py-2 text-[11px]">
