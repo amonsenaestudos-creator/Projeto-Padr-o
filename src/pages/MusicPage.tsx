@@ -10,6 +10,7 @@ import {
   type FavoriteTrack, type MusicContext, type MusicPlaylist, type MusicTrack, type PlayedTrack,
 } from '@/services/music';
 import { FocusTimer } from '@/components/FocusTimer';
+import { Artwork, artGradient } from '@/features/media/Artwork';
 import { deletePhoto, getPhotoUrl, savePhoto } from '@/services/photoStore';
 import { copyToClipboard } from '@/utils/clipboard';
 import { cn } from '@/utils/date';
@@ -394,17 +395,12 @@ export function MusicPage() {
                       onClick={() => { setSelectedId(playlist.id); setQuery(''); setOnlyFavorites(false); setCopyState('idle'); }}
                       aria-pressed={active}
                       className={cn(
-                        'flex w-full items-center gap-3 rounded-[13px] border px-3 py-2.5 text-left transition-colors',
+                        'flex w-full items-center gap-2.5 rounded-[13px] border px-2.5 py-2 text-left transition-colors',
                         active ? 'border-[var(--accent)] bg-[var(--accent-muted)]' : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)]',
                       )}
                     >
-                      {coverUrls[playlist.id] ? (
-                        <img src={coverUrls[playlist.id]} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover" loading="lazy" />
-                      ) : (
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
-                          <Headphones className="h-4 w-4" aria-hidden="true" />
-                        </span>
-                      )}
+                      <Artwork seed={playlist.name} src={coverUrls[playlist.id] ?? null} size={44} radius={11} />
+                      {active && <span className="music-eq" aria-hidden="true"><i /><i /><i /></span>}
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{playlist.name}</span>
                         <span className="block truncate text-[11.5px] text-[var(--text-muted)]">
@@ -431,8 +427,9 @@ export function MusicPage() {
                 <ul className="mt-2 space-y-1.5">
                   {favorites.map((track) => (
                     <li key={track.id} className="flex items-center gap-2 rounded-[11px] border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-2">
+                      <Artwork seed={track.title} size={32} radius={9} showInitials={false} />
                       <button
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] disabled:opacity-40"
+                        className="music-play-round !h-8 !w-8"
                         onClick={() => playTrack(track, track.playlistName)}
                         disabled={!safeExternalUrl(track.url)}
                         aria-label={`Tocar ${track.title}`}
@@ -464,26 +461,25 @@ export function MusicPage() {
           ) : (
             <>
               <section className="card overflow-hidden p-0">
-                <div className="music-playlist-head">
-                  {coverUrls[selected.id] ? (
-                    <img src={coverUrls[selected.id]} alt="" className="h-[68px] w-[68px] shrink-0 rounded-[14px] object-cover shadow-[var(--shadow)]" />
-                  ) : (
-                    <span className="music-cover-fallback" aria-hidden="true"><Disc3 className="h-7 w-7" /></span>
-                  )}
+                <div className="music-hero" style={{ backgroundImage: artGradient(selected.name) }}>
+                  <Artwork seed={selected.name} src={coverUrls[selected.id] ?? null} size={88} radius={16} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="badge badge-neutral">{contextLabel(selected.context)}</span>
                       {selected.workoutUse && <span className="badge badge-info">De treino</span>}
                     </div>
-                    <h2 className="mt-1.5 text-lg font-semibold leading-6">{selected.name}</h2>
+                    <h2 className="music-hero-title mt-1">{selected.name}</h2>
+                    <p className="music-hero-sub mt-0.5">
+                      {contextLabel(selected.context)} · {selected.trackCount} faixa{selected.trackCount === 1 ? '' : 's'}
+                    </p>
                     {selected.description
-                      ? <p className="mt-1 max-w-[60ch] text-[12.5px] leading-5 text-[var(--text-muted)]">{selected.description}</p>
-                      : <p className="mt-1 text-[11.5px] text-[var(--text-soft)]">Playlist deste aparelho · o player oficial abre ao tocar.</p>}
+                      ? <p className="music-hero-desc mt-1.5">{selected.description}</p>
+                      : <p className="music-hero-desc mt-1.5">Playlist deste aparelho. O player oficial abre ao tocar.</p>}
                   </div>
                   <div className="flex shrink-0 flex-wrap justify-end gap-1.5 self-start">
                     <button
                       type="button"
-                      className={cn('btn-secondary !min-h-8 !px-2.5 !text-[11.5px]', selected.workoutUse && '!border-[var(--accent)] !text-[var(--accent)]')}
+                      className={cn('music-hero-btn', selected.workoutUse && '!border-white/60')}
                       aria-pressed={Boolean(selected.workoutUse)}
                       disabled={busy}
                       onClick={() => void toggleWorkoutUse(selected)}
@@ -531,24 +527,53 @@ export function MusicPage() {
               </section>
 
               {playing && (
-                <section className="card overflow-hidden p-0" aria-label="Tocando agora">
-                  <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="music-eq" aria-hidden="true"><i /><i /><i /></span>
-                      <div className="min-w-0">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">Tocando agora</p>
-                        <p className="truncate text-sm font-medium">{playing.title}</p>
-                        <p className="truncate text-[11.5px] text-[var(--text-muted)]">
-                          {playing.artist || MUSIC_SOURCE_PT[playing.source]}
-                        </p>
-                      </div>
-                    </div>
-                    <button className="btn-secondary !min-h-8 !px-3 !text-xs" onClick={() => setPlaying(null)}>
-                      <Pause className="h-3.5 w-3.5" aria-hidden="true" /> Fechar player
+                <section
+                  className="music-now"
+                  aria-label="Tocando agora"
+                  style={{ backgroundImage: artGradient(playing.title) }}
+                >
+                  <Artwork
+                    className="music-now-art"
+                    seed={playing.title}
+                    size={168}
+                    radius="50%"
+                    showInitials
+                  />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/70">Tocando agora</p>
+                    <p className="music-now-title mt-1 break-words">{playing.title}</p>
+                    <p className="music-now-sub mt-1 break-words">
+                      {playing.artist || MUSIC_SOURCE_PT[playing.source]}
+                      {' · '}{MUSIC_SOURCE_PT[playing.source]}
+                    </p>
+                  </div>
+                  <div className="music-now-controls">
+                    {playingLink && (
+                      <a
+                        className="music-now-btn"
+                        href={playingLink}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Abrir ${playing.title} no app original`}
+                        title="Abrir no app original"
+                      >
+                        <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                      </a>
+                    )}
+                    <span className="music-now-btn music-now-btn-main" aria-hidden="true">
+                      <span className="music-eq"><i /><i /><i /></span>
+                    </span>
+                    <button
+                      className="music-now-btn"
+                      onClick={() => setPlaying(null)}
+                      aria-label="Fechar player"
+                      title="Fechar player"
+                    >
+                      <Pause className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
                   {playingEmbed ? (
-                    <div className="aspect-video w-full bg-black/40">
+                    <div className="music-now-embed aspect-video">
                       <iframe
                         key={playingEmbed}
                         src={playingEmbed}
@@ -560,12 +585,12 @@ export function MusicPage() {
                       />
                     </div>
                   ) : (
-                    <div className="px-4 py-4 text-[12.5px] text-[var(--text-muted)]">
+                    <p className="text-[12px] leading-5 text-white/75">
                       Este link não tem player embutido.
                       {playingLink
-                        ? <><a href={playingLink} target="_blank" rel="noreferrer" className="ml-1 font-medium text-[var(--accent)] hover:underline">Abrir no app original</a>.</>
+                        ? ' O botão de link abre o app original.'
                         : ' Edite a faixa e informe um endereço http(s) para abrir fora.'}
-                    </div>
+                    </p>
                   )}
                 </section>
               )}
@@ -629,21 +654,22 @@ export function MusicPage() {
                       : 'A ordem fica salva neste aparelho';
                     return (
                       <li key={track.id} className={cn('music-track flex-wrap sm:flex-nowrap', isPlaying && 'music-track-playing')}>
-                        <button
-                          type="button"
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] disabled:opacity-40"
-                          onClick={() => playTrack(track)}
-                          disabled={!externalLink}
-                          aria-label={isPlaying ? `Fechar player de ${track.title}` : `Tocar ${track.title}`}
-                        >
-                          {isPlaying ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
-                        </button>
+                        <Artwork seed={track.title} size={34} radius={9} showInitials={false} />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium">{track.title}</p>
                           <p className="truncate text-[11.5px] text-[var(--text-muted)]">
                             {track.artist ? `${track.artist} · ` : ''}{MUSIC_SOURCE_PT[track.source]}{externalLink ? (canEmbed ? '' : ' · abre fora') : ' · sem link'}
                           </p>
                         </div>
+                        <button
+                          type="button"
+                          className={cn('music-play-round', isPlaying && 'music-play-round-on')}
+                          onClick={() => playTrack(track)}
+                          disabled={!externalLink}
+                          aria-label={isPlaying ? `Fechar player de ${track.title}` : `Tocar ${track.title}`}
+                        >
+                          {isPlaying ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+                        </button>
                         <div className="flex w-full shrink-0 items-center justify-end gap-0.5 sm:w-auto">
                           <button
                             className="icon-btn !h-8 !w-8"

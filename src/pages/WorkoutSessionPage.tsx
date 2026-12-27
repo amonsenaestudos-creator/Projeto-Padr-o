@@ -272,6 +272,9 @@ export function WorkoutSessionPage() {
   const workout = session.workout;
   const elapsed = computeElapsedSeconds(session.startedAt, nowMs);
   const summary = summarizeSets(sets);
+  const nextRestExercise = (workout?.exercises ?? []).find((ex) => ex.name === session.restNextLabel);
+  const restTotal = Math.max(15, Math.min(600, nextRestExercise?.restSeconds ?? 60));
+  const lastLoad = exerciseLogs.find((log) => log.weight != null)?.weight ?? null;
   const knownIds = new Set((workout?.exercises ?? []).map((ex) => ex.id));
   const orphanSets = sets.filter((s) => s.exerciseId && !knownIds.has(s.exerciseId));
 
@@ -319,30 +322,69 @@ export function WorkoutSessionPage() {
         </section>
       )}
 
-      {restEndsAt && restRemaining > 0 && (
-        <section
-          className="card border-[color-mix(in_srgb,var(--accent)_40%,var(--border))] p-4 md:p-5"
-          aria-live="polite"
-          aria-label="Descanso em andamento"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-muted)] text-[var(--accent)]">
-                <Timer className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div>
-                <p className="section-title">Descanso</p>
-                <p className="mt-0.5 text-2xl font-semibold tabular leading-tight">{formatElapsed(restRemaining)}</p>
-                <p className="mt-0.5 text-xs text-[var(--text-muted)]">Próxima: {restLabel}</p>
+      {workout && (
+        <section className="session-stage" aria-label={restRemaining > 0 ? 'Descanso em andamento' : 'Palco do treino'}>
+          <div className="session-stage-head">
+            <div className="min-w-0">
+              <p className="session-kicker">{restRemaining > 0 ? 'Descanso' : 'Sessão em andamento'}</p>
+              <p className="session-next truncate">
+                {restRemaining > 0 ? `Próxima: ${restLabel || 'série seguinte'}` : (workout.exercises.length > 0 ? `${workout.exercises.length} exercícios na ficha` : 'Ficha sem exercícios')}
+              </p>
+            </div>
+            <span className="session-live"><i aria-hidden="true" /> {restRemaining > 0 ? 'Descansando' : 'Ativo'}</span>
+          </div>
+
+          <div className="session-body">
+            {restRemaining > 0 && (
+              <div className="session-ring" role="timer" aria-live="polite" aria-label={`Descanso: ${formatElapsed(restRemaining)} restantes de ${formatElapsed(restTotal)}`}>
+                <svg viewBox="0 0 176 176" width="176" height="176" aria-hidden="true">
+                  <circle cx="88" cy="88" r="78" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="10" />
+                  <circle
+                    cx="88"
+                    cy="88"
+                    r="78"
+                    fill="none"
+                    stroke="var(--accent)"
+                    strokeWidth="10"
+                    strokeLinecap="round"
+                    strokeDasharray={2 * Math.PI * 78}
+                    strokeDashoffset={2 * Math.PI * 78 * (1 - Math.min(1, Math.max(0, restRemaining / restTotal)))}
+                  />
+                </svg>
+                <div className="session-ring-center">
+                  <p className="session-time">{formatElapsed(restRemaining)}</p>
+                  <p className="session-caption">de {formatElapsed(restTotal)}</p>
+                </div>
+              </div>
+            )}
+
+            <div className="session-stats">
+              <div className="session-stat">
+                <span>Tempo total</span>
+                <strong>{formatElapsed(elapsed)}</strong>
+              </div>
+              <div className="session-stat">
+                <span>Séries</span>
+                <strong>{summary.workingSets}</strong>
+              </div>
+              <div className="session-stat">
+                <span>Última carga</span>
+                <strong>{lastLoad != null ? `${formatKg(lastLoad)} kg` : '—'}</strong>
               </div>
             </div>
-            <button type="button" className="btn-secondary px-3 py-2 text-xs" onClick={() => void skipRest()}>
-              Pular descanso
-            </button>
           </div>
-          <p className="mt-3 text-[11px] leading-4 text-[var(--text-soft)]">
-            O aviso de fim de descanso (som/vibração, se ligados nas preferências e suportados pelo aparelho) só toca com esta tela aberta.
-          </p>
+
+          <div className="session-actions">
+            {restRemaining > 0 ? (
+              <button type="button" className="session-btn session-btn-primary" onClick={() => void skipRest()}>
+                <Timer className="h-4 w-4" aria-hidden="true" /> Pular descanso
+              </button>
+            ) : (
+              <p className="session-note">
+                O descanso começa sozinho ao registrar uma série com descanso configurado na ficha. Tempo e descanso são calculados pelo relógio, então fechar o app não perde nada.
+              </p>
+            )}
+          </div>
         </section>
       )}
 
@@ -376,7 +418,7 @@ export function WorkoutSessionPage() {
                 Este treino não tem exercícios. Volte aos treinos para adicionar ou descarte a sessão.
               </p>
             )}
-            {workout.exercises.map((ex) => {
+            {workout.exercises.map((ex, position) => {
               const exSets = sets
                 .filter((s) => s.exerciseId === ex.id)
                 .sort((a, b) => a.setIndex - b.setIndex);
@@ -384,6 +426,7 @@ export function WorkoutSessionPage() {
               return (
                 <ExerciseSessionCard
                   key={ex.id}
+                  index={position + 1}
                   exercise={ex}
                   sets={exSets}
                   lastLog={last}
@@ -508,8 +551,9 @@ function SessionSetRow({ set, showExerciseName = false, onRemove }: {
   );
 }
 
-function ExerciseSessionCard({ exercise, sets, lastLog, onLog, onRemoveSet }: {
+function ExerciseSessionCard({ exercise, index, sets, lastLog, onLog, onRemoveSet }: {
   exercise: Exercise;
+  index: number;
   sets: WorkoutSessionSet[];
   lastLog: ExerciseLog | null;
   onLog: (input: {
@@ -581,14 +625,17 @@ function ExerciseSessionCard({ exercise, sets, lastLog, onLog, onRemoveSet }: {
 
   return (
     <article className="card p-4 md:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold">{exercise.name}</h2>
-          <p className="mt-0.5 text-xs text-[var(--text-muted)]">{prescription}</p>
+      <div className="session-exercise-head">
+        <span className="session-index" aria-hidden="true">{index}</span>
+        <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="truncate text-[15px] font-semibold">{exercise.name}</h2>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">{prescription}</p>
+          </div>
+          <span className={cn('badge shrink-0', doneWorking >= planned ? 'badge-ok' : 'badge-neutral')}>
+            {doneWorking}/{planned} séries
+          </span>
         </div>
-        <span className={cn('badge', doneWorking >= planned ? 'badge-ok' : 'badge-neutral')}>
-          {doneWorking}/{planned} séries
-        </span>
       </div>
 
       <p className="mt-2 text-[11px] leading-4 text-[var(--text-soft)]">
