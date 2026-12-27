@@ -76,6 +76,18 @@ export function CommandCenter({ open, onClose }: { open: boolean; onClose: () =>
     { id: 'terminal', label: 'Terminal retrô', hint: 'Easter egg', icon: Terminal, run: () => fire('terminal:open') },
   ];
 
+  const board = useMemo(() => {
+    const pending = tasks.filter(isTaskPending);
+    const late = pending.filter((task) => isTaskOverdue(task, today));
+    const dueToday = pending.filter((task) => task.dueDate === today && !isTaskOverdue(task, today));
+    const next = pending
+      .filter((task) => !task.dueDate || (task.dueDate > today && task.dueDate <= addDaysISO(today, 7)))
+      .slice(0, 6);
+    return { late, dueToday, next };
+  }, [tasks, today]);
+
+  const currentPage = MENU_ITEMS.find((item) => item.to === location.pathname);
+
   const recentPages = recent
     .map((to) => MENU_ITEMS.find((item) => item.to === to))
     .filter((item): item is (typeof MENU_ITEMS)[number] => Boolean(item))
@@ -90,6 +102,22 @@ export function CommandCenter({ open, onClose }: { open: boolean; onClose: () =>
       wide
     >
       <div className="command-center space-y-4">
+        <div className="command-workspace" aria-label="Área atual">
+          <div className="command-breadcrumb">
+            <span className="command-breadcrumb-home">ORBE</span>
+            <span aria-hidden="true">/</span>
+            <span className="command-breadcrumb-current">{currentPage?.title ?? 'Meu dia'}</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" className="command-cta" onClick={() => fire('quick-add:open')}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Novo
+            </button>
+            <button type="button" className="command-ghost" onClick={() => fire('search:open')}>
+              <Search className="h-3.5 w-3.5" aria-hidden="true" /> Buscar
+            </button>
+          </div>
+        </div>
+
         <section aria-label="Ações rápidas" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {actions.map((action) => (
             <button
@@ -123,6 +151,34 @@ export function CommandCenter({ open, onClose }: { open: boolean; onClose: () =>
             <span className="command-stat-value tabular">{pulse.habitsDone}/{pulse.habitsDue}</span>
             <span className="command-stat-hint">Feitos / programados</span>
           </button>
+        </section>
+
+        <section aria-label="Quadro de tarefas" className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">Quadro da semana</h3>
+            <button type="button" className="text-[11px] font-medium text-[var(--accent)] hover:underline" onClick={() => go('/tarefas')}>Abrir tarefas</button>
+          </div>
+          <div className="command-board">
+            {([
+              { tone: 'late', title: 'Atrasadas', items: board.late, empty: 'Nada atrasado.' },
+              { tone: 'today', title: 'Hoje', items: board.dueToday, empty: 'Nada para hoje.' },
+              { tone: 'next', title: 'Próximos 7 dias', items: board.next, empty: 'Semana livre.' },
+            ] as const).map((column) => (
+              <div key={column.tone} className="command-board-col" data-tone={column.tone}>
+                <div className="command-board-head">
+                  <span className="command-board-title"><span className="command-board-dot" aria-hidden="true" />{column.title}</span>
+                  <span className="command-board-count">{column.items.length}</span>
+                </div>
+                {column.items.length === 0
+                  ? <p className="command-board-empty">{column.empty}</p>
+                  : column.items.slice(0, 4).map((task) => (
+                    <button key={task.id} type="button" className="command-board-card" onClick={() => go('/tarefas')}>
+                      <span className="line-clamp-2">{task.title}</span>
+                    </button>
+                  ))}
+              </div>
+            ))}
+          </div>
         </section>
 
         <div className="grid gap-4 sm:grid-cols-2">
