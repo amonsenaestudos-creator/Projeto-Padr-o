@@ -42,7 +42,7 @@ const DEFAULT_PROFILE: GlowProfile = {
   faceShape: 'oval', hairType: 'liso', selectedCut: '', favorites: [], nextDate: '', barber: '', budget: '', notes: '', skinRoutine: false,
 };
 
-export function GlowUpPage() {
+export function GlowUpPage({ embedded = false }: { embedded?: boolean } = {}) {
   const values = useSettingsStore((s) => s.values);
   const load = useSettingsStore((s) => s.load);
   const setSetting = useSettingsStore((s) => s.setSetting);
@@ -83,11 +83,19 @@ export function GlowUpPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow="Glow Up"
-        title="Seu plano de cuidado"
-        description="Organize corte de cabelo, rotina de pele e pequenos cuidados pessoais. Escolha um visual, salve favoritos e planeje a próxima visita, sem exageros e no seu ritmo."
-      />
+      {!embedded && (
+        <PageHeader
+          eyebrow="Autocuidado"
+          title="Seu plano de cuidado"
+          description="Organize corte de cabelo, rotina de pele e pequenos cuidados pessoais. Escolha um visual, salve favoritos e planeje a próxima visita, sem exageros e no seu ritmo."
+        />
+      )}
+      {embedded && (
+        <div>
+          <h2 className="text-lg font-semibold">Glow Up</h2>
+          <p className="mt-1 text-sm leading-6 text-[var(--text-muted)]">Corte de cabelo, rotina de pele e pequenos cuidados pessoais, no seu ritmo e sem exageros.</p>
+        </div>
+      )}
 
       <section className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
         <div className="card p-5">

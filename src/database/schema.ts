@@ -164,6 +164,7 @@ CREATE TABLE IF NOT EXISTS alarms (
   label TEXT NOT NULL,
   time TEXT NOT NULL,
   weekdays TEXT,
+  on_date TEXT,
   enabled INTEGER NOT NULL DEFAULT 1,
   vibrate INTEGER NOT NULL DEFAULT 1,
   sound TEXT NOT NULL DEFAULT 'default',
@@ -527,6 +528,43 @@ CREATE TABLE IF NOT EXISTS exercise_logs (
   FOREIGN KEY(workout_id) REFERENCES workouts(id) ON DELETE CASCADE
 );
 
+-- Modo de Treino: sessao em andamento (retomavel) e series registradas nela.
+-- A sessao so vira registro no historico (workout_logs) quando o treino termina.
+CREATE TABLE IF NOT EXISTS workout_sessions (
+  id TEXT PRIMARY KEY,
+  workout_id TEXT NOT NULL,
+  started_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active', -- active | finished | discarded
+  ended_at TEXT,
+  duration_seconds INTEGER,
+  rest_ends_at TEXT,
+  rest_next_label TEXT NOT NULL DEFAULT '',
+  workout_log_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(workout_id) REFERENCES workouts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS workout_session_sets (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  exercise_id TEXT,
+  exercise_name TEXT NOT NULL,
+  set_index INTEGER NOT NULL,
+  weight REAL,
+  reps INTEGER NOT NULL,
+  rir INTEGER,
+  is_warmup INTEGER NOT NULL DEFAULT 0,
+  note TEXT NOT NULL DEFAULT '',
+  completed_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(session_id) REFERENCES workout_sessions(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_workout_sessions_status ON workout_sessions(status);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_workout_sessions_single_active ON workout_sessions(status) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS idx_workout_session_sets_session ON workout_session_sets(session_id, exercise_id, set_index);
 CREATE INDEX IF NOT EXISTS idx_glowup_cuts_date ON glowup_cuts(date);
 CREATE INDEX IF NOT EXISTS idx_exercise_logs_exercise ON exercise_logs(exercise_id, date);
 CREATE INDEX IF NOT EXISTS idx_finance_tx_date ON finance_transactions(date);
@@ -544,6 +582,7 @@ CREATE TABLE IF NOT EXISTS music_playlists (
   name TEXT NOT NULL,
   context TEXT NOT NULL DEFAULT 'foco',
   description TEXT NOT NULL DEFAULT '',
+  workout_use INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -626,4 +665,120 @@ CREATE TABLE IF NOT EXISTS mind_maps (
 );
 
 CREATE INDEX IF NOT EXISTS idx_mind_maps_updated ON mind_maps(updated_at);
+
+-- Guarda-roupa e looks (adicionado depois da v1; idempotente em bancos antigos).
+CREATE TABLE IF NOT EXISTS wardrobe_items (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'outros',
+  color TEXT NOT NULL DEFAULT '',
+  season TEXT NOT NULL DEFAULT 'todas',
+  favorite INTEGER NOT NULL DEFAULT 0,
+  notes TEXT NOT NULL DEFAULT '',
+  photo_id TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS outfits (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  occasion TEXT NOT NULL DEFAULT 'dia a dia',
+  notes TEXT NOT NULL DEFAULT '',
+  favorite INTEGER NOT NULL DEFAULT 0,
+  wear_count INTEGER NOT NULL DEFAULT 0,
+  last_worn_on TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS outfit_items (
+  outfit_id TEXT NOT NULL REFERENCES outfits(id) ON DELETE CASCADE,
+  item_id TEXT NOT NULL REFERENCES wardrobe_items(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (outfit_id, item_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_outfit_items_item ON outfit_items(item_id);
+
+-- Porquinhos: historico de depositos e retiradas das metas financeiras.
+CREATE TABLE IF NOT EXISTS finance_goal_moves (
+  id TEXT PRIMARY KEY,
+  goal_id TEXT NOT NULL REFERENCES finance_goals(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'deposit',
+  amount REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_finance_goal_moves_goal ON finance_goal_moves(goal_id);
+
+-- Autocuidado: avaliacao fisica e lista de compras (adicionado depois da v1; idempotente).
+CREATE TABLE IF NOT EXISTS body_assessments (
+  id TEXT PRIMARY KEY,
+  measured_on TEXT NOT NULL,
+  weight REAL,
+  body_fat REAL,
+  waist REAL,
+  hip REAL,
+  chest REAL,
+  arm REAL,
+  thigh REAL,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_body_assessments_date ON body_assessments(measured_on);
+
+CREATE TABLE IF NOT EXISTS shopping_items (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  quantity TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'outros',
+  priority TEXT NOT NULL DEFAULT 'media',
+  estimated_price REAL,
+  bought INTEGER NOT NULL DEFAULT 0,
+  bought_at TEXT,
+  converted_at TEXT,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_shopping_items_bought ON shopping_items(bought, category);
+
+-- Porquinhos percentuais: envelopes mensais com fatias por categoria (v5).
+CREATE TABLE IF NOT EXISTS piggy_banks (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  base_amount REAL NOT NULL DEFAULT 0,
+  month_ref TEXT NOT NULL DEFAULT '',
+  recurring INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS piggy_allocations (
+  id TEXT PRIMARY KEY,
+  bank_id TEXT NOT NULL REFERENCES piggy_banks(id) ON DELETE CASCADE,
+  category TEXT NOT NULL,
+  percent REAL NOT NULL DEFAULT 0,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_piggy_alloc_bank ON piggy_allocations(bank_id);
+
+CREATE TABLE IF NOT EXISTS piggy_transactions (
+  id TEXT PRIMARY KEY,
+  bank_id TEXT NOT NULL REFERENCES piggy_banks(id) ON DELETE CASCADE,
+  allocation_id TEXT NOT NULL REFERENCES piggy_allocations(id) ON DELETE CASCADE,
+  description TEXT NOT NULL DEFAULT '',
+  amount REAL NOT NULL DEFAULT 0,
+  date TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_piggy_tx_bank ON piggy_transactions(bank_id);
+CREATE INDEX IF NOT EXISTS idx_piggy_tx_alloc ON piggy_transactions(allocation_id);
 `;

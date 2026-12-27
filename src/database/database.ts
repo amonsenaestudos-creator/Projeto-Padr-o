@@ -300,6 +300,9 @@ class DatabaseManager {
       'ALTER TABLE tasks ADD COLUMN available_days TEXT',
       "ALTER TABLE tasks ADD COLUMN flexibility TEXT NOT NULL DEFAULT 'flexible'",
       'ALTER TABLE music_playlists ADD COLUMN cover_photo_id TEXT',
+      'ALTER TABLE music_playlists ADD COLUMN workout_use INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE alarms ADD COLUMN on_date TEXT',
+      "ALTER TABLE wardrobe_items ADD COLUMN photo_id TEXT NOT NULL DEFAULT ''",
     ];
     for (const sql of columnMigrations) {
       try { await adapter.run(sql); } catch { /* coluna já existe */ }
@@ -315,6 +318,36 @@ class DatabaseManager {
       await adapter.run(
         'INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)',
         [2, 'intelligent_organization', nowIso()],
+      );
+    }
+    if (!existing.some((m) => Number(m.version) === 3)) {
+      await adapter.run(
+        'INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)',
+        [3, 'active_workout_sessions', nowIso()],
+      );
+    }
+    if (!existing.some((m) => Number(m.version) === 4)) {
+      await adapter.run(
+        'INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)',
+        [4, 'wardrobe_and_goal_moves', nowIso()],
+      );
+    }
+    if (!existing.some((m) => Number(m.version) === 5)) {
+      await adapter.run(
+        'INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)',
+        [5, 'selfcare_piggy_banks_workout_music', nowIso()],
+      );
+    }
+    if (!existing.some((m) => Number(m.version) === 6)) {
+      await adapter.run(
+        'INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)',
+        [6, 'alarm_single_date', nowIso()],
+      );
+    }
+    if (!existing.some((m) => Number(m.version) === 7)) {
+      await adapter.run(
+        'INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)',
+        [7, 'wardrobe_item_photo', nowIso()],
       );
     }
   }

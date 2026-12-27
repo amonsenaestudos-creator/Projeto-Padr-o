@@ -22,11 +22,20 @@ export interface GameRecords {
   sequence: number | null;
   hangman: number | null;
   anagram: number | null;
+  /** Menor número de rodadas para vencer uma partida de jokenpô (melhor de 3). */
+  jokenpo: number | null;
+  /** Maior número de acertos em 10 rodadas de maior ou menor. */
+  highlow: number | null;
+  /** Menor tempo (em segundos) para concluir um Sudoku. */
+  sudoku: number | null;
+  /** Menor tempo (em segundos) para limpar o campo minado. */
+  minesweeper: number | null;
   plays: number;
 }
 
 export const EMPTY_RECORDS: GameRecords = {
-  memory: null, reflex: null, math: null, sequence: null, hangman: null, anagram: null, plays: 0,
+  memory: null, reflex: null, math: null, sequence: null, hangman: null, anagram: null,
+  jokenpo: null, highlow: null, sudoku: null, minesweeper: null, plays: 0,
 };
 
 const positive = (value: unknown): number | null => {
@@ -56,6 +65,10 @@ export function parseGameRecords(raw: string | null | undefined): GameRecords {
       sequence: positive(data.sequence),
       hangman: positive(data.hangman),
       anagram: positive(data.anagram),
+      jokenpo: positive(data.jokenpo),
+      highlow: positive(data.highlow),
+      sudoku: positive(data.sudoku),
+      minesweeper: positive(data.minesweeper),
       plays: Math.max(0, Math.round(Number(data.plays) || 0)),
     };
   } catch {
@@ -107,6 +120,81 @@ export function recordHangman(records: GameRecords, solved: number): GameRecords
 
 export function recordAnagram(records: GameRecords, solved: number): GameRecords {
   return { ...records, anagram: bestOf(records.anagram, solved), plays: records.plays + 1 };
+}
+
+/** Jokenpô: vale o menor número de rodadas para vencer a partida (só vitórias). */
+export function recordJokenpo(records: GameRecords, rounds: number): GameRecords {
+  const value = positive(rounds);
+  const jokenpo = value === null ? records.jokenpo : records.jokenpo === null ? Math.round(value) : Math.min(records.jokenpo, Math.round(value));
+  return { ...records, jokenpo, plays: records.plays + 1 };
+}
+
+/** Maior ou menor: vale o maior número de acertos nas 10 rodadas. */
+export function recordHighLow(records: GameRecords, hits: number): GameRecords {
+  return { ...records, highlow: bestOf(records.highlow, hits), plays: records.plays + 1 };
+}
+
+const bestTime = (current: number | null, seconds: number): number | null => {
+  const value = positive(seconds);
+  if (value === null) return current;
+  const rounded = Math.max(1, Math.round(value));
+  return current === null ? rounded : Math.min(current, rounded);
+};
+
+/** Sudoku: vale o menor tempo de conclusão. */
+export function recordSudoku(records: GameRecords, seconds: number): GameRecords {
+  return { ...records, sudoku: bestTime(records.sudoku, seconds), plays: records.plays + 1 };
+}
+
+/** Campo minado: vale o menor tempo para limpar o tabuleiro. */
+export function recordMinesweeper(records: GameRecords, seconds: number): GameRecords {
+  return { ...records, minesweeper: bestTime(records.minesweeper, seconds), plays: records.plays + 1 };
+}
+
+/* ============================== JOKENPÔ ============================== */
+
+export const RPS_MOVES = ['pedra', 'papel', 'tesoura'] as const;
+export type RpsMove = (typeof RPS_MOVES)[number];
+
+export const RPS_LABEL: Record<RpsMove, string> = {
+  pedra: 'Pedra', papel: 'Papel', tesoura: 'Tesoura',
+};
+
+export function rpsCpuMove(rng: () => number = Math.random): RpsMove {
+  const index = Math.min(RPS_MOVES.length - 1, Math.floor(rng() * RPS_MOVES.length));
+  return RPS_MOVES[index] ?? 'pedra';
+}
+
+/** Resultado do ponto de vista de quem joga. */
+export function rpsWinner(player: RpsMove, cpu: RpsMove): 'player' | 'cpu' | 'tie' {
+  if (player === cpu) return 'tie';
+  if ((player === 'pedra' && cpu === 'tesoura') || (player === 'papel' && cpu === 'pedra') || (player === 'tesoura' && cpu === 'papel')) return 'player';
+  return 'cpu';
+}
+
+export const RPS_TARGET_WINS = 3;
+
+/* =========================== MAIOR OU MENOR =========================== */
+
+export const HIGH_LOW_ROUNDS = 10;
+export const HIGH_LOW_MAX_CARD = 13;
+
+/** Carta de 1 a 13 (ás a rei), sem naipe. */
+export function highLowCard(rng: () => number = Math.random): number {
+  return randInt(1, HIGH_LOW_MAX_CARD, rng);
+}
+
+/** A próxima carta é maior, menor ou empatada em relação à anterior? */
+export function highLowVerdict(previous: number, next: number): 'higher' | 'lower' | 'tie' {
+  if (next > previous) return 'higher';
+  if (next < previous) return 'lower';
+  return 'tie';
+}
+
+/** Empate conta como erro, então `tie` nunca acerta. */
+export function highLowCorrect(guess: 'higher' | 'lower', previous: number, next: number): boolean {
+  const verdict = highLowVerdict(previous, next);
+  return verdict !== 'tie' && verdict === guess;
 }
 
 /* ============================== MEMÓRIA ============================== */

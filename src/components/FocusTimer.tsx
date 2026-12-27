@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Pause, Play, RotateCcw, Timer } from 'lucide-react';
-import { listFocusSessions, saveFocusSession, summarizeFocus, type FocusSession } from '@/services/focus';
+import {
+  focusElapsedMinutes, listFocusSessions, remainingFromDeadline, saveFocusSession, summarizeFocus, type FocusSession,
+} from '@/services/focus';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { uiFeedback } from '@/services/sound';
 import { cn, todayISO } from '@/utils/date';
@@ -16,14 +18,19 @@ function clock(seconds: number): string {
 /**
  * Timer de foco.
  *
+ * O contador é derivado de um prazo em timestamp (`Date.now() + restante`), não de
+ * decrementos: se a aba dormir ou o navegador atrasar o intervalo, o tempo mostrado
+ * continua correto. A sessão só é gravada ao encerrar, com o tempo realmente decorrido.
+ *
  * Não bloqueia aplicativos, não notifica com o app fechado e não altera tarefas.
- * Ao terminar, registra a sessão (minutos reais), e nada mais.
  */
 export function FocusTimer({ playlistId }: { playlistId?: string | null }) {
   const [minutes, setMinutes] = useState(25);
   const [remaining, setRemaining] = useState(25 * 60);
   const [running, setRunning] = useState(false);
   const startedAtRef = useRef<string | null>(null);
+  const deadlineRef = useRef<number | null>(null);
+  const finishingRef = useRef(false);
   const [sessions, setSessions] = useState<FocusSession[]>([]);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -36,45 +43,66 @@ export function FocusTimer({ playlistId }: { playlistId?: string | null }) {
 
   useEffect(() => {
     if (!running) return;
-    const timer = window.setInterval(() => {
-      setRemaining((current) => {
-        if (current <= 1) {
-          window.clearInterval(timer);
-          setRunning(false);
-          return 0;
-        }
-        return current - 1;
-      });
-    }, 1000);
+    const tick = () => {
+      const left = remainingFromDeadline(deadlineRef.current ?? 0, Date.now());
+      setRemaining(left);
+      if (left <= 0) setRunning(false);
+    };
+    tick();
+    const timer = window.setInterval(tick, 250);
     return () => window.clearInterval(timer);
   }, [running]);
 
   useEffect(() => {
-    if (remaining !== 0 || !startedAtRef.current) return;
+    if (remaining !== 0 || !startedAtRef.current || finishingRef.current) return;
     void finish(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [remaining]);
 
   const setPreset = (value: number) => {
-    if (running) return;
+    // Com uma sessão em andamento (rodando ou pausada) o total não muda: o tempo
+    // decorrido passaria a ser calculado contra outro total.
+    if (running || startedAtRef.current) return;
     setMinutes(value);
     setRemaining(value * 60);
     setFeedback(null);
   };
 
   const start = () => {
-    if (remaining === 0) setRemaining(minutes * 60);
+    const total = minutes * 60;
+    const current = remaining <= 0 ? total : remaining;
+    if (remaining <= 0) setRemaining(total);
+    deadlineRef.current = Date.now() + current * 1000;
     if (!startedAtRef.current) startedAtRef.current = new Date().toISOString();
     setRunning(true);
     setFeedback(null);
     uiFeedback('start', useSettingsStore.getState().values);
   };
 
-  const finish = async (save: boolean) => {
+  const pause = () => {
+    if (deadlineRef.current) {
+      setRemaining(remainingFromDeadline(deadlineRef.current, Date.now()));
+      deadlineRef.current = null;
+    }
     setRunning(false);
+    uiFeedback('pause', useSettingsStore.getState().values);
+  };
+
+  const finish = async (save: boolean) => {
+    if (finishingRef.current) return;
+    const currentRemaining = deadlineRef.current
+      ? remainingFromDeadline(deadlineRef.current, Date.now())
+      : remaining;
+    setRunning(false);
+    deadlineRef.current = null;
     const started = startedAtRef.current;
-    if (!save || !started) { startedAtRef.current = null; return; }
-    const elapsedMinutes = Math.max(1, Math.round((minutes * 60 - remaining) / 60));
+    if (!save || !started) {
+      startedAtRef.current = null;
+      setRemaining(minutes * 60);
+      return;
+    }
+    const elapsedMinutes = focusElapsedMinutes(minutes * 60, currentRemaining);
+    finishingRef.current = true;
     setSaving(true);
     try {
       await saveFocusSession({ minutes: elapsedMinutes, startedAt: started, playlistId: playlistId ?? null });
@@ -85,6 +113,7 @@ export function FocusTimer({ playlistId }: { playlistId?: string | null }) {
       uiFeedback('error', useSettingsStore.getState().values);
       setFeedback(err instanceof Error ? err.message : 'Não foi possível registrar a sessão.');
     } finally {
+      finishingRef.current = false;
       setSaving(false);
       startedAtRef.current = null;
       setRemaining(minutes * 60);
@@ -94,6 +123,7 @@ export function FocusTimer({ playlistId }: { playlistId?: string | null }) {
   const reset = () => {
     setRunning(false);
     startedAtRef.current = null;
+    deadlineRef.current = null;
     setRemaining(minutes * 60);
     setFeedback(null);
   };
@@ -115,7 +145,7 @@ export function FocusTimer({ playlistId }: { playlistId?: string | null }) {
             className={cn('chip !min-h-8 !px-3 !text-xs', minutes === value && 'chip-active')}
             aria-pressed={minutes === value}
             onClick={() => setPreset(value)}
-            disabled={running}
+            disabled={running || Boolean(startedAtRef.current)}
           >
             {value} min
           </button>
@@ -124,11 +154,11 @@ export function FocusTimer({ playlistId }: { playlistId?: string | null }) {
 
       <div className="mt-3 flex flex-wrap justify-center gap-1.5">
         {running ? (
-          <button className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={() => { setRunning(false); uiFeedback('pause', useSettingsStore.getState().values); }}>
+          <button className="btn-secondary !min-h-9 !px-3 !text-xs" onClick={pause}>
             <Pause className="h-3.5 w-3.5" aria-hidden="true" /> Pausar
           </button>
         ) : (
-          <button className="btn-primary !min-h-9 !px-3 !text-xs" onClick={start}>
+          <button className="btn-primary !min-h-9 !px-3 !text-xs" onClick={start} disabled={saving}>
             <Play className="h-3.5 w-3.5" aria-hidden="true" /> {startedAtRef.current ? 'Continuar' : 'Começar'}
           </button>
         )}

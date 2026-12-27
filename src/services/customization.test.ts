@@ -6,17 +6,46 @@ import {
 } from '@/services/customization';
 
 describe('temas oficiais', () => {
-  it('traz os 13 temas com identidades próprias e ids únicos', () => {
-    const ids = ['kawaii', 'dark', 'light', 'glass', 'liquid', 'cyberpunk', 'cozy', 'lavender', 'amoled', 'fluent', 'aurora', 'minimal', 'vibrante'];
-    expect(BUILTIN_THEMES).toHaveLength(13);
-    expect(new Set(BUILTIN_THEMES.map((t) => t.id)).size).toBe(13);
+  it('traz os 19 temas com identidades próprias e ids únicos', () => {
+    const ids = [
+      'kawaii', 'dark', 'light', 'glass', 'liquid', 'cyberpunk', 'cozy', 'lavender', 'amoled', 'fluent', 'aurora', 'minimal', 'vibrante',
+      'abismo', 'noturno', 'vinho', 'pessego', 'menta', 'papel',
+    ];
+    expect(BUILTIN_THEMES).toHaveLength(19);
+    expect(new Set(BUILTIN_THEMES.map((t) => t.id)).size).toBe(19);
     for (const id of ids) expect(THEME_BY_ID(id).id).toBe(id);
     expect(THEME_BY_ID('minimal').name).toBe('Sereno');
     expect(THEME_BY_ID('vibrante').style.buttons).toBe('pill');
+    // Temas profundos e leves novos: cada um com o modo certo e animação válida (nunca 'none').
+    for (const id of ['abismo', 'noturno', 'vinho']) expect(THEME_BY_ID(id).mode).toBe('dark');
+    for (const id of ['pessego', 'menta', 'papel']) expect(THEME_BY_ID(id).mode).toBe('light');
+    for (const id of ['abismo', 'noturno', 'vinho', 'pessego', 'menta', 'papel']) {
+      expect(THEME_BY_ID(id).style.anim).toBe('off');
+    }
+    for (const theme of BUILTIN_THEMES) expect(['off', 'slow', 'normal', 'fast']).toContain(theme.style.anim);
     // Não são só cores: estilos e fontes variam entre temas.
     expect(new Set(BUILTIN_THEMES.map((t) => t.style.cards)).size).toBeGreaterThan(1);
     expect(new Set(BUILTIN_THEMES.map((t) => t.style.font)).size).toBeGreaterThan(1);
     expect(new Set(BUILTIN_THEMES.map((t) => t.style.buttons)).size).toBeGreaterThan(1);
+  });
+
+  it('mantém o tema Lavender intacto (trava de regressão)', () => {
+    const lavender = THEME_BY_ID('lavender');
+    expect(lavender.id).toBe('lavender');
+    expect(lavender.name).toBe('Lavender');
+    expect(lavender.mode).toBe('light');
+    expect(lavender.tokens).toEqual({
+      bg: '#f5f1ff', elev: '#ffffff', elev2: '#fbf9ff', muted: '#ebe3ff', subtle: '#faf8ff', inset: '#e2d7ff',
+      text: '#2c2145', textMuted: '#67588a', textSoft: '#8573a6',
+      border: 'rgba(76, 48, 132, 0.12)', borderStrong: 'rgba(76, 48, 132, 0.24)',
+      accent: '#8b5cf6', accentContrast: '#ffffff', ok: '#3aa981', warn: '#c2831f', danger: '#d05278', info: '#5b7cfa',
+    });
+    expect(lavender.style).toEqual({
+      font: 'rounded',
+      gradient: 'radial-gradient(560px 320px at 0% 0%, #e4d8ff, transparent 62%), radial-gradient(520px 300px at 100% 10%, #f3e2ff, transparent 65%), linear-gradient(180deg, #f8f4ff, #f1ebff)',
+      wallpaper: null, transparency: 0.84, blur: 0,
+      radius: 22, cards: 'soft', buttons: 'pill', icons: 'soft', shadow: 'soft', anim: 'normal',
+    });
   });
 
   it('aplica cor secundária, estilo de cartão e opacidade nos ajustes próprios', () => {

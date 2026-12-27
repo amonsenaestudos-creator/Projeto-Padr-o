@@ -28,7 +28,7 @@ import type { ActivityLogEntry } from '@/types';
  * Reaproveita a identidade existente (`user_name`, avatar, tagline, workspace)
  * em vez de criar um segundo cadastro.
  */
-export function MySpacePage() {
+export function MySpacePage({ embedded = false }: { embedded?: boolean } = {}) {
   const values = useSettingsStore((s) => s.values);
   const setSetting = useSettingsStore((s) => s.setSetting);
   const identity = parseIdentity(values);
@@ -221,21 +221,23 @@ export function MySpacePage() {
 
   return (
     <div className="space-y-4 md:space-y-5">
-      <PageHeader
-        eyebrow="Você"
-        title="Meu Espaço"
-        description="Seu perfil, suas metas, seus atalhos e a cara do app. Tudo salvo só neste aparelho, nada é enviado para fora."
-        actions={(
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-secondary text-xs" onClick={exportProfileFile}>
-              <Download className="h-4 w-4" aria-hidden="true" /> Exportar perfil
-            </button>
-            <button type="button" className="btn-secondary text-xs" onClick={() => importInput.current?.click()}>
-              <Upload className="h-4 w-4" aria-hidden="true" /> Importar
-            </button>
-          </div>
-        )}
-      />
+      {!embedded && (
+        <PageHeader
+          eyebrow="Você"
+          title="Meu Espaço"
+          description="Seu perfil, suas metas, seus atalhos e a cara do app. Tudo salvo só neste aparelho, nada é enviado para fora."
+          actions={(
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-secondary text-xs" onClick={exportProfileFile}>
+                <Download className="h-4 w-4" aria-hidden="true" /> Exportar perfil
+              </button>
+              <button type="button" className="btn-secondary text-xs" onClick={() => importInput.current?.click()}>
+                <Upload className="h-4 w-4" aria-hidden="true" /> Importar
+              </button>
+            </div>
+          )}
+        />
+      )}
 
       <input ref={importInput} type="file" accept="application/json,.json" className="sr-only" aria-label="Importar perfil em JSON" onChange={(e) => readImport(e.currentTarget)} />
       <input ref={photoInput} type="file" accept="image/*" className="sr-only" aria-label="Escolher foto do perfil" onChange={(e) => void uploadImage(e.currentTarget, 'photo')} />

@@ -1,10 +1,15 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Play, Timer } from 'lucide-react';
 import { useWorkoutStore } from '@/stores/workoutStore';
-import type { WorkoutWithExercises } from '@/types';
+import type { ActiveWorkoutSession, WorkoutWithExercises } from '@/types';
 import type { WorkoutInput, ExerciseInput, WorkoutLogInput } from '@/services/workouts';
+import { computeElapsedSeconds, formatElapsed, getActiveSession, startSession } from '@/services/workoutSession';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
 import { SkeletonList, PageHeader } from '@/components/ui';
 import { ExerciseProgress } from '@/features/workouts/ExerciseProgress';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { listWorkoutPlaylists } from '@/services/music';
 
 const dayNames = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
@@ -20,14 +25,58 @@ export function WorkoutsPage() {
   const removeExercise = useWorkoutStore((s) => s.removeExercise);
   const addLog = useWorkoutStore((s) => s.addLog);
   const removeLog = useWorkoutStore((s) => s.removeLog);
+  const navigate = useNavigate();
+  const settingsValues = useSettingsStore((s) => s.values);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<WorkoutWithExercises | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [confirmLogId, setConfirmLogId] = useState<string | null>(null);
+  const [activeSession, setActiveSession] = useState<ActiveWorkoutSession | null>(null);
+  const [startingId, setStartingId] = useState<string | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
-  useEffect(() => { void load(); }, [load]);
+  const reloadActive = useCallback(async () => {
+    try { setActiveSession(await getActiveSession()); }
+    catch { setActiveSession(null); }
+  }, []);
+
+  useEffect(() => { void load(); void reloadActive(); }, [load, reloadActive]);
+
+  useEffect(() => {
+    if (!activeSession) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [activeSession]);
+
+  const startWorkout = async (w: WorkoutWithExercises) => {
+    setStartError(null);
+    if (w.exercises.length === 0) {
+      setStartError('Adicione pelo menos um exercício antes de iniciar o treino.');
+      return;
+    }
+    setStartingId(w.id);
+    try {
+      await startSession(w.id);
+      // Preferencia explicita: abrir a playlist marcada como "de treino" numa nova aba.
+      // Se o navegador bloquear a aba, o Modo de treino ainda oferece o botao "Abrir".
+      if ((settingsValues.workout_music_mode ?? 'ask') === 'open') {
+        try {
+          const [first] = await listWorkoutPlaylists();
+          if (first) window.open(`${import.meta.env.BASE_URL}musica?playlist=${encodeURIComponent(first.id)}`, '_blank', 'noopener');
+        } catch { /* playlist e opcional; nunca impede o treino */ }
+      }
+      navigate('/treino');
+    } catch (err) {
+      setStartError(err instanceof Error ? err.message : 'Não foi possível iniciar o treino.');
+      await reloadActive();
+    } finally {
+      setStartingId(null);
+    }
+  };
 
   const todayWorkouts = useMemo(
     () => workouts.filter((w) => w.weekday === new Date().getDay()),
@@ -46,6 +95,33 @@ export function WorkoutsPage() {
           <button className="btn-primary self-start sm:self-auto" onClick={() => { setEditing(null); setFormOpen(true); }}>Novo treino</button>
         )}
       />
+
+      {activeSession && (
+        <section className="card border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] p-5 md:p-6" aria-label="Treino em andamento">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-muted)] text-[var(--accent)]">
+                <Timer className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="section-title">Treino em andamento</p>
+                <h2 className="mt-0.5 truncate text-lg font-semibold">{activeSession.workout?.name ?? 'Treino'}</h2>
+                <p className="mt-0.5 text-xs text-[var(--text-muted)] tabular">
+                  {formatElapsed(computeElapsedSeconds(activeSession.startedAt, nowMs))} decorridos · {activeSession.sets.length} {activeSession.sets.length === 1 ? 'série registrada' : 'séries registradas'}
+                </p>
+              </div>
+            </div>
+            <Link to="/treino" className="btn-primary self-start px-4 sm:self-auto">Retomar treino</Link>
+          </div>
+        </section>
+      )}
+
+      {startError && (
+        <p role="alert" className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[12px] border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] px-3.5 py-2.5 text-sm text-[var(--danger)]">
+          <span>{startError}</span>
+          {activeSession && <Link to="/treino" className="font-medium underline">Abrir treino em andamento</Link>}
+        </p>
+      )}
 
       {todayWorkouts.length > 0 && (
         <section className="card p-5 md:p-6">
@@ -110,6 +186,21 @@ export function WorkoutsPage() {
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
+                {activeSession?.workoutId === w.id ? (
+                  <Link to="/treino" className="btn-primary px-3 py-1.5 text-xs">
+                    <Timer className="h-3.5 w-3.5" aria-hidden="true" /> Retomar treino
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn-primary px-3 py-1.5 text-xs"
+                    onClick={() => void startWorkout(w)}
+                    disabled={startingId === w.id || w.exercises.length === 0}
+                    title={w.exercises.length === 0 ? 'Adicione exercícios antes de iniciar' : 'Iniciar o modo de treino'}
+                  >
+                    <Play className="h-3.5 w-3.5" aria-hidden="true" /> {startingId === w.id ? 'Iniciando...' : 'Iniciar treino'}
+                  </button>
+                )}
                 <button className="btn-secondary px-3 py-1.5 text-xs" onClick={() => setOpenId(open ? null : w.id)} aria-expanded={open}>
                   {open ? 'Fechar exercícios' : 'Ver exercícios'}
                 </button>

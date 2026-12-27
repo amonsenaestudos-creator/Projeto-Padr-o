@@ -21,6 +21,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { keys: ['Ctrl', 'Shift', 'A'], label: 'Abrir o assistente (também pela barra de comando no topo)', group: 'Global' },
   { keys: ['?'], label: 'Mostrar esta lista de atalhos', group: 'Global' },
   { keys: ['F'], label: 'Entrar ou sair do modo foco (desktop)', group: 'Global' },
+  { keys: ['P'], label: 'Abrir ou fechar o painel de trabalho (desktop, a partir de 1280 px)', group: 'Global' },
   { keys: ['Esc'], label: 'Fechar diálogos, folhas e menus', group: 'Global' },
   { keys: ['G', 'H'], label: 'Ir para Meu dia', group: 'Ir para' },
   { keys: ['G', 'T'], label: 'Ir para Tarefas', group: 'Ir para' },

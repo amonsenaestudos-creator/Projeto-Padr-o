@@ -36,7 +36,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { to: '/musica', title: 'Música', description: 'Playlists por contexto com links; o som abre no player oficial.', icon: Music2, section: 'Vida' },
   { to: '/biblioteca', title: 'Biblioteca', description: 'PDFs, imagens, links e anotações com pastas, etiquetas e vínculos.', icon: BookMarked, section: 'Vida' },
   { to: '/projetos', title: 'Projetos', description: 'Objetivos com etapas, prazos e tarefas ligadas.', icon: FolderKanban, section: 'Vida' },
-  { to: '/glowup', title: 'Glow Up', description: 'Cortes de cabelo, pele e autocuidado.', icon: Scissors, section: 'Vida' },
+  { to: '/autocuidado', title: 'Autocuidado', description: 'Glow Up, guarda-roupa, looks, avaliação física e compras.', icon: Scissors, section: 'Vida' },
 
   { to: '/estudos', title: 'Estudos', description: 'Disciplinas, notas por unidade (SUAP) e frequência.', icon: BookOpen, section: 'Estudos' },
   { to: '/flashcards', title: 'Flashcards', description: 'Cartões com repetição espaçada, revisão do dia e histórico.', icon: BookOpenCheck, section: 'Estudos' },

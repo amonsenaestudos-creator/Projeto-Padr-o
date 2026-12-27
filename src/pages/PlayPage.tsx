@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Calculator, Gamepad2, Grid2x2, RotateCcw, Shuffle, Sparkles, SpellCheck, Trophy, Zap,
+  ArrowUpDown, Bomb, Calculator, Gamepad2, Grid2x2, Grid3x3, RotateCcw, Shuffle, Sparkles, SpellCheck, Swords, Trophy, Zap,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { PageHeader } from '@/components/ui';
 import { useSettingsStore } from '@/stores/settingsStore';
 import {
-  ANAGRAM_SECONDS, EMPTY_RECORDS, GAME_RECORDS_KEY, MATH_ROUND_SECONDS, REFLEX_BAND_LABEL, parseGameRecords,
-  recordAnagram, recordHangman, recordMath, recordMemory, recordReflex, recordSequence, reflexBand,
+  ANAGRAM_SECONDS, EMPTY_RECORDS, GAME_RECORDS_KEY, HIGH_LOW_ROUNDS, MATH_ROUND_SECONDS, REFLEX_BAND_LABEL, parseGameRecords,
+  recordAnagram, recordHangman, recordHighLow, recordJokenpo, recordMath, recordMemory, recordMinesweeper, recordReflex, recordSequence, recordSudoku, reflexBand,
   serializeGameRecords, type GameRecords,
 } from '@/services/miniGames';
 import { MemoryGame } from '@/features/games/MemoryGame';
@@ -17,9 +17,13 @@ import { MathGame } from '@/features/games/MathGame';
 import { SimonGame } from '@/features/games/SimonGame';
 import { HangmanGame } from '@/features/games/HangmanGame';
 import { AnagramGame } from '@/features/games/AnagramGame';
+import { JoKenPoGame } from '@/features/games/JoKenPoGame';
+import { HighLowGame } from '@/features/games/HighLowGame';
+import { SudokuGame } from '@/features/games/SudokuGame';
+import { MinesweeperGame } from '@/features/games/MinesweeperGame';
 import { cn } from '@/utils/date';
 
-type GameId = 'memoria' | 'reflexo' | 'calculo' | 'sequencia' | 'forca' | 'anagrama';
+type GameId = 'memoria' | 'reflexo' | 'calculo' | 'sequencia' | 'forca' | 'anagrama' | 'jokenpo' | 'maior' | 'sudoku' | 'campo';
 
 interface GameMeta {
   id: GameId;
@@ -67,6 +71,30 @@ const games: GameMeta[] = [
     hint: 'Letras embaralhadas e uma dica. Digite a palavra certa.',
     record: (r) => (r.anagram === null ? 'Sem recorde' : `${r.anagram} palavra${r.anagram === 1 ? '' : 's'} em ${ANAGRAM_SECONDS} s`),
   },
+  {
+    id: 'jokenpo', label: 'Jokenpô', icon: Swords,
+    title: 'Pedra, papel e tesoura',
+    hint: 'Primeiro a três pontos contra o aparelho. Puro azar, sem internet.',
+    record: (r) => (r.jokenpo ? `Vitória em ${r.jokenpo} rodada${r.jokenpo === 1 ? '' : 's'}` : 'Sem recorde'),
+  },
+  {
+    id: 'maior', label: 'Maior ou menor', icon: ArrowUpDown,
+    title: 'Maior ou menor',
+    hint: `Dez cartas de 1 a 13. Diga se a próxima é maior ou menor; empate conta como erro.`,
+    record: (r) => (r.highlow === null ? 'Sem recorde' : `${r.highlow} de ${HIGH_LOW_ROUNDS} acertos`),
+  },
+  {
+    id: 'sudoku', label: 'Sudoku', icon: Grid3x3,
+    title: 'Sudoku',
+    hint: 'Grade 9×9 com solução única. Escolha a casa e toque no número; casas em vermelho repetem na linha, coluna ou bloco.',
+    record: (r) => (r.sudoku === null ? 'Sem recorde' : `${Math.floor(r.sudoku / 60)}:${String(r.sudoku % 60).padStart(2, '0')}`),
+  },
+  {
+    id: 'campo', label: 'Campo minado', icon: Bomb,
+    title: 'Campo minado',
+    hint: '9×9 com 10 minas. A primeira casa aberta nunca é mina; use o botão direito ou o modo bandeira para marcar.',
+    record: (r) => (r.minesweeper === null ? 'Sem recorde' : `${r.minesweeper} s`),
+  },
 ];
 
 export function PlayPage() {
@@ -84,7 +112,7 @@ export function PlayPage() {
       <PageHeader
         eyebrow="Pausa"
         title="Jogos"
-        description="Seis jogos curtos que rodam no próprio aparelho, sem instalar, sem conta e sem internet. Servem para desligar a cabeça entre um bloco e outro, não para ocupar a tarde."
+        description="Dez jogos curtos que rodam no próprio aparelho, sem instalar, sem conta e sem internet. Servem para desligar a cabeça entre um bloco e outro, não para ocupar a tarde."
         actions={(
           <Link to="/lazer" className="btn-secondary">
             <Sparkles className="h-4 w-4" aria-hidden="true" /> Ver lista de lazer
@@ -145,6 +173,18 @@ export function PlayPage() {
             {game === 'anagrama' && (
               <AnagramGame best={records.anagram} onFinish={(solved) => save(recordAnagram(records, solved))} />
             )}
+            {game === 'jokenpo' && (
+              <JoKenPoGame best={records.jokenpo} onFinish={(rounds) => save(recordJokenpo(records, rounds))} />
+            )}
+            {game === 'maior' && (
+              <HighLowGame best={records.highlow} onFinish={(hits) => save(recordHighLow(records, hits))} />
+            )}
+            {game === 'sudoku' && (
+              <SudokuGame best={records.sudoku} onFinish={(sec) => save(recordSudoku(records, sec))} />
+            )}
+            {game === 'campo' && (
+              <MinesweeperGame best={records.minesweeper} onFinish={(sec) => save(recordMinesweeper(records, sec))} />
+            )}
           </div>
         </section>
 
@@ -175,7 +215,7 @@ export function PlayPage() {
 
             {confirmReset ? (
               <div className="mt-3 rounded-[12px] border border-[var(--border)] bg-[var(--bg-subtle)] p-2.5">
-                <p className="text-[12px] leading-5 text-[var(--text-muted)]">Apagar os recordes dos seis jogos? Isso não desfaz nada além dos números.</p>
+                <p className="text-[12px] leading-5 text-[var(--text-muted)]">Apagar os recordes dos dez jogos? Isso não desfaz nada além dos números.</p>
                 <div className="mt-2 flex gap-2">
                   <button
                     type="button"

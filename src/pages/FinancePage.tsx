@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, PiggyBank, Plus, Target, Trash2, Wallet } from 'lucide-react';
 import {
   addGoal, addTransaction, catLabel, contributeGoal, deleteGoal, deleteTransaction, EXPENSE_CATEGORIES, INCOME_CATEGORIES,
-  listBudgets, listGoals, listTransactions, METHOD_PT, removeBudget, setBudget,
-  type FinanceBudget, type FinanceGoal, type FinanceTx, type TxType,
+  listBudgets, listGoalMoves, listGoals, listTransactions, METHOD_PT, removeBudget, setBudget,
+  type FinanceBudget, type FinanceGoal, type FinanceTx, type GoalMove, type TxType,
 } from '@/services/life';
 import { cn, formatDateBR, todayISO } from '@/utils/date';
 import { PageHeader } from '@/components/ui';
 import { CurrencyCard } from '@/features/finance/CurrencyCard';
+import { PiggyBanksPanel } from '@/features/finance/PiggyBanksPanel';
 
 const money = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const parseMoney = (s: string) => Number(s.replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, ''));
@@ -201,21 +202,49 @@ export function FinancePage() {
           </div>
         </section>
       </div>
+
+      <PiggyBanksPanel />
     </div>
   );
 }
 
 function GoalCard({ goal, onChanged }: { goal: FinanceGoal; onChanged: () => Promise<void> }) {
   const [value, setValue] = useState('');
+  const [moves, setMoves] = useState<GoalMove[]>([]);
+  const [showMoves, setShowMoves] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const pct = goal.target > 0 ? Math.min(100, Math.round((goal.saved / goal.target) * 100)) : 0;
   const done = goal.saved >= goal.target && goal.target > 0;
-  const contribute = async () => {
+
+  useEffect(() => {
+    let alive = true;
+    void listGoalMoves(goal.id, 20).then((items) => { if (alive) setMoves(items); }).catch(() => { if (alive) setMoves([]); });
+    return () => { alive = false; };
+  }, [goal.id, goal.saved]);
+
+  const move = async (sign: 1 | -1) => {
     const v = parseMoney(value);
-    if (!Number.isFinite(v) || v === 0) return;
-    await contributeGoal(goal.id, v);
-    setValue('');
-    await onChanged();
+    if (!Number.isFinite(v) || v <= 0) { setError('Informe um valor maior que zero.'); return; }
+    setError(null);
+    setBusy(true);
+    try {
+      const moved = await contributeGoal(goal.id, sign * v);
+      if (moved === 0 && sign < 0) setError('Não há saldo guardado para retirar.');
+      setValue('');
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível movimentar a meta.');
+    } finally {
+      setBusy(false);
+    }
   };
+  const deleteGoalAndMoves = async () => {
+    setError(null);
+    try { await deleteGoal(goal.id); await onChanged(); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Não foi possível excluir a meta.'); }
+  };
+
   return (
     <div className="rounded-[14px] border border-[var(--border)] bg-[var(--bg-muted)] p-3.5">
       <div className="flex items-start justify-between gap-2">
@@ -223,14 +252,35 @@ function GoalCard({ goal, onChanged }: { goal: FinanceGoal; onChanged: () => Pro
           <p className="truncate text-sm font-medium">{goal.name} {done && <span className="badge badge-completed ml-1">Concluída</span>}</p>
           <p className="mt-0.5 text-xs text-[var(--text-muted)]">{money(goal.saved)} de {money(goal.target)}{goal.deadline ? ` • até ${formatDateBR(goal.deadline)}` : ''}</p>
         </div>
-        <button className="icon-btn !h-8 !w-8 shrink-0" onClick={() => void deleteGoal(goal.id).then(onChanged)} aria-label={`Excluir meta ${goal.name}`}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
+        <button className="icon-btn !h-8 !w-8 shrink-0" onClick={() => void deleteGoalAndMoves()} aria-label={`Excluir meta ${goal.name}`}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
       </div>
-      <div className="progress mt-2 !h-2"><span style={{ width: `${pct}%` }} /></div>
-      <div className="mt-2 flex items-center gap-2">
-        <input className="input !min-h-9 flex-1 text-sm" inputMode="decimal" placeholder="Guardar R$ (ex.: 20)" value={value} onChange={(e) => setValue(e.target.value)} aria-label={`Valor para guardar em ${goal.name}`} />
-        <button className="btn-secondary !min-h-9 shrink-0 text-xs" onClick={() => void contribute()}>Guardar</button>
+      <div className="progress mt-2 !h-2" role="progressbar" aria-label={`Progresso da meta ${goal.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={done ? 100 : pct}><span style={{ width: `${pct}%` }} /></div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <input className="input !min-h-9 min-w-0 flex-1 text-sm" inputMode="decimal" placeholder="Valor R$ (ex.: 20)" value={value} onChange={(e) => { setValue(e.target.value); setError(null); }} aria-label={`Valor para guardar ou retirar em ${goal.name}`} />
+        <button className="btn-secondary !min-h-9 shrink-0 text-xs" disabled={busy} onClick={() => void move(1)} aria-label={`Guardar em ${goal.name}`}><PiggyBank className="h-3.5 w-3.5" aria-hidden="true" /> Guardar</button>
+        <button className="btn-secondary !min-h-9 shrink-0 text-xs" disabled={busy || goal.saved <= 0} onClick={() => void move(-1)} aria-label={`Retirar de ${goal.name}`}><ArrowDownLeft className="h-3.5 w-3.5" aria-hidden="true" /> Retirar</button>
       </div>
-      <p className="mt-1 text-[11px] text-[var(--text-muted)]">{pct}% da meta{goal.saved >= goal.target ? ', você conseguiu!' : ''}</p>
+      {error && <p role="alert" className="mt-2 text-xs text-[var(--danger)]">{error}</p>}
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        <p className="text-[11px] text-[var(--text-muted)]">{pct}% da meta{goal.saved >= goal.target && goal.target > 0 ? ', você conseguiu!' : ''}</p>
+        {moves.length > 0 && (
+          <button type="button" className="text-[11px] font-medium text-[var(--accent)] hover:underline" aria-expanded={showMoves} onClick={() => setShowMoves((v) => !v)}>
+            {showMoves ? 'Ocultar movimentações' : `Ver movimentações (${moves.length})`}
+          </button>
+        )}
+      </div>
+      {showMoves && moves.length > 0 && (
+        <ul className="mt-2 space-y-1 border-t border-[var(--border)] pt-2" aria-label={`Movimentações de ${goal.name}`}>
+          {moves.map((item) => (
+            <li key={item.id} className="flex items-center justify-between gap-2 text-[11.5px]">
+              <span className="text-[var(--text-muted)]">{formatDateBR(item.createdAt.slice(0, 10))}</span>
+              <span className={cn('font-medium tabular-nums', item.kind === 'withdraw' ? 'text-[var(--danger)]' : 'text-[var(--ok)]')}>
+                {item.kind === 'withdraw' ? '−' : '+'} {money(item.amount)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

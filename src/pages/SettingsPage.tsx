@@ -1,9 +1,12 @@
-﻿import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+﻿import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Database, Palette, Settings2, SlidersHorizontal, UserRound } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { cn } from '@/utils/date';
+import { SkeletonList } from '@/components/ui';
 import { useAppStore, type ThemePreference } from '@/stores/appStore';
 import { ACCENTS, normalizeAccent } from '@/utils/accent';
 import { PageHeader } from '@/components/ui';
-import { Palette, SlidersHorizontal, UserRound } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { exportBackup, markBackupExported } from '@/services/backup';
 import { THEME_BY_ID, parseCustomization, serializeCustomization } from '@/services/customization';
@@ -13,6 +16,31 @@ import { ComfortSection } from '@/features/settings/ComfortSection';
 import { IdentityCard } from '@/features/profile/IdentityCard';
 import { StorageMeter } from '@/components/StorageMeter';
 import { cleanName } from '@/services/identity';
+
+// Abas pesadas carregam sob demanda: abrir Configurações não baixa temas/dados até precisar.
+const ThemesPage = lazy(() => import('@/pages/ThemesPage').then((m) => ({ default: m.ThemesPage })));
+const CustomizePage = lazy(() => import('@/pages/CustomizePage').then((m) => ({ default: m.CustomizePage })));
+const DataPage = lazy(() => import('@/pages/DataPage').then((m) => ({ default: m.DataPage })));
+const MySpacePage = lazy(() => import('@/pages/MySpacePage').then((m) => ({ default: m.MySpacePage })));
+
+type SettingsTab = 'geral' | 'temas' | 'aparencia' | 'dados' | 'espaco';
+
+const SETTINGS_TABS: Array<{ id: SettingsTab; label: string; hint: string; icon: LucideIcon }> = [
+  { id: 'geral', label: 'Geral', hint: 'Preferências e atalhos', icon: Settings2 },
+  { id: 'temas', label: 'Temas', hint: 'Galeria e temas próprios', icon: Palette },
+  { id: 'aparencia', label: 'Aparência', hint: 'Painéis, módulos e perfil', icon: SlidersHorizontal },
+  { id: 'dados', label: 'Dados', hint: 'Backup, importação e lixeira', icon: Database },
+  { id: 'espaco', label: 'Meu Espaço', hint: 'Perfil, metas e atalhos', icon: UserRound },
+];
+
+const TAB_ALIASES: Record<string, SettingsTab> = {
+  geral: 'geral', preferencias: 'geral', temas: 'temas', aparencia: 'aparencia', personalizar: 'aparencia',
+  dados: 'dados', backup: 'dados', espaco: 'espaco', 'meu-espaco': 'espaco',
+};
+
+function parseSettingsTab(raw: string | null): SettingsTab {
+  return (raw && TAB_ALIASES[raw]) || 'geral';
+}
 
 interface PrefForm {
   userName: string;
@@ -25,6 +53,7 @@ interface PrefForm {
   vibration: boolean;
   autoDone: boolean;
   autoDoneMinutes: string;
+  workoutMusicMode: 'ask' | 'open' | 'off';
 }
 
 const fromValues = (v: Record<string, string>): PrefForm => ({
@@ -38,9 +67,18 @@ const fromValues = (v: Record<string, string>): PrefForm => ({
   vibration: v.vibration_enabled !== 'false',
   autoDone: v.auto_done_enabled !== 'false',
   autoDoneMinutes: v.auto_done_after_minutes || '180',
+  workoutMusicMode: v.workout_music_mode === 'open' || v.workout_music_mode === 'off' ? v.workout_music_mode : 'ask',
 });
 
 export function SettingsPage() {
+  const [params, setParams] = useSearchParams();
+  const tab = parseSettingsTab(params.get('aba'));
+  const selectTab = (next: SettingsTab) => {
+    const nextParams = new URLSearchParams(params);
+    if (next === 'geral') nextParams.delete('aba'); else nextParams.set('aba', next);
+    setParams(nextParams, { replace: true });
+  };
+
   const theme = useAppStore((s) => s.theme);
   const setTheme = useAppStore((s) => s.setTheme);
   const values = useSettingsStore((s) => s.values);
@@ -106,6 +144,7 @@ export function SettingsPage() {
       await setSetting('vibration_enabled', form.vibration ? 'true' : 'false');
       await setSetting('auto_done_enabled', form.autoDone ? 'true' : 'false');
       await setSetting('auto_done_after_minutes', String(Math.round(autoDoneMinutes)));
+      await setSetting('workout_music_mode', form.workoutMusicMode);
       setSaved(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível salvar as preferências.');
@@ -133,15 +172,51 @@ export function SettingsPage() {
       <PageHeader
         eyebrow="Sistema"
         title="Configurações"
-        description="Ajuste preferências locais e mantenha seus dados sob controle."
+        description="Preferências, temas, aparência, dados e seu espaço reunidos num só lugar. Tudo fica neste aparelho."
       />
 
-      <nav className="flex flex-wrap gap-2" aria-label="Atalhos de personalização">
-        <Link to="/meu-espaco" className="chip !min-h-9 !px-3 !text-xs"><UserRound className="h-3.5 w-3.5" aria-hidden="true" /> Meu Espaço</Link>
-        <Link to="/temas" className="chip !min-h-9 !px-3 !text-xs"><Palette className="h-3.5 w-3.5" aria-hidden="true" /> Temas</Link>
-        <Link to="/personalizar" className="chip !min-h-9 !px-3 !text-xs"><SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" /> Personalizar</Link>
+      <nav className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="Seções das Configurações">
+        {SETTINGS_TABS.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => selectTab(item.id)}
+              className={cn(
+                'flex min-h-[54px] items-center gap-2.5 rounded-[14px] border px-3 py-2 text-left transition',
+                active
+                  ? 'border-[color-mix(in_srgb,var(--accent)_45%,var(--border))] bg-[var(--accent-muted)] text-[var(--text)]'
+                  : 'border-[var(--border)] bg-[var(--bg-elev)] text-[var(--text-muted)] hover:border-[var(--border-strong)]',
+              )}
+            >
+              <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-[var(--accent)]' : 'text-[var(--text-soft)]')} aria-hidden="true" />
+              <span className="min-w-0">
+                <span className="block truncate text-[13px] font-semibold">{item.label}</span>
+                <span className="block truncate text-[11px] text-[var(--text-soft)]">{item.hint}</span>
+              </span>
+            </button>
+          );
+        })}
       </nav>
 
+      {tab === 'temas' && (
+        <Suspense fallback={<SkeletonList rows={4} />}><ThemesPage embedded /></Suspense>
+      )}
+      {tab === 'aparencia' && (
+        <Suspense fallback={<SkeletonList rows={4} />}><CustomizePage embedded /></Suspense>
+      )}
+      {tab === 'dados' && (
+        <Suspense fallback={<SkeletonList rows={4} />}><DataPage embedded /></Suspense>
+      )}
+      {tab === 'espaco' && (
+        <Suspense fallback={<SkeletonList rows={4} />}><MySpacePage embedded /></Suspense>
+      )}
+
+      {tab === 'geral' && (
+        <>
       <IdentityCard />
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -277,6 +352,23 @@ export function SettingsPage() {
               </label>
             </div>
 
+            <div className="rounded-[14px] border border-[var(--border)] bg-[var(--bg-muted)] p-4">
+              <label className="text-sm font-medium" htmlFor="set-workout-music">Playlist de treino ao iniciar um treino</label>
+              <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
+                O ORBE não toca música escondido nem simula player: ele só abre ou oferece o link da playlist marcada como “de treino” em Música.
+              </p>
+              <select
+                id="set-workout-music"
+                className="input mt-3 max-w-md"
+                value={form.workoutMusicMode}
+                onChange={(e) => update('workoutMusicMode', e.target.value as PrefForm['workoutMusicMode'])}
+              >
+                <option value="ask">Perguntar no modo de treino (padrão)</option>
+                <option value="open">Abrir a playlist automaticamente ao iniciar</option>
+                <option value="off">Não oferecer música durante o treino</option>
+              </select>
+            </div>
+
             {error && <p className="text-sm text-[var(--danger)]" role="alert">{error}</p>}
             <div className="flex flex-wrap items-center gap-3">
               <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Salvando...' : 'Salvar preferências'}</button>
@@ -285,6 +377,8 @@ export function SettingsPage() {
           </form>
         </section>
       </div>
+        </>
+      )}
     </div>
   );
 }

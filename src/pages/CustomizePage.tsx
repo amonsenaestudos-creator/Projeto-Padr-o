@@ -41,7 +41,7 @@ const NAV_ROUTES = [
   { to: '/configuracoes', label: 'Configurações' },
 ];
 
-export function CustomizePage() {
+export function CustomizePage({ embedded = false }: { embedded?: boolean } = {}) {
   const values = useSettingsStore((s) => s.values);
   const setSetting = useSettingsStore((s) => s.setSetting);
   const save = useSaveStatus();
@@ -180,20 +180,22 @@ export function CustomizePage() {
 
   return (
     <div className="flex flex-col gap-4 md:gap-5">
-      <PageHeader
-        eyebrow="Sistema"
-        title="Personalizar"
-        description="Ajuste aparência, painéis, navegação, comportamento, assistente, notificações, módulos e perfis. Nada é salvo até você aplicar."
-        actions={(
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={livePreview ? 'btn-primary text-xs' : 'btn-secondary text-xs'} onClick={() => setLivePreview((v) => !v)} aria-pressed={livePreview}>
-              <Eye className="h-4 w-4" aria-hidden="true" /> Prévia ao vivo: {livePreview ? 'ligada' : 'desligada'}
-            </button>
-            <button type="button" className="btn-secondary text-xs" onClick={discard} disabled={!dirty || busy}><Undo2 className="h-4 w-4" aria-hidden="true" /> Descartar</button>
-            <button type="button" className="btn-primary text-xs" onClick={() => void apply()} disabled={!dirty || busy}><Save className="h-4 w-4" aria-hidden="true" /> {busy ? 'Salvando…' : 'Aplicar alterações'}</button>
-          </div>
-        )}
-      />
+      {!embedded && (
+        <PageHeader
+          eyebrow="Sistema"
+          title="Personalizar"
+          description="Ajuste aparência, painéis, navegação, comportamento, assistente, notificações, módulos e perfis. Nada é salvo até você aplicar."
+          actions={(
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={livePreview ? 'btn-primary text-xs' : 'btn-secondary text-xs'} onClick={() => setLivePreview((v) => !v)} aria-pressed={livePreview}>
+                <Eye className="h-4 w-4" aria-hidden="true" /> Prévia ao vivo: {livePreview ? 'ligada' : 'desligada'}
+              </button>
+              <button type="button" className="btn-secondary text-xs" onClick={discard} disabled={!dirty || busy}><Undo2 className="h-4 w-4" aria-hidden="true" /> Descartar</button>
+              <button type="button" className="btn-primary text-xs" onClick={() => void apply()} disabled={!dirty || busy}><Save className="h-4 w-4" aria-hidden="true" /> {busy ? 'Salvando…' : 'Aplicar alterações'}</button>
+            </div>
+          )}
+        />
+      )}
 
       <StatusMessage message={save.message} tone={save.tone} />
       {error && <p className="rounded-[12px] border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{error}</p>}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Database, Focus, Keyboard, LayoutGrid, Moon, Network, Palette, Plus, Search, Settings, SlidersHorizontal, Sparkles, Terminal, UserRound, X } from 'lucide-react';
+import { ArrowRight, Database, Focus, Keyboard, LayoutGrid, Moon, Network, Palette, PanelRight, Plus, Search, Settings, SlidersHorizontal, Sparkles, Terminal, UserRound, X } from 'lucide-react';
 import { useTaskStore } from '@/stores/taskStore';
 import { useNoteStore } from '@/stores/noteStore';
 import { useEventStore } from '@/stores/eventStore';
@@ -127,6 +127,10 @@ export function SearchCommand({ open, onClose }: { open: boolean; onClose: () =>
     {
       id: 'focus', label: 'Modo foco', hint: 'Esconder a barra lateral e ampliar o conteúdo (atalho F)', icon: Focus,
       run: () => window.dispatchEvent(new CustomEvent('focus:toggle')),
+    },
+    {
+      id: 'panel', label: 'Painel de trabalho', hint: 'Abrir ou fechar o painel lateral no desktop (atalho P)', icon: PanelRight,
+      run: () => window.dispatchEvent(new CustomEvent('panel:toggle')),
     },
     {
       id: 'connections', label: 'Mapa de conexões', hint: 'Ver o grafo de anotações, Biblioteca e entidades', icon: Network,

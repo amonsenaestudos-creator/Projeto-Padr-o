@@ -42,6 +42,13 @@ export async function addExercise(workoutId: string, i: ExerciseInput): Promise<
     [createId(), workoutId, i.name.trim(), i.muscleGroup.trim(), i.setsCount || 3, i.reps.trim(), i.weight.trim(), i.restSeconds, i.notes.trim(), order, ts, ts],
   );
 }
+export async function updateExercise(id: string, i: ExerciseInput): Promise<void> {
+  if (!i.name.trim()) throw new Error('Dê um nome ao exercício.');
+  await db.run(
+    'UPDATE exercises SET name = ?, muscle_group = ?, sets_count = ?, reps = ?, weight = ?, rest_seconds = ?, notes = ?, updated_at = ? WHERE id = ?',
+    [i.name.trim(), i.muscleGroup.trim(), i.setsCount || 3, i.reps.trim(), i.weight.trim(), i.restSeconds, i.notes.trim(), nowIso(), id],
+  );
+}
 export async function deleteExercise(id: string): Promise<void> { await db.run('DELETE FROM exercises WHERE id = ?', [id]); }
 export async function listWorkoutLogs(): Promise<WorkoutLog[]> {
   const rows = await db.query<any>('SELECT * FROM workout_logs ORDER BY date DESC, created_at DESC');

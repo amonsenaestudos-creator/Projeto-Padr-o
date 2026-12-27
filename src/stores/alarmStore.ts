@@ -38,7 +38,7 @@ export const useAlarmStore = create<AlarmState>((set, get) => ({
   },
   toggle: async (alarm) => {
     await get().update(alarm.id, {
-      label: alarm.label, time: alarm.time, weekdays: alarm.weekdays, enabled: !alarm.enabled, vibrate: alarm.vibrate, snoozeMinutes: alarm.snoozeMinutes,
+      label: alarm.label, time: alarm.time, weekdays: alarm.weekdays, onDate: alarm.onDate, enabled: !alarm.enabled, vibrate: alarm.vibrate, snoozeMinutes: alarm.snoozeMinutes,
     });
   },
   sendTest: async () => {

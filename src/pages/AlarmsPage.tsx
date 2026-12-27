@@ -1,13 +1,14 @@
 ﻿import { useEffect, useState } from 'react';
 import { useAlarmStore } from '@/stores/alarmStore';
-import { isNativeAlarmRuntime } from '@/services/alarms';
+import { isNativeAlarmRuntime, nextTriggerFor, validateAlarmOnDate } from '@/services/alarms';
 import type { AlarmRow, AlarmInput, ScheduleOutcome } from '@/services/alarms';
-import { cn } from '@/utils/date';
+import { cn, formatDateBR, todayISO } from '@/utils/date';
 import { SkeletonList, PageHeader } from '@/components/ui';
 
 const dayShort = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
-function repeatLabel(days: number[] | null): string {
+function repeatLabel(onDate: string | null, days: number[] | null): string {
+  if (onDate) return `${formatDateBR(onDate)} (data específica, uma vez)`;
   if (!days || days.length === 0) return 'Uma vez (próxima ocorrência)';
   if (days.length === 7) return 'Todos os dias';
   const sorted = [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
@@ -21,6 +22,7 @@ function outcomeText(o: ScheduleOutcome | undefined, alarm: AlarmRow): string | 
   switch (o.status) {
     case 'scheduled': return `Agendado no Android (${o.count} ${o.count === 1 ? 'disparo' : 'disparos'}).`;
     case 'disabled': return 'Alarme desativado.';
+    case 'expired': return o.reason;
     case 'unsupported': return alarm.enabled ? 'Salvo, mas não dispara no navegador. Use o app Android para alarmes reais.' : 'Alarme desativado.';
     case 'denied': return o.reason;
     case 'error': return o.reason;
@@ -132,8 +134,11 @@ export function AlarmsPage() {
                   </div>
                   <p className="mt-1.5 text-[15px] font-medium">{alarm.label}</p>
                   <p className="mt-1 text-xs text-[var(--text-muted)]">
-                    {repeatLabel(alarm.weekdays)}{alarm.vibrate ? ' • vibração' : ' • sem vibração'}
+                    {repeatLabel(alarm.onDate, alarm.weekdays)}{alarm.vibrate ? ' • vibração' : ' • sem vibração'}
                   </p>
+                  {alarm.onDate && alarm.enabled && !nextTriggerFor(alarm) && (
+                    <p className="mt-1 text-xs font-medium text-[var(--warn)]">A data deste alarme já passou. Edite para escolher outra.</p>
+                  )}
                 </div>
 
                 <button
@@ -180,7 +185,8 @@ export function AlarmsPage() {
 function AlarmForm({ initial, onCancel, onSubmit }: { initial: AlarmRow | null; onCancel: () => void; onSubmit: (i: AlarmInput) => Promise<void> }) {
   const [label, setLabel] = useState(initial?.label ?? '');
   const [time, setTime] = useState(initial?.time ?? '07:00');
-  const [mode, setMode] = useState<'once' | 'days'>(initial?.weekdays && initial.weekdays.length ? 'days' : 'once');
+  const [mode, setMode] = useState<'once' | 'date' | 'days'>(initial?.onDate ? 'date' : initial?.weekdays && initial.weekdays.length ? 'days' : 'once');
+  const [onDate, setOnDate] = useState(initial?.onDate ?? '');
   const [days, setDays] = useState<number[]>(initial?.weekdays ?? [1, 2, 3, 4, 5]);
   const [vibrate, setVibrate] = useState(initial?.vibrate ?? true);
   const [enabled, setEnabled] = useState(initial?.enabled ?? true);
@@ -194,11 +200,21 @@ function AlarmForm({ initial, onCancel, onSubmit }: { initial: AlarmRow | null; 
     if (!label.trim()) { setError('Dê um nome ao alarme (ex.: Acordar, Estudar).'); return; }
     if (!/^\d{2}:\d{2}$/.test(time)) { setError('Informe um horário válido.'); return; }
     if (mode === 'days' && days.length === 0) { setError('Escolha pelo menos um dia da semana.'); return; }
+    if (mode === 'date') {
+      const dateError = validateAlarmOnDate(onDate, time);
+      if (dateError) { setError(dateError); return; }
+    }
     setError(null); setSubmitting(true);
     try {
       await onSubmit({
-        label: label.trim(), time, weekdays: mode === 'days' ? days : null, enabled, vibrate, snoozeMinutes: initial?.snoozeMinutes ?? 10,
+        label: label.trim(), time,
+        weekdays: mode === 'days' ? days : null,
+        onDate: mode === 'date' ? onDate : null,
+        enabled, vibrate, snoozeMinutes: initial?.snoozeMinutes ?? 10,
       });
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível salvar o alarme.');
     } finally { setSubmitting(false); }
   };
 
@@ -219,12 +235,23 @@ function AlarmForm({ initial, onCancel, onSubmit }: { initial: AlarmRow | null; 
         <p className="label">Repetição</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={cn('chip', mode === 'once' && 'chip-active')} onClick={() => setMode('once')}>Uma vez</button>
+          <button type="button" className={cn('chip', mode === 'date' && 'chip-active')} onClick={() => { setMode('date'); if (!onDate) setOnDate(todayISO()); }}>Data específica</button>
           <button type="button" className={cn('chip', mode === 'days' && 'chip-active')} onClick={() => setMode('days')}>Dias específicos</button>
         </div>
         <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
-          {mode === 'once' ? 'Dispara uma única vez na próxima ocorrência do horário.' : 'Repete toda semana nos dias escolhidos.'}
+          {mode === 'once' ? 'Dispara uma única vez na próxima ocorrência do horário.' : mode === 'date' ? 'Dispara uma única vez na data e no horário escolhidos. Ex.: 14/01 às 15:00.' : 'Repete toda semana nos dias escolhidos.'}
         </p>
       </div>
+
+      {mode === 'date' && (
+        <div className="sm:max-w-[240px]">
+          <label className="label" htmlFor="al-date">Data do alarme *</label>
+          <input id="al-date" type="date" className="input" min={todayISO()} value={onDate} onChange={(e) => setOnDate(e.target.value)} required />
+          <p className="mt-1.5 text-xs leading-5 text-[var(--text-muted)]">
+            {onDate ? `${formatDateBR(onDate)} às ${time}.` : 'Escolha uma data futura.'} No navegador o alarme fica salvo, mas não dispara com o app fechado; o disparo real é no app Android.
+          </p>
+        </div>
+      )}
 
       {mode === 'days' && (
         <div>

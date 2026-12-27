@@ -3,7 +3,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight,
-  BookMarked, CircleHelp, ClipboardCheck, Code2, Command, Database, Dumbbell, Eye, EyeOff, FileText, Focus, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, Keyboard, LayoutGrid, ListChecks, Minimize2, Moon, Music2, Palette, Plug, Pencil, Plus, Scissors, Search, Settings, SlidersHorizontal, Sparkles, Sun, UserRound, Wallet,
+  BookMarked, CircleHelp, ClipboardCheck, Code2, Command, Database, Dumbbell, Eye, EyeOff, FileText, Focus, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, Keyboard, LayoutGrid, ListChecks, Minimize2, Moon, Music2, Palette, PanelRight, Plug, Pencil, Plus, Scissors, Search, Settings, SlidersHorizontal, Sparkles, Sun, UserRound, Wallet,
 } from 'lucide-react';
 import { MENU_ITEMS } from '@/config/navItems';
 import { BottomNav } from '@/components/BottomNav';
@@ -14,6 +14,8 @@ const QuickAddSheet = lazy(() => import('@/components/QuickAddSheet').then((m) =
 const ShortcutsDialog = lazy(() => import('@/components/ShortcutsDialog').then((m) => ({ default: m.ShortcutsDialog })));
 const RetroTerminal = lazy(() => import('@/components/RetroTerminal').then((m) => ({ default: m.RetroTerminal })));
 const CommandCenter = lazy(() => import('@/components/CommandCenter').then((m) => ({ default: m.CommandCenter })));
+// Painel de trabalho (Workspace desktop): só é baixado/montado quando aberto em tela larga.
+const WorkspacePanel = lazy(() => import('@/components/WorkspacePanel').then((m) => ({ default: m.WorkspacePanel })));
 import { isKonamiSequence, pushKeyBuffer, resolveGotoSequence } from '@/services/shortcuts';
 import { MobilePersonalizationMenu } from '@/components/MobilePersonalizationMenu';
 import { ConnectionBadge, UpdateBanner } from '@/components/PwaStatus';
@@ -24,9 +26,11 @@ import { cn } from '@/utils/date';
 import { SkeletonList } from '@/components/ui';
 import { parseHiddenNav, toggleHiddenNav } from '@/utils/menuPrefs';
 import { useRecentPages } from '@/hooks/useRecentPages';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { parseIdentity } from '@/services/identity';
 import { useAppStore } from '@/stores/appStore';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { WORKSPACE_PANEL_KEY, isWorkspacePanelOpen, nextWorkspacePanelValue } from '@/services/workspace';
 
 type NavItem = { to: string; label: string; icon: typeof Home; end?: boolean; section: string; hint?: string };
 
@@ -58,6 +62,18 @@ export function AppLayout() {
   const workspaceName = customWorkspace || 'ORBE';
   const hiddenRaw = useSettingsStore((s) => s.values.nav_hidden);
   const setSetting = useSettingsStore((s) => s.setSetting);
+  const workspacePanelRaw = useSettingsStore((s) => s.values[WORKSPACE_PANEL_KEY]);
+  const workspacePanelOpen = isWorkspacePanelOpen(workspacePanelRaw);
+  // O painel só é montado (e baixado) em telas largas; no celular o app fica leve.
+  const isWideScreen = useMediaQuery('(min-width: 1280px)');
+  // Lê o valor atual direto da loja para funcionar também dentro de listeners antigos.
+  const toggleWorkspacePanel = () => {
+    const store = useSettingsStore.getState();
+    void store.setSetting(WORKSPACE_PANEL_KEY, nextWorkspacePanelValue(store.values[WORKSPACE_PANEL_KEY]));
+  };
+  const closeWorkspacePanel = () => {
+    void useSettingsStore.getState().setSetting(WORKSPACE_PANEL_KEY, '0');
+  };
   const hiddenNav = parseHiddenNav(hiddenRaw);
   const collapsedSections = parseHiddenNav(useSettingsStore((s) => s.values.nav_sections_collapsed));
   const { recent } = useRecentPages(location.pathname);
@@ -147,6 +163,12 @@ export function AppLayout() {
           setFocusMode((v) => !v);
           return;
         }
+        if (e.key.toLowerCase() === 'p') {
+          e.preventDefault();
+          keyBufferRef.current = [];
+          toggleWorkspacePanel();
+          return;
+        }
       }
     };
     window.addEventListener('keydown', onKey);
@@ -188,6 +210,7 @@ export function AppLayout() {
     window.addEventListener('search:open', openSearch);
     window.addEventListener('command:open', openCommand);
     window.addEventListener('assistant:ask', askAssistant);
+    window.addEventListener('panel:toggle', toggleWorkspacePanel);
     return () => {
       window.removeEventListener('shortcuts:open', openShortcuts);
       window.removeEventListener('terminal:open', openTerminal);
@@ -196,6 +219,7 @@ export function AppLayout() {
       window.removeEventListener('search:open', openSearch);
       window.removeEventListener('command:open', openCommand);
       window.removeEventListener('assistant:ask', askAssistant);
+      window.removeEventListener('panel:toggle', toggleWorkspacePanel);
     };
   }, []);
 
@@ -446,6 +470,21 @@ export function AppLayout() {
                   <kbd className="hidden rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-[10px] font-semibold lg:inline">Ctrl K</kbd>
                 </button>
                 <button
+                  onClick={toggleWorkspacePanel}
+                  className={cn(
+                    'hidden h-10 items-center gap-2 rounded-xl border bg-[var(--bg-elev)] px-3 text-xs font-medium transition-colors xl:inline-flex',
+                    workspacePanelOpen
+                      ? 'border-[color-mix(in_srgb,var(--accent)_45%,var(--border))] bg-[var(--accent-muted)] text-[var(--accent)]'
+                      : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]',
+                  )}
+                  aria-label={workspacePanelOpen ? 'Fechar painel de trabalho' : 'Abrir painel de trabalho'}
+                  aria-pressed={workspacePanelOpen}
+                  title={workspacePanelOpen ? 'Fechar painel de trabalho (P)' : 'Abrir painel de trabalho (P)'}
+                >
+                  <PanelRight className="h-[18px] w-[18px]" aria-hidden="true" />
+                  <span className="hidden 2xl:inline">Painel</span>
+                </button>
+                <button
                   onClick={() => setFocusMode((v) => !v)}
                   className={cn(
                     'hidden h-10 w-10 items-center justify-center rounded-xl border bg-[var(--bg-elev)] transition-colors lg:inline-flex',
@@ -505,6 +544,13 @@ export function AppLayout() {
             </div>
           </main>
         </div>
+
+        {/* --------------------- Painel de trabalho (desktop) ------------------- */}
+        {workspacePanelOpen && isWideScreen && (
+          <Suspense fallback={null}>
+            <WorkspacePanel onClose={closeWorkspacePanel} />
+          </Suspense>
+        )}
       </div>
       <UpdateBanner />
       <BottomNav onQuickAdd={() => setQuickOpen(true)} />
@@ -531,12 +577,14 @@ function pageMeta(pathname: string): { title: string; subtitle?: string } {
   if (item) return { title: item.label, subtitle: item.hint };
   const map: Record<string, { title: string; subtitle?: string }> = {
     '/boas-vindas': { title: 'Boas-vindas', subtitle: 'Primeiros passos no ORBE' },
+    '/treino': { title: 'Modo de treino', subtitle: 'Sessão em andamento, séries e descanso' },
     '/menu': { title: 'Menu', subtitle: 'Todos os módulos em um só lugar' },
     '/caixa': { title: 'Caixa de entrada', subtitle: 'Capture agora, organize depois' },
     '/projetos': { title: 'Projetos', subtitle: 'Objetivos, etapas e tarefas' },
     '/revisao': { title: 'Revisão', subtitle: 'Diária e semanal' },
     '/historico': { title: 'Histórico', subtitle: 'O que mudou' },
-    '/glowup': { title: 'Glow Up', subtitle: 'Cabelo, pele e autocuidado' },
+    '/autocuidado': { title: 'Autocuidado', subtitle: 'Glow Up, guarda-roupa, corpo e compras' },
+  '/glowup': { title: 'Autocuidado', subtitle: 'Cabelo, pele e autocuidado' },
     '/bloqueios': { title: 'Bloqueios fixos', subtitle: 'Aulas, ônibus, igreja, descanso' },
   };
   return map[pathname] ?? { title: 'Página não encontrada', subtitle: 'Essa página saiu do ORBE — use a busca ou volte ao início.' };

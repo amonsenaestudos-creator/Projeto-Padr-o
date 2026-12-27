@@ -19,7 +19,7 @@ function syncThemePreference(theme: ThemeDef, setTheme: (t: ThemePreference) => 
   void setSetting('theme', pref);
 }
 
-export function ThemesPage() {
+export function ThemesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const values = useSettingsStore((s) => s.values);
   const setSetting = useSettingsStore((s) => s.setSetting);
   const setTheme = useAppStore((s) => s.setTheme);
@@ -106,18 +106,20 @@ export function ThemesPage() {
 
   return (
     <div className="flex flex-col gap-4 md:gap-5">
-      <PageHeader
-        eyebrow="Sistema"
-        title="Temas"
-        description="Galeria visual do app. Veja a prévia antes de aplicar, o tema só muda quando você confirma."
-        actions={(
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-secondary text-xs" onClick={() => setEditing('new')}><Plus className="h-4 w-4" aria-hidden="true" /> Criar tema</button>
-            <button type="button" className="btn-secondary text-xs" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" aria-hidden="true" /> Importar</button>
-            <button type="button" className="btn-secondary text-xs" onClick={() => downloadTextFile('central-rotina-temas.json', exportThemesJSON(allThemes), 'application/json')}><Download className="h-4 w-4" aria-hidden="true" /> Exportar</button>
-          </div>
-        )}
-      />
+      {!embedded && (
+        <PageHeader
+          eyebrow="Sistema"
+          title="Temas"
+          description="Galeria visual do app. Veja a prévia antes de aplicar, o tema só muda quando você confirma."
+          actions={(
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-secondary text-xs" onClick={() => setEditing('new')}><Plus className="h-4 w-4" aria-hidden="true" /> Criar tema</button>
+              <button type="button" className="btn-secondary text-xs" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" aria-hidden="true" /> Importar</button>
+              <button type="button" className="btn-secondary text-xs" onClick={() => downloadTextFile('central-rotina-temas.json', exportThemesJSON(allThemes), 'application/json')}><Download className="h-4 w-4" aria-hidden="true" /> Exportar</button>
+            </div>
+          )}
+        />
+      )}
       <input
         ref={fileRef} type="file" accept="application/json,.json" className="sr-only" aria-label="Importar arquivo de temas"
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; const r = new FileReader(); r.onload = () => void importThemes(String(r.result ?? '')); r.onerror = () => save.show('Não foi possível ler o arquivo.', 'error'); r.readAsText(f); }}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   CalendarDays, CalendarRange, Check, ChevronLeft, ChevronRight, Clock, Coffee, ListChecks, Pencil, Plus, RotateCcw,
-  Save, SkipForward, TimerReset, Trash2, TriangleAlert, X,
+  Save, SkipForward, Sparkles, TimerReset, Trash2, TriangleAlert, X,
 } from 'lucide-react';
 import { useRoutineStore } from '@/stores/routineStore';
 import { useEventStore } from '@/stores/eventStore';
@@ -9,9 +9,15 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import {
   evaluateDayLoad, expandRoutineDay, type Conflict, type DayLoad, type RoutineOccurrence,
 } from '@/services/routineEngine';
-import type { RoutineActivityKind, RoutineWithActivities } from '@/types';
+import {
+  RULE_KIND_LABEL, describeRule, minToClock, parseRoutineRules, parseRuleDecisions, proposeRuleBlocks,
+  removeRuleDecision, ruleBlocksToPseudoRoutines, ruleDecisionKey, serializeRoutineRules, serializeRuleDecisions,
+  setRuleDecision, validateAdjustedTime, validateRoutineRule,
+  type RoutineRule, type RoutineRuleKind,
+} from '@/services/routineRules';
+import type { EventItem, RoutineActivityKind, RoutineWithActivities } from '@/types';
 import type { RoutineInput } from '@/services/routines';
-import { cn, formatDateBR, todayISO, weekdayName } from '@/utils/date';
+import { cn, createId, formatDateBR, todayISO, weekdayName } from '@/utils/date';
 import { Modal, ConfirmDialog, PageHeader } from '@/components/ui';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 
@@ -44,7 +50,24 @@ const shortDate = (date: string): string => {
 };
 const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
-type Tab = 'day' | 'week' | 'routines';
+type Tab = 'day' | 'week' | 'routines' | 'rules';
+type RuleDecisionAction = 'accepted' | 'adjusted' | 'ignored' | 'undo';
+
+/** Faixas já ocupadas no dia (rotina fixa + compromissos com horário) para as regras não sobreporem. */
+function busyRangesFor(dateStr: string, routines: RoutineWithActivities[], events: EventItem[]): Array<{ label: string; start: number; end: number }> {
+  const occurrences = expandRoutineDay(routines, dateStr, []);
+  const routineRanges = occurrences.map((o) => ({
+    label: `${o.activity.title} (rotina)`, start: o.effectiveStartMin, end: o.effectiveEndMin,
+  }));
+  const eventRanges = events
+    .filter((e) => e.startDate === dateStr && e.startTime)
+    .map((e) => {
+      const start = toMin(e.startTime as string);
+      const end = e.endTime ? Math.max(start + 15, toMin(e.endTime)) : start + 60;
+      return { label: e.title, start, end };
+    });
+  return [...routineRanges, ...eventRanges];
+}
 
 export function PlanningPage() {
   const routines = useRoutineStore((s) => s.routines);
@@ -60,6 +83,7 @@ export function PlanningPage() {
   const events = useEventStore((s) => s.events);
   const loadEvents = useEventStore((s) => s.loadRange);
   const values = useSettingsStore((s) => s.values);
+  const setSetting = useSettingsStore((s) => s.setSetting);
 
   const today = todayISO();
   const [tab, setTab] = useState<Tab>('day');
@@ -70,6 +94,12 @@ export function PlanningPage() {
   const [postponeFor, setPostponeFor] = useState<string | null>(null);
   const [postponeTime, setPostponeTime] = useState('08:00');
   const [error, setError] = useState<string | null>(null);
+  const [editingRule, setEditingRule] = useState<RoutineRule | null | 'new'>(null);
+  const [confirmDeleteRuleId, setConfirmDeleteRuleId] = useState<string | null>(null);
+  const [adjustingRuleKey, setAdjustingRuleKey] = useState<string | null>(null);
+  const [adjustStart, setAdjustStart] = useState('08:00');
+  const [adjustEnd, setAdjustEnd] = useState('08:30');
+  const [adjustError, setAdjustError] = useState<string | null>(null);
 
   const dayStart = values.day_start || '06:00';
   const sleepTime = values.sleep_time || '22:30';
@@ -85,15 +115,23 @@ export function PlanningPage() {
     else void loadEvents(date, date);
   }, [tab, date, today, weekEnd, loadEvents]);
 
+  const rules = useMemo(() => parseRoutineRules(values.routine_rules), [values.routine_rules]);
+  const ruleDecisions = useMemo(() => parseRuleDecisions(values.routine_rule_decisions), [values.routine_rule_decisions]);
+
   const dayLogs = loadedDate === date ? logs : [];
   const dayOccurrences = useMemo(() => expandRoutineDay(routines, date, dayLogs), [routines, date, dayLogs]);
   const dayEvents = useMemo(
     () => events.filter((e) => e.startDate === date).sort((a, b) => (a.startTime ?? '99').localeCompare(b.startTime ?? '99')),
     [events, date],
   );
+  const ruleProposal = useMemo(
+    () => proposeRuleBlocks({ rules, date, decisions: ruleDecisions, busy: busyRangesFor(date, routines, events) }),
+    [rules, date, ruleDecisions, routines, events],
+  );
+  const acceptedRuleRoutines = useMemo(() => ruleBlocksToPseudoRoutines(ruleProposal.blocks), [ruleProposal]);
   const dayLoad = useMemo(
-    () => evaluateDayLoad({ date, routines, routineLogs: dayLogs, events: dayEvents, dayStart, sleepTime }),
-    [date, routines, dayLogs, dayEvents, dayStart, sleepTime],
+    () => evaluateDayLoad({ date, routines: [...routines, ...acceptedRuleRoutines], routineLogs: dayLogs, events: dayEvents, dayStart, sleepTime }),
+    [date, routines, acceptedRuleRoutines, dayLogs, dayEvents, dayStart, sleepTime],
   );
   const freeRanges = useMemo(() => computeFreeRanges(dayLoad, dayStart, sleepTime), [dayLoad, dayStart, sleepTime]);
 
@@ -102,11 +140,61 @@ export function PlanningPage() {
     for (let i = 0; i < 7; i++) {
       const d = addDays(today, i);
       const dayEvs = events.filter((e) => e.startDate === d);
-      const load = evaluateDayLoad({ date: d, routines, routineLogs: [], events: dayEvs, dayStart, sleepTime });
+      const proposal = proposeRuleBlocks({ rules, date: d, decisions: ruleDecisions, busy: busyRangesFor(d, routines, events) });
+      const accepted = ruleBlocksToPseudoRoutines(proposal.blocks);
+      const load = evaluateDayLoad({ date: d, routines: [...routines, ...accepted], routineLogs: [], events: dayEvs, dayStart, sleepTime });
       result.push({ date: d, load, events: dayEvs.length, missed: load.occurrences.length });
     }
     return result;
-  }, [today, events, routines, dayStart, sleepTime]);
+  }, [today, events, routines, rules, ruleDecisions, dayStart, sleepTime]);
+
+  const saveRules = async (next: RoutineRule[]) => {
+    await setSetting('routine_rules', serializeRoutineRules(next));
+  };
+  const saveRuleDecisions = async (next: typeof ruleDecisions) => {
+    await setSetting('routine_rule_decisions', serializeRuleDecisions(next));
+  };
+  const decideRule = async (ruleId: string, dateStr: string, action: RuleDecisionAction, times?: { startTime?: string | null; endTime?: string | null }) => {
+    const key = ruleDecisionKey(ruleId, dateStr);
+    setBusyKey(`rule:${key}`);
+    setError(null);
+    try {
+      const next = action === 'undo'
+        ? removeRuleDecision(ruleDecisions, ruleId, dateStr)
+        : setRuleDecision(ruleDecisions, ruleId, dateStr, action, times);
+      await saveRuleDecisions(next);
+      setAdjustError(null);
+      if (action !== 'accepted') setAdjustingRuleKey(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível salvar a decisão da regra.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+  const saveRule = async (rule: RoutineRule) => {
+    const exists = rules.some((r) => r.id === rule.id);
+    await saveRules(exists ? rules.map((r) => (r.id === rule.id ? rule : r)) : [...rules, rule]);
+    setEditingRule(null);
+  };
+  const toggleRule = async (rule: RoutineRule) => {
+    setError(null);
+    try {
+      await saveRules(rules.map((r) => (r.id === rule.id ? { ...r, active: !r.active } : r)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível atualizar a regra.');
+    }
+  };
+  const deleteRule = async (id: string) => {
+    setError(null);
+    try {
+      await saveRules(rules.filter((r) => r.id !== id));
+      await saveRuleDecisions(ruleDecisions.filter((d) => d.ruleId !== id));
+      setConfirmDeleteRuleId(null);
+      if (adjustingRuleKey?.startsWith(`${id}:`)) setAdjustingRuleKey(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível excluir a regra.');
+    }
+  };
 
   const act = async (key: string, fn: () => Promise<void>) => {
     setBusyKey(key);
@@ -130,7 +218,7 @@ export function PlanningPage() {
       <PageHeader
         eyebrow="Rotina"
         title="Planejamento"
-        description="Rotinas fixas por dia da semana, sua carga real e os registros de cada atividade. Nada é alterado sem você marcar."
+        description="Rotinas fixas, regras adaptativas por dia, mês, intervalo ou período do ano, sua carga real e os registros de cada atividade. Nada entra sozinho: blocos de regra têm origem visível e só valem depois de aceitos, ajustados ou ignorados."
         actions={(
           <button type="button" className="btn-primary shrink-0" onClick={() => { setError(null); setEditing('new'); }}>
             <Plus className="h-4 w-4" aria-hidden="true" /> Nova rotina
@@ -148,6 +236,9 @@ export function PlanningPage() {
           </button>
           <button role="tab" aria-selected={tab === 'routines'} className={tab === 'routines' ? 'is-active' : ''} onClick={() => setTab('routines')}>
             <ListChecks className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> Rotinas ({routines.length})
+          </button>
+          <button role="tab" aria-selected={tab === 'rules'} className={tab === 'rules' ? 'is-active' : ''} onClick={() => setTab('rules')}>
+            <Sparkles className="mr-1.5 inline h-4 w-4" aria-hidden="true" /> Regras ({rules.length})
           </button>
         </div>
         {tab === 'day' && (
@@ -252,6 +343,156 @@ export function PlanningPage() {
                   />
                 ))}
               </ul>
+            )}
+          </section>
+
+          <section className="card overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-5 py-4 md:px-6">
+              <div>
+                <p className="section-title">Rotina adaptativa</p>
+                <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">Regras de hoje</h2>
+                <p className="mt-1 max-w-2xl text-xs leading-5 text-[var(--text-muted)]">
+                  Blocos sugeridos pelas suas regras para este dia. Nada entra na carga do dia até você aceitar ou ajustar; ignorar vale só para esta data.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-[var(--text-muted)]">
+                  {ruleProposal.blocks.length + ruleProposal.ignored.length} {ruleProposal.blocks.length + ruleProposal.ignored.length === 1 ? 'bloco' : 'blocos'}
+                </span>
+                <button type="button" className="btn-secondary !min-h-9 px-3 text-xs" onClick={() => { setError(null); setEditingRule('new'); }}>
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Nova regra
+                </button>
+              </div>
+            </div>
+            {rules.length === 0 ? (
+              <p className="px-5 py-5 text-sm leading-6 text-[var(--text-muted)] md:px-6">
+                Nenhuma regra criada ainda. Regras servem para blocos que não são fixos toda semana — por exemplo, “alongar toda segunda, quarta e sexta às 7h”, “revisar finanças todo dia 5” ou “estudar a cada 3 dias”. Crie em <button type="button" className="font-medium text-[var(--accent)] hover:underline" onClick={() => setTab('rules')}>Regras</button>.
+              </p>
+            ) : ruleProposal.blocks.length === 0 && ruleProposal.ignored.length === 0 && ruleProposal.skipped.length === 0 ? (
+              <p className="px-5 py-5 text-sm leading-6 text-[var(--text-muted)] md:px-6">Nenhuma regra se aplica a este dia.</p>
+            ) : (
+              <>
+                {(ruleProposal.blocks.length > 0 || ruleProposal.ignored.length > 0) && (
+                  <ul className="divide-y divide-[var(--border)]">
+                    {ruleProposal.blocks.map((b) => {
+                      const key = ruleDecisionKey(b.rule.id, date);
+                      const busy = busyKey === `rule:${key}`;
+                      const adjusting = adjustingRuleKey === key;
+                      const statusLabel = b.status === 'accepted' ? 'Aceito' : b.status === 'adjusted' ? 'Ajustado' : 'Sugerido';
+                      const statusBadge = b.status === 'accepted' ? 'badge-ok' : b.status === 'adjusted' ? 'badge-warn' : 'badge-info';
+                      return (
+                        <li key={key} className={cn('px-5 py-4 md:px-6', b.status === 'adjusted' && 'bg-[var(--bg-subtle)]')}>
+                          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-medium">{b.rule.title}</p>
+                                <span className={cn('badge', statusBadge)}>{statusLabel}</span>
+                                <span className="badge badge-neutral">{kindLabel[b.rule.activityKind] ?? 'Outro'}</span>
+                              </div>
+                              <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
+                                <Clock className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />
+                                {minToClock(b.startMin)}–{minToClock(b.endMin)} ({hours(b.endMin - b.startMin)})
+                                {b.status === 'adjusted' && <span> · original {minToClock(b.baseStartMin)}–{minToClock(b.baseEndMin)}</span>}
+                              </p>
+                              <p className="mt-0.5 text-xs leading-5 text-[var(--text-soft)]">{b.origin}</p>
+                              {b.rule.notes && <p className="mt-0.5 text-xs leading-5 text-[var(--text-muted)]">{b.rule.notes}</p>}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+                              {b.status === 'suggested' && (
+                                <button type="button" className="btn-primary !min-h-[38px] px-3 text-xs" disabled={busy} onClick={() => void decideRule(b.rule.id, date, 'accepted')}>
+                                  <Check className="h-3.5 w-3.5" aria-hidden="true" /> Aceitar
+                                </button>
+                              )}
+                              {!adjusting && (
+                                <button
+                                  type="button" className="btn-secondary !min-h-[38px] px-3 text-xs" disabled={busy}
+                                  onClick={() => {
+                                    setAdjustingRuleKey(key); setAdjustError(null);
+                                    setAdjustStart(minToClock(b.startMin)); setAdjustEnd(minToClock(b.endMin));
+                                  }}
+                                >
+                                  <TimerReset className="h-3.5 w-3.5" aria-hidden="true" /> Ajustar
+                                </button>
+                              )}
+                              <button type="button" className="btn-ghost !min-h-[38px] px-2.5 text-xs" disabled={busy} onClick={() => void decideRule(b.rule.id, date, 'ignored')}>
+                                <SkipForward className="h-3.5 w-3.5" aria-hidden="true" /> Ignorar
+                              </button>
+                              {b.decision && (
+                                <button type="button" className="btn-ghost !min-h-[38px] px-2.5 text-xs" disabled={busy} onClick={() => void decideRule(b.rule.id, date, 'undo')}>
+                                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Desfazer
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          {adjusting && (
+                            <div className="mt-3 rounded-[12px] border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+                              <div className="flex flex-wrap items-end gap-2">
+                                <div>
+                                  <label className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]" htmlFor={`rule-adj-start-${b.rule.id}`}>Novo início</label>
+                                  <input id={`rule-adj-start-${b.rule.id}`} type="time" className="input !min-h-[40px] !w-auto !py-1.5 text-sm" value={adjustStart} onChange={(e) => { setAdjustStart(e.target.value); setAdjustError(null); }} />
+                                </div>
+                                <div>
+                                  <label className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]" htmlFor={`rule-adj-end-${b.rule.id}`}>Novo fim</label>
+                                  <input id={`rule-adj-end-${b.rule.id}`} type="time" className="input !min-h-[40px] !w-auto !py-1.5 text-sm" value={adjustEnd} onChange={(e) => { setAdjustEnd(e.target.value); setAdjustError(null); }} />
+                                </div>
+                                <button
+                                  type="button" className="btn-primary !min-h-[40px] px-3 text-xs" disabled={busy}
+                                  onClick={() => {
+                                    const timeError = validateAdjustedTime(adjustStart, adjustEnd);
+                                    if (timeError) { setAdjustError(timeError); return; }
+                                    void decideRule(b.rule.id, date, 'adjusted', { startTime: adjustStart, endTime: adjustEnd });
+                                  }}
+                                >
+                                  Salvar ajuste
+                                </button>
+                                <button type="button" className="btn-ghost !min-h-[40px] px-2.5 text-xs" disabled={busy} onClick={() => { setAdjustingRuleKey(null); setAdjustError(null); }}>
+                                  Cancelar
+                                </button>
+                              </div>
+                              <p className="mt-2 text-[11px] leading-4 text-[var(--text-soft)]">
+                                O ajuste vale só para {formatDateBR(date)}. Se o novo horário cruzar rotina, compromisso ou outra regra, ele aparece em “não sugeridas” abaixo.
+                              </p>
+                              {adjustError && <p className="mt-1.5 text-xs text-[var(--danger)]" role="alert">{adjustError}</p>}
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                    {ruleProposal.ignored.map((ig) => {
+                      const busy = busyKey === `rule:${ruleDecisionKey(ig.rule.id, date)}`;
+                      return (
+                        <li key={`ignored:${ig.rule.id}`} className="px-5 py-4 opacity-75 md:px-6">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-medium line-through">{ig.rule.title}</p>
+                                <span className="badge badge-neutral">Ignorado</span>
+                              </div>
+                              <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
+                                {minToClock(ig.startMin)}–{minToClock(ig.endMin)} · regra mantida, só não vale em {formatDateBR(date)}.
+                              </p>
+                              <p className="mt-0.5 text-xs leading-5 text-[var(--text-soft)]">{ig.origin}</p>
+                            </div>
+                            <button type="button" className="btn-ghost !min-h-[38px] px-2.5 text-xs" disabled={busy} onClick={() => void decideRule(ig.rule.id, date, 'undo')}>
+                              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Desfazer
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {ruleProposal.skipped.length > 0 && (
+                  <div className="border-t border-[var(--border)] bg-[var(--bg-subtle)] px-5 py-3 md:px-6">
+                    <p className="text-xs font-medium text-[var(--text-muted)]">Regras não sugeridas hoje (sem sobreposição):</p>
+                    <ul className="mt-1.5 space-y-1 text-xs leading-5 text-[var(--text-soft)]">
+                      {ruleProposal.skipped.map((s) => (
+                        <li key={`skip:${s.rule.id}`}><span className="font-medium text-[var(--text-muted)]">{s.rule.title}</span> — {s.reason}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
             )}
           </section>
 
@@ -393,11 +634,87 @@ export function PlanningPage() {
         </div>
       )}
 
+      {/* ----------------------------- Regras adaptativas ----------------------- */}
+      {tab === 'rules' && (
+        <div className="space-y-4">
+          <section className="card p-5 md:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="section-title">Rotina adaptativa</p>
+                <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em]">Regras por dia, mês, intervalo ou período</h2>
+                <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
+                  Use regras para blocos que não são fixos toda semana: dias da semana escolhidos, dia do mês (ex.: todo dia 5), a cada N dias a partir de uma data ou um período do ano (ex.: verão). Cada regra pode ter exceções em datas específicas. Na aba Meu dia, os blocos aparecem com a origem e você aceita, ajusta o horário ou ignora só aquele dia. Regras que cruzariam rotina, compromisso ou outra regra não são sugeridas.
+                </p>
+              </div>
+              <button type="button" className="btn-primary shrink-0" onClick={() => { setError(null); setEditingRule('new'); }}>
+                <Plus className="h-4 w-4" aria-hidden="true" /> Nova regra
+              </button>
+            </div>
+          </section>
+
+          {rules.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-icon"><Sparkles className="h-5 w-5" aria-hidden="true" /></div>
+              <p className="text-sm font-medium">Você ainda não tem regras adaptativas</p>
+              <p className="mt-1 max-w-md text-sm leading-6 text-[var(--text-muted)]">
+                Exemplo: “Alongar às 7h toda segunda, quarta e sexta” ou “Revisar finanças às 20h no dia 5 de cada mês”. Nada é adicionado ao seu dia sem você aceitar.
+              </p>
+              <button type="button" className="btn-primary mt-4" onClick={() => { setError(null); setEditingRule('new'); }}>
+                <Plus className="h-4 w-4" aria-hidden="true" /> Criar primeira regra
+              </button>
+            </div>
+          ) : rules.map((r) => (
+            <section key={r.id} className={cn('card p-5 md:p-6', !r.active && 'opacity-70')}>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-lg font-semibold tracking-[-0.01em]">{r.title}</h2>
+                    {!r.active && <span className="badge badge-neutral">Pausada</span>}
+                    <span className="badge badge-info">{RULE_KIND_LABEL[r.kind]}</span>
+                    <span className="badge badge-neutral">{kindLabel[r.activityKind] ?? 'Outro'}</span>
+                  </div>
+                  <p className="mt-1 text-sm leading-6 text-[var(--text-muted)]">{describeRule(r)}</p>
+                  <p className="mt-0.5 text-xs leading-5 text-[var(--text-soft)]">
+                    Horário: {r.startTime}–{r.endTime}{r.notes ? ` · ${r.notes}` : ''}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="btn-secondary !min-h-[40px] px-3 text-[13px]" onClick={() => void toggleRule(r)}>
+                    {r.active ? 'Pausar' : 'Ativar'}
+                  </button>
+                  <button type="button" className="btn-secondary !min-h-[40px] px-3 text-[13px]" onClick={() => { setError(null); setEditingRule(r); }}>
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Editar
+                  </button>
+                  {confirmDeleteRuleId === r.id ? (
+                    <span className="inline-flex flex-wrap items-center gap-2 rounded-[12px] border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] px-3 py-1.5 text-xs">
+                      <span className="text-[var(--danger)]">Excluir regra e decisões?</span>
+                      <button type="button" className="font-semibold text-[var(--danger)] hover:underline" onClick={() => void deleteRule(r.id)}>Excluir</button>
+                      <button type="button" className="text-[var(--text-muted)] hover:underline" onClick={() => setConfirmDeleteRuleId(null)}>Cancelar</button>
+                    </span>
+                  ) : (
+                    <button type="button" className="btn-ghost !min-h-[40px] px-3 text-[13px] text-[var(--danger)]" onClick={() => setConfirmDeleteRuleId(r.id)}>
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Excluir
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+
       {editing !== null && (
         <RoutineFormModal
           routine={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}
           onSave={saveRoutine}
+        />
+      )}
+      {editingRule !== null && (
+        <RuleFormModal
+          rule={editingRule === 'new' ? null : editingRule}
+          onClose={() => setEditingRule(null)}
+          onSave={saveRule}
         />
       )}
     </div>
@@ -694,5 +1011,211 @@ function RoutineFormModal({ routine, onClose, onSave }: {
       onConfirm={() => { setDiscardOpen(false); onClose(); }}
     />
     </>
+  );
+}
+
+function RuleFormModal({ rule, onClose, onSave }: {
+  rule: RoutineRule | null;
+  onClose: () => void;
+  onSave: (rule: RoutineRule) => Promise<void>;
+}) {
+  const [ruleId] = useState(() => rule?.id ?? createId());
+  const [title, setTitle] = useState(rule?.title ?? '');
+  const [kind, setKind] = useState<RoutineRuleKind>(rule?.kind ?? 'weekday');
+  const [startTime, setStartTime] = useState(rule?.startTime ?? '08:00');
+  const [endTime, setEndTime] = useState(rule?.endTime ?? '08:30');
+  const [activityKind, setActivityKind] = useState<RoutineActivityKind>(rule?.activityKind ?? 'custom');
+  const [notes, setNotes] = useState(rule?.notes ?? '');
+  const [weekdays, setWeekdays] = useState<number[]>(rule?.weekdays?.length ? rule.weekdays : [1, 2, 3, 4, 5]);
+  const [monthDaysText, setMonthDaysText] = useState((rule?.monthDays ?? []).join(', '));
+  const [everyDays, setEveryDays] = useState(String(rule?.everyDays ?? 7));
+  const [anchorDate, setAnchorDate] = useState(rule?.anchorDate || todayISO());
+  const [seasonStart, setSeasonStart] = useState(rule?.seasonStart ?? '12-01');
+  const [seasonEnd, setSeasonEnd] = useState(rule?.seasonEnd ?? '02-28');
+  const [exceptions, setExceptions] = useState<string[]>(rule?.exceptions ?? []);
+  const [newException, setNewException] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const toggleDay = (d: number) => setWeekdays((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d].sort((a, b) => a - b)));
+  const addException = () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(newException)) { setErr('Escolha uma data válida para a exceção.'); return; }
+    setExceptions((prev) => (prev.includes(newException) ? prev : [...prev, newException].sort()));
+    setNewException('');
+    setErr(null);
+  };
+
+  const submit = async () => {
+    const parsedDays = monthDaysText.split(/[^0-9]+/).filter((s) => s.length > 0).map(Number);
+    if (kind === 'monthday') {
+      if (parsedDays.length === 0) { setErr('Informe pelo menos um dia do mês (ex.: 5, 20).'); return; }
+      if (parsedDays.some((d) => !Number.isInteger(d) || d < 1 || d > 31)) { setErr('Os dias do mês precisam estar entre 1 e 31.'); return; }
+    }
+    const next: RoutineRule = {
+      id: ruleId,
+      title: title.trim(),
+      kind,
+      startTime,
+      endTime,
+      activityKind,
+      notes: notes.trim(),
+      active: rule?.active ?? true,
+      weekdays,
+      monthDays: kind === 'monthday' ? Array.from(new Set(parsedDays)).sort((a, b) => a - b) : (rule?.monthDays ?? []),
+      everyDays: Number(everyDays),
+      anchorDate,
+      seasonStart,
+      seasonEnd,
+      exceptions,
+    };
+    const validation = validateRoutineRule(next);
+    if (validation) { setErr(validation); return; }
+    setErr(null);
+    setSaving(true);
+    try {
+      await onSave(next);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Não foi possível salvar a regra.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={rule ? 'Editar regra' : 'Nova regra adaptativa'}
+      description="Escolha quando a regra vale e o horário do bloco. Ela só aparece como sugestão no dia, com a origem visível."
+      wide
+      dismissible={!saving}
+    >
+      <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-[1.4fr_1fr]">
+          <div>
+            <label className="label" htmlFor="rule-title">Nome da regra *</label>
+            <input id="rule-title" className="input" placeholder="Ex.: Alongar, Revisar finanças, Estudar inglês" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} />
+          </div>
+          <div>
+            <label className="label" htmlFor="rule-kind">Quando vale *</label>
+            <select id="rule-kind" className="input" value={kind} onChange={(e) => setKind(e.target.value as RoutineRuleKind)}>
+              {(Object.keys(RULE_KIND_LABEL) as RoutineRuleKind[]).map((k) => <option key={k} value={k}>{RULE_KIND_LABEL[k]}</option>)}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label className="label" htmlFor="rule-start">Início *</label>
+            <input id="rule-start" type="time" className="input" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+          </div>
+          <div>
+            <label className="label" htmlFor="rule-end">Fim *</label>
+            <input id="rule-end" type="time" className="input" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+          </div>
+          <div>
+            <label className="label" htmlFor="rule-activity-kind">Tipo de atividade</label>
+            <select id="rule-activity-kind" className="input" value={activityKind} onChange={(e) => setActivityKind(e.target.value as RoutineActivityKind)}>
+              {KIND_OPTIONS.map((k) => <option key={k} value={k}>{kindLabel[k]}</option>)}
+            </select>
+          </div>
+        </div>
+
+        {kind === 'weekday' && (
+          <fieldset>
+            <legend className="label">Dias da semana *</legend>
+            <div className="flex flex-wrap gap-2">
+              {[0, 1, 2, 3, 4, 5, 6].map((d) => (
+                <button key={d} type="button" aria-pressed={weekdays.includes(d)} onClick={() => toggleDay(d)}
+                  className={cn('chip !min-h-[40px]', weekdays.includes(d) && 'chip-active')}>
+                  {weekdayShort(d)}
+                  <span className="sr-only"> {weekdayLong(d)}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
+        {kind === 'monthday' && (
+          <div className="sm:max-w-sm">
+            <label className="label" htmlFor="rule-monthdays">Dias do mês *</label>
+            <input id="rule-monthdays" className="input" placeholder="Ex.: 5, 20" inputMode="numeric" value={monthDaysText} onChange={(e) => setMonthDaysText(e.target.value)} />
+            <p className="mt-1.5 text-xs leading-5 text-[var(--text-muted)]">
+              Separe por vírgula (1 a 31). Em meses sem o dia escolhido (ex.: 31 em abril), a regra não dispara naquele mês.
+            </p>
+          </div>
+        )}
+
+        {kind === 'interval' && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="rule-every">A cada quantos dias? *</label>
+              <input id="rule-every" className="input" inputMode="numeric" value={everyDays} onChange={(e) => setEveryDays(e.target.value)} placeholder="Ex.: 3" />
+              <p className="mt-1.5 text-xs leading-5 text-[var(--text-muted)]">Ex.: 3 = vale na data de início e a cada 3 dias depois dela.</p>
+            </div>
+            <div>
+              <label className="label" htmlFor="rule-anchor">Data de início da contagem *</label>
+              <input id="rule-anchor" type="date" className="input" value={anchorDate} onChange={(e) => setAnchorDate(e.target.value)} />
+            </div>
+          </div>
+        )}
+
+        {kind === 'seasonal' && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="rule-season-start">Início do período *</label>
+              <input id="rule-season-start" type="date" className="input" value={`2000-${seasonStart}`} onChange={(e) => { if (e.target.value) setSeasonStart(e.target.value.slice(5, 10)); }} />
+              <p className="mt-1.5 text-xs text-[var(--text-muted)]">Vale de {seasonStart.slice(3, 5)}/{seasonStart.slice(0, 2)}…</p>
+            </div>
+            <div>
+              <label className="label" htmlFor="rule-season-end">Fim do período *</label>
+              <input id="rule-season-end" type="date" className="input" value={`2000-${seasonEnd}`} onChange={(e) => { if (e.target.value) setSeasonEnd(e.target.value.slice(5, 10)); }} />
+              <p className="mt-1.5 text-xs text-[var(--text-muted)]">…até {seasonEnd.slice(3, 5)}/{seasonEnd.slice(0, 2)} (inclusive, todos os dias). O ano é só referência; pode virar o ano.</p>
+            </div>
+          </div>
+        )}
+
+        <fieldset>
+          <legend className="label">Exceções (datas em que a regra não vale)</legend>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="w-full sm:max-w-[210px]">
+              <label className="sr-only" htmlFor="rule-exception">Data da exceção</label>
+              <input id="rule-exception" type="date" className="input" value={newException} onChange={(e) => setNewException(e.target.value)} />
+            </div>
+            <button type="button" className="btn-secondary !min-h-[42px] px-3 text-xs" onClick={addException}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Adicionar exceção
+            </button>
+          </div>
+          {exceptions.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {exceptions.map((d) => (
+                <span key={d} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-muted)] px-2.5 py-1 text-xs tabular">
+                  {formatDateBR(d)}
+                  <button type="button" className="text-[var(--text-muted)] hover:text-[var(--danger)]" aria-label={`Remover exceção ${formatDateBR(d)}`} onClick={() => setExceptions((prev) => prev.filter((x) => x !== d))}>
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-1.5 text-xs leading-5 text-[var(--text-muted)]">Opcional. Ex.: feriado ou viagem em uma data específica.</p>
+          )}
+        </fieldset>
+
+        <div>
+          <label className="label" htmlFor="rule-notes">Observação (opcional)</label>
+          <input id="rule-notes" className="input" placeholder="Instrução curta para o bloco" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={120} />
+        </div>
+
+        {err && <p className="text-sm text-[var(--danger)]" role="alert">{err}</p>}
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-4">
+          <button type="button" className="btn-primary" onClick={() => void submit()} disabled={saving}>
+            <Save className="h-4 w-4" aria-hidden="true" /> {saving ? 'Salvando...' : rule ? 'Salvar alterações' : 'Criar regra'}
+          </button>
+          <button type="button" className="btn-secondary" onClick={onClose} disabled={saving}>Cancelar</button>
+        </div>
+      </div>
+    </Modal>
   );
 }

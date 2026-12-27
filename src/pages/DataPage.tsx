@@ -58,15 +58,17 @@ async function refreshStores(): Promise<void> {
   ]);
 }
 
-export function DataPage() {
+export function DataPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [tab, setTab] = useState<Tab>('export');
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow="Sistema"
-        title="Dados e IA"
-        description={<>Exporte sua organização em JSON ou CSV, importe planos gerados com o ChatGPT e faça backup ou restauração completa. Tudo é processado e salvo localmente neste aparelho.</>}
-      />
+      {!embedded && (
+        <PageHeader
+          eyebrow="Sistema"
+          title="Dados e IA"
+          description={<>Exporte sua organização em JSON ou CSV, importe planos gerados com o ChatGPT e faça backup ou restauração completa. Tudo é processado e salvo localmente neste aparelho.</>}
+        />
+      )}
 
       <div className="segmented" role="tablist" aria-label="Seções de dados">
         <button role="tab" aria-selected={tab === 'export'} className={tab === 'export' ? 'is-active' : ''} onClick={() => setTab('export')}>

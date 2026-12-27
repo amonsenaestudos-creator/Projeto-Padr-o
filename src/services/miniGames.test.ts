@@ -4,6 +4,7 @@ import {
   anagramSolved, betterMemory, hangmanSolved, hangmanWrongLetters, makeMathQuestion, maskWord, mathScoreLabel,
   memoryDeck, nextSimonSequence, parseGameRecords, pickAnagramWord, pickHangmanWord, recordAnagram, recordHangman,
   recordMath, recordMemory, recordReflex, recordSequence, reflexAverage, reflexBand, scrambleWord, serializeGameRecords,
+  highLowCard, highLowCorrect, highLowVerdict, recordHighLow, recordJokenpo, rpsCpuMove, rpsWinner,
 } from './miniGames';
 
 /** Gerador determinístico só para o teste. */
@@ -20,14 +21,15 @@ describe('recordes dos jogos', () => {
     expect(parseGameRecords(undefined)).toEqual(EMPTY_RECORDS);
     expect(parseGameRecords('{isso não é json')).toEqual(EMPTY_RECORDS);
     expect(parseGameRecords('{"memory":{"moves":-3,"seconds":0},"reflex":"x","math":12,"plays":4}')).toEqual({
-      memory: null, reflex: null, math: 12, sequence: null, hangman: null, anagram: null, plays: 4,
+      memory: null, reflex: null, math: 12, sequence: null, hangman: null, anagram: null, jokenpo: null, highlow: null,
+      sudoku: null, minesweeper: null, plays: 4,
     });
   });
 
   it('vai e volta do formato salvo', () => {
     const records = {
       memory: { moves: 12, seconds: 41.5 }, reflex: 214, math: 19,
-      sequence: 7, hangman: 4, anagram: 11, plays: 7,
+      sequence: 7, hangman: 4, anagram: 11, jokenpo: 4, highlow: 8, sudoku: 180, minesweeper: 95, plays: 7,
     };
     expect(parseGameRecords(serializeGameRecords(records))).toEqual(records);
   });
@@ -181,5 +183,47 @@ describe('recordes dos jogos novos', () => {
     expect(records.hangman).toBe(5);
     expect(records.anagram).toBe(6);
     expect(records.plays).toBe(6);
+  });
+});
+
+describe('jokenpô e maior ou menor', () => {
+  it('segue as regras de pedra, papel e tesoura', () => {
+    expect(rpsWinner('pedra', 'tesoura')).toBe('player');
+    expect(rpsWinner('papel', 'pedra')).toBe('player');
+    expect(rpsWinner('tesoura', 'papel')).toBe('player');
+    expect(rpsWinner('pedra', 'papel')).toBe('cpu');
+    expect(rpsWinner('tesoura', 'pedra')).toBe('cpu');
+    expect(rpsWinner('papel', 'tesoura')).toBe('cpu');
+    expect(rpsWinner('pedra', 'pedra')).toBe('tie');
+    expect(['pedra', 'papel', 'tesoura']).toContain(rpsCpuMove(() => 0.99));
+  });
+
+  it('guarda só a vitória mais rápida e o melhor placar de maior ou menor', () => {
+    let records = EMPTY_RECORDS;
+    records = recordJokenpo(records, 5);
+    records = recordJokenpo(records, 3);
+    records = recordJokenpo(records, 4);
+    records = recordHighLow(records, 6);
+    records = recordHighLow(records, 9);
+    records = recordHighLow(records, 2);
+    expect(records.jokenpo).toBe(3);
+    expect(records.highlow).toBe(9);
+    expect(records.plays).toBe(6);
+  });
+
+  it('compara cartas e trata empate como erro', () => {
+    expect(highLowVerdict(5, 9)).toBe('higher');
+    expect(highLowVerdict(5, 2)).toBe('lower');
+    expect(highLowVerdict(5, 5)).toBe('tie');
+    expect(highLowCorrect('higher', 5, 9)).toBe(true);
+    expect(highLowCorrect('lower', 5, 2)).toBe(true);
+    expect(highLowCorrect('higher', 5, 5)).toBe(false);
+    expect(highLowCorrect('lower', 5, 5)).toBe(false);
+    expect(highLowCorrect('higher', 5, 1)).toBe(false);
+    for (let seed = 0; seed < 20; seed += 1) {
+      const card = highLowCard(seeded(seed + 1));
+      expect(card).toBeGreaterThanOrEqual(1);
+      expect(card).toBeLessThanOrEqual(13);
+    }
   });
 });

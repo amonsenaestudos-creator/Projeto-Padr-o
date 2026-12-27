@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ChevronDown, Disc3, ExternalLink, Headphones, Image as ImageIcon, Info, Loader2, Music2, Pause, Pencil, Play, Plus, Search, Star, Trash2,
+  ArrowDown, ArrowUp, ChevronDown, Copy, Disc3, ExternalLink, Headphones, Image as ImageIcon, Info, Loader2, Music2, Pause, Pencil, Play, Plus, Search, Star, Trash2,
 } from 'lucide-react';
 import { PageHeader, Modal, ConfirmDialog } from '@/components/ui';
 import {
-  MUSIC_CONTEXTS, MUSIC_SOURCE_PT, addTrack, contextLabel, createPlaylist, deletePlaylist, deleteTrack,
-  embedUrl, listFavoriteTracks, listPlaylists, listRecentPlays, listTracks, normalizeUrl, recordPlay,
-  setPlaylistCover, titleFromUrl, toggleFavorite, updatePlaylist,
+  MUSIC_CONTEXTS, MUSIC_SOURCE_PT, addTrack, contextLabel, createPlaylist, deletePlaylist, deleteTrack, detectSource,
+  embedUrl, listFavoriteTracks, listPlaylists, listRecentPlays, listTracks, moveTrack, normalizeUrl, playlistAsText, recordPlay,
+  safeExternalUrl, setPlaylistCover, setPlaylistWorkoutUse, titleFromUrl, toggleFavorite, updatePlaylist, updateTrack,
   type FavoriteTrack, type MusicContext, type MusicPlaylist, type MusicTrack, type PlayedTrack,
 } from '@/services/music';
 import { FocusTimer } from '@/components/FocusTimer';
 import { deletePhoto, getPhotoUrl, savePhoto } from '@/services/photoStore';
+import { copyToClipboard } from '@/utils/clipboard';
 import { cn } from '@/utils/date';
 
 export function MusicPage() {
@@ -23,10 +24,12 @@ export function MusicPage() {
 
   const [name, setName] = useState('');
   const [context, setContext] = useState<MusicContext>('foco');
+  const [workoutUse, setWorkoutUse] = useState(false);
   const [editing, setEditing] = useState<MusicPlaylist | null>(null);
   const [editName, setEditName] = useState('');
   const [editContext, setEditContext] = useState<MusicContext>('foco');
   const [editDescription, setEditDescription] = useState('');
+  const [editWorkoutUse, setEditWorkoutUse] = useState(false);
 
   const [trackTitle, setTrackTitle] = useState('');
   const [trackArtist, setTrackArtist] = useState('');
@@ -34,12 +37,21 @@ export function MusicPage() {
 
   const [query, setQuery] = useState('');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
-  const [playingId, setPlayingId] = useState<string | null>(null);
+  // Faixa em reprodução guardada como cópia: trocar de playlist não fecha o player.
+  const [playing, setPlaying] = useState<MusicTrack | null>(null);
+  const playingId = playing?.id ?? null;
   const [confirm, setConfirm] = useState<{ kind: 'playlist' | 'track'; id: string; label: string } | null>(null);
   const [view, setView] = useState<'playlist' | 'favorites'>('playlist');
   const [favorites, setFavorites] = useState<FavoriteTrack[]>([]);
   const [history, setHistory] = useState<PlayedTrack[]>([]);
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
+
+  const [editingTrack, setEditingTrack] = useState<MusicTrack | null>(null);
+  const [editTrackTitle, setEditTrackTitle] = useState('');
+  const [editTrackArtist, setEditTrackArtist] = useState('');
+  const [editTrackUrl, setEditTrackUrl] = useState('');
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [copyState, setCopyState] = useState<'idle' | 'ok' | 'error'>('idle');
 
   const reloadPlaylists = useCallback(async (preferId?: string) => {
     const list = await listPlaylists();
@@ -65,7 +77,12 @@ export function MusicPage() {
         const list = await listPlaylists();
         if (!alive) return;
         setPlaylists(list);
-        setSelectedId(list[0]?.id ?? null);
+        // Link vindo do treino ou de fora: /musica?playlist=ID ja abre a playlist pedida.
+        const wantedPlaylist = new URLSearchParams(window.location.search).get('playlist');
+        setSelectedId((wantedPlaylist && list.some((item) => item.id === wantedPlaylist) ? wantedPlaylist : list[0]?.id) ?? null);
+        // Favoritas e histórico também vêm do banco na abertura, não só depois de editar.
+        void listFavoriteTracks().then((items) => { if (alive) setFavorites(items); }).catch(() => { if (alive) setFavorites([]); });
+        void listRecentPlays(6).then((items) => { if (alive) setHistory(items); }).catch(() => { if (alive) setHistory([]); });
       } catch (err) {
         if (alive) setError(err instanceof Error ? err.message : 'Não foi possível carregar as playlists.');
       } finally {
@@ -118,7 +135,9 @@ export function MusicPage() {
     setError(null);
     try {
       const id = await createPlaylist({ name, context });
+      if (workoutUse) await setPlaylistWorkoutUse(id, true);
       setName('');
+      setWorkoutUse(false);
       await reloadPlaylists(id);
       setSelectedId(id);
     } catch (err) {
@@ -131,17 +150,62 @@ export function MusicPage() {
     setEditName(playlist.name);
     setEditContext(playlist.context);
     setEditDescription(playlist.description);
+    setEditWorkoutUse(Boolean(playlist.workoutUse));
+    setModalError(null);
+  };
+
+  const toggleWorkoutUse = async (playlist: MusicPlaylist) => {
+    setError(null);
+    setBusy(true);
+    try {
+      await setPlaylistWorkoutUse(playlist.id, !playlist.workoutUse);
+      await reloadPlaylists(playlist.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível mudar a playlist de treino.');
+    } finally { setBusy(false); }
   };
 
   const saveEdit = async () => {
     if (!editing || !editName.trim()) return;
     setBusy(true);
+    setModalError(null);
     try {
       await updatePlaylist(editing.id, { name: editName, context: editContext, description: editDescription });
+      if (editWorkoutUse !== Boolean(editing.workoutUse)) await setPlaylistWorkoutUse(editing.id, editWorkoutUse);
       setEditing(null);
       await reloadPlaylists(editing.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não foi possível salvar.');
+      const message = err instanceof Error ? err.message : 'Não foi possível salvar.';
+      setError(message);
+      setModalError(message);
+    } finally { setBusy(false); }
+  };
+
+  const openEditTrack = (track: MusicTrack) => {
+    setEditingTrack(track);
+    setEditTrackTitle(track.title);
+    setEditTrackArtist(track.artist);
+    setEditTrackUrl(track.url);
+    setModalError(null);
+  };
+
+  const saveEditTrack = async () => {
+    if (!editingTrack) return;
+    if (!editTrackTitle.trim()) { setModalError('Dê um nome à faixa.'); return; }
+    setBusy(true);
+    setModalError(null);
+    try {
+      await updateTrack(editingTrack.id, { title: editTrackTitle, artist: editTrackArtist, url: editTrackUrl });
+      if (playing?.id === editingTrack.id) {
+        const url = normalizeUrl(editTrackUrl);
+        setPlaying({ ...playing, title: editTrackTitle.trim(), artist: editTrackArtist.trim(), url, source: detectSource(url) });
+      }
+      setEditingTrack(null);
+      setError(null);
+      await reloadTracks(selectedId);
+      await reloadPlaylists(selectedId ?? undefined);
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : 'Não foi possível salvar a faixa.');
     } finally { setBusy(false); }
   };
 
@@ -151,6 +215,7 @@ export function MusicPage() {
     const finalTitle = trackTitle.trim() || titleFromUrl(trackUrl);
     if (!finalTitle) { setError('Informe o nome da faixa ou cole um link.'); return; }
     setError(null);
+    setCopyState('idle');
     try {
       await addTrack({ playlistId: selectedId, title: finalTitle, artist: trackArtist, url: trackUrl });
       setTrackTitle(''); setTrackArtist(''); setTrackUrl('');
@@ -167,10 +232,11 @@ export function MusicPage() {
     try {
       if (confirm.kind === 'playlist') {
         await deletePlaylist(confirm.id);
-        setPlayingId(null);
+        if (playing?.playlistId === confirm.id) setPlaying(null);
         await reloadPlaylists();
       } else {
         await deleteTrack(confirm.id);
+        if (playing?.id === confirm.id) setPlaying(null);
         await reloadTracks(selectedId);
         await reloadPlaylists(selectedId ?? undefined);
       }
@@ -181,13 +247,43 @@ export function MusicPage() {
   };
 
   const playTrack = (track: MusicTrack, playlistName = selected?.name ?? '') => {
-    const same = playingId === track.id;
-    setPlayingId(same ? null : track.id);
+    const same = playing?.id === track.id;
+    setPlaying(same ? null : track);
     if (!same) {
       if (track.playlistId !== selectedId) setSelectedId(track.playlistId);
       setView('playlist');
       void recordPlay(track, playlistName).then(() => listRecentPlays(6).then(setHistory)).catch(() => undefined);
     }
+  };
+
+  const toggleTrackFavorite = async (track: MusicTrack) => {
+    try {
+      await toggleFavorite(track.id);
+      await reloadTracks(selectedId);
+      // Mantém o resumo e a coleção de favoritas em dia, não só a lista da playlist.
+      await reloadPlaylists(selectedId ?? undefined);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível alterar a favorita.');
+    }
+  };
+
+  const move = async (track: MusicTrack, direction: 'up' | 'down') => {
+    if (!selectedId) return;
+    try {
+      const moved = await moveTrack(selectedId, track.id, direction);
+      if (moved) {
+        setCopyState('idle');
+        await reloadTracks(selectedId);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível reordenar a faixa.');
+    }
+  };
+
+  const copyList = async () => {
+    if (!selected) return;
+    const ok = await copyToClipboard(playlistAsText(selected.name, tracks));
+    setCopyState(ok ? 'ok' : 'error');
   };
 
   const changeCover = async (file: File | null) => {
@@ -204,8 +300,8 @@ export function MusicPage() {
     } finally { setBusy(false); }
   };
 
-  const playing = playingId ? tracks.find((track) => track.id === playingId) ?? null : null;
   const playingEmbed = playing ? embedUrl(playing.url) : null;
+  const playingLink = playing ? safeExternalUrl(playing.url) : null;
 
   return (
     <div className="space-y-6">
@@ -262,6 +358,10 @@ export function MusicPage() {
               </select>
               <button type="submit" className="btn-primary shrink-0"><Plus className="h-4 w-4" aria-hidden="true" /> Criar</button>
             </div>
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)]">
+              <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={workoutUse} onChange={(e) => setWorkoutUse(e.target.checked)} />
+              Usar no treino (oferecer ao iniciar um treino)
+            </label>
           </form>
 
           <button
@@ -291,7 +391,7 @@ export function MusicPage() {
                   <li key={playlist.id}>
                     <button
                       type="button"
-                      onClick={() => { setSelectedId(playlist.id); setQuery(''); setOnlyFavorites(false); }}
+                      onClick={() => { setSelectedId(playlist.id); setQuery(''); setOnlyFavorites(false); setCopyState('idle'); }}
                       aria-pressed={active}
                       className={cn(
                         'flex w-full items-center gap-3 rounded-[13px] border px-3 py-2.5 text-left transition-colors',
@@ -308,7 +408,7 @@ export function MusicPage() {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{playlist.name}</span>
                         <span className="block truncate text-[11.5px] text-[var(--text-muted)]">
-                          {contextLabel(playlist.context)} · {playlist.trackCount} faixa{playlist.trackCount === 1 ? '' : 's'}
+                          {contextLabel(playlist.context)} · {playlist.trackCount} faixa{playlist.trackCount === 1 ? '' : 's'}{playlist.workoutUse ? ' · de treino' : ''}
                         </span>
                       </span>
                     </button>
@@ -332,8 +432,9 @@ export function MusicPage() {
                   {favorites.map((track) => (
                     <li key={track.id} className="flex items-center gap-2 rounded-[11px] border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-2">
                       <button
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] disabled:opacity-40"
                         onClick={() => playTrack(track, track.playlistName)}
+                        disabled={!safeExternalUrl(track.url)}
                         aria-label={`Tocar ${track.title}`}
                       >
                         <Play className="h-3.5 w-3.5" aria-hidden="true" />
@@ -370,13 +471,35 @@ export function MusicPage() {
                     <span className="music-cover-fallback" aria-hidden="true"><Disc3 className="h-7 w-7" /></span>
                   )}
                   <div className="min-w-0 flex-1">
-                    <span className="badge badge-neutral">{contextLabel(selected.context)}</span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="badge badge-neutral">{contextLabel(selected.context)}</span>
+                      {selected.workoutUse && <span className="badge badge-info">De treino</span>}
+                    </div>
                     <h2 className="mt-1.5 text-lg font-semibold leading-6">{selected.name}</h2>
                     {selected.description
                       ? <p className="mt-1 max-w-[60ch] text-[12.5px] leading-5 text-[var(--text-muted)]">{selected.description}</p>
                       : <p className="mt-1 text-[11.5px] text-[var(--text-soft)]">Playlist deste aparelho · o player oficial abre ao tocar.</p>}
                   </div>
-                  <div className="flex shrink-0 gap-1.5 self-start">
+                  <div className="flex shrink-0 flex-wrap justify-end gap-1.5 self-start">
+                    <button
+                      type="button"
+                      className={cn('btn-secondary !min-h-8 !px-2.5 !text-[11.5px]', selected.workoutUse && '!border-[var(--accent)] !text-[var(--accent)]')}
+                      aria-pressed={Boolean(selected.workoutUse)}
+                      disabled={busy}
+                      onClick={() => void toggleWorkoutUse(selected)}
+                      title="Ao iniciar um treino, esta playlist é oferecida para abrir"
+                    >
+                      {selected.workoutUse ? 'De treino ✓' : 'Usar no treino'}
+                    </button>
+                    <button
+                      className="icon-btn !h-8 !w-8"
+                      onClick={() => void copyList()}
+                      disabled={tracks.length === 0}
+                      aria-label={`Copiar lista de ${selected.name}`}
+                      title={tracks.length === 0 ? 'Adicione faixas para copiar a lista' : 'Copiar lista (nome, artista e links)'}
+                    >
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
                     <button className="icon-btn !h-8 !w-8" onClick={() => openEdit(selected)} aria-label={`Editar ${selected.name}`} title="Editar playlist">
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -420,7 +543,7 @@ export function MusicPage() {
                         </p>
                       </div>
                     </div>
-                    <button className="btn-secondary !min-h-8 !px-3 !text-xs" onClick={() => setPlayingId(null)}>
+                    <button className="btn-secondary !min-h-8 !px-3 !text-xs" onClick={() => setPlaying(null)}>
                       <Pause className="h-3.5 w-3.5" aria-hidden="true" /> Fechar player
                     </button>
                   </div>
@@ -439,7 +562,9 @@ export function MusicPage() {
                   ) : (
                     <div className="px-4 py-4 text-[12.5px] text-[var(--text-muted)]">
                       Este link não tem player embutido.
-                      <a href={normalizeUrl(playing.url)} target="_blank" rel="noreferrer" className="ml-1 font-medium text-[var(--accent)] hover:underline">Abrir no app original</a>.
+                      {playingLink
+                        ? <><a href={playingLink} target="_blank" rel="noreferrer" className="ml-1 font-medium text-[var(--accent)] hover:underline">Abrir no app original</a>.</>
+                        : ' Edite a faixa e informe um endereço http(s) para abrir fora.'}
                     </div>
                   )}
                 </section>
@@ -469,6 +594,19 @@ export function MusicPage() {
                   </span>
                 )}
               </div>
+              {copyState !== 'idle' && (
+                <p
+                  role={copyState === 'error' ? 'alert' : 'status'}
+                  className={cn('px-1 text-[11.5px]', copyState === 'ok' ? 'text-[var(--ok)]' : 'text-[var(--danger)]')}
+                >
+                  {copyState === 'ok'
+                    ? `Lista de “${selected.name}” copiada: ${tracks.length} faixa${tracks.length === 1 ? '' : 's'} com nome, artista e link.`
+                    : 'Não foi possível copiar a lista neste navegador.'}
+                </p>
+              )}
+              {tracks.length > 1 && !onlyFavorites && !query.trim() && (
+                <p className="px-1 text-[11px] text-[var(--text-soft)]">Use as setas para mudar a ordem da playlist; ela fica salva neste aparelho.</p>
+              )}
 
               {tracks.length === 0 ? (
                 <div className="empty-state">
@@ -482,51 +620,86 @@ export function MusicPage() {
                 <ul className="space-y-1.5">
                   {visibleTracks.map((track) => {
                     const canEmbed = Boolean(embedUrl(track.url));
+                    const externalLink = safeExternalUrl(track.url);
+                    const index = tracks.findIndex((item) => item.id === track.id);
+                    const reorderLocked = Boolean(query.trim()) || onlyFavorites;
+                    const isPlaying = playingId === track.id;
+                    const reorderHint = reorderLocked
+                      ? 'Limpe a busca e o filtro de favoritas para reordenar'
+                      : 'A ordem fica salva neste aparelho';
                     return (
-                      <li key={track.id} className={cn('music-track', playingId === track.id && 'music-track-playing')}>
+                      <li key={track.id} className={cn('music-track flex-wrap sm:flex-nowrap', isPlaying && 'music-track-playing')}>
                         <button
                           type="button"
                           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] disabled:opacity-40"
                           onClick={() => playTrack(track)}
-                          disabled={!track.url}
-                          aria-label={playingId === track.id ? `Fechar player de ${track.title}` : `Tocar ${track.title}`}
+                          disabled={!externalLink}
+                          aria-label={isPlaying ? `Fechar player de ${track.title}` : `Tocar ${track.title}`}
                         >
-                          {playingId === track.id ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+                          {isPlaying ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
                         </button>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium">{track.title}</p>
                           <p className="truncate text-[11.5px] text-[var(--text-muted)]">
-                            {track.artist ? `${track.artist} · ` : ''}{MUSIC_SOURCE_PT[track.source]}{canEmbed ? '' : ' · abre fora'}
+                            {track.artist ? `${track.artist} · ` : ''}{MUSIC_SOURCE_PT[track.source]}{externalLink ? (canEmbed ? '' : ' · abre fora') : ' · sem link'}
                           </p>
                         </div>
-                        <button
-                          className="icon-btn !h-8 !w-8"
-                          onClick={() => void toggleFavorite(track.id).then(() => reloadTracks(selectedId))}
-                          aria-label={track.favorite ? `Remover ${track.title} das favoritas` : `Favoritar ${track.title}`}
-                          title="Favorita"
-                        >
-                          <Star className={cn('h-4 w-4', track.favorite ? 'fill-[var(--accent)] text-[var(--accent)]' : 'text-[var(--text-soft)]')} aria-hidden="true" />
-                        </button>
-                        {track.url && (
-                          <a
+                        <div className="flex w-full shrink-0 items-center justify-end gap-0.5 sm:w-auto">
+                          <button
                             className="icon-btn !h-8 !w-8"
-                            href={normalizeUrl(track.url)}
-                            target="_blank"
-                            rel="noreferrer"
-                            aria-label={`Abrir ${track.title} no app original`}
-                            title="Abrir no app original"
+                            onClick={() => void toggleTrackFavorite(track)}
+                            aria-label={track.favorite ? `Remover ${track.title} das favoritas` : `Favoritar ${track.title}`}
+                            title="Favorita"
                           >
-                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                          </a>
-                        )}
-                        <button
-                          className="icon-btn !h-8 !w-8 text-[var(--danger)]"
-                          onClick={() => setConfirm({ kind: 'track', id: track.id, label: track.title })}
-                          aria-label={`Remover ${track.title}`}
-                          title="Remover faixa"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
+                            <Star className={cn('h-4 w-4', track.favorite ? 'fill-[var(--accent)] text-[var(--accent)]' : 'text-[var(--text-soft)]')} aria-hidden="true" />
+                          </button>
+                          <button
+                            className="icon-btn !h-8 !w-8 disabled:opacity-35"
+                            onClick={() => void move(track, 'up')}
+                            disabled={reorderLocked || index <= 0}
+                            aria-label={`Mover ${track.title} para cima`}
+                            title={reorderHint}
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            className="icon-btn !h-8 !w-8 disabled:opacity-35"
+                            onClick={() => void move(track, 'down')}
+                            disabled={reorderLocked || index < 0 || index >= tracks.length - 1}
+                            aria-label={`Mover ${track.title} para baixo`}
+                            title={reorderHint}
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            className="icon-btn !h-8 !w-8"
+                            onClick={() => openEditTrack(track)}
+                            aria-label={`Editar ${track.title}`}
+                            title="Editar nome, artista ou link"
+                          >
+                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          {externalLink && (
+                            <a
+                              className="icon-btn !h-8 !w-8"
+                              href={externalLink}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label={`Abrir ${track.title} no app original`}
+                              title="Abrir no app original"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                            </a>
+                          )}
+                          <button
+                            className="icon-btn !h-8 !w-8 text-[var(--danger)]"
+                            onClick={() => setConfirm({ kind: 'track', id: track.id, label: track.title })}
+                            aria-label={`Remover ${track.title}`}
+                            title="Remover faixa"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
                       </li>
                     );
                   })}
@@ -580,6 +753,10 @@ export function MusicPage() {
             <span className="mb-1 block font-medium">Descrição (opcional)</span>
             <textarea className="input min-h-[80px]" value={editDescription} maxLength={240} onChange={(e) => setEditDescription(e.target.value)} />
           </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={editWorkoutUse} onChange={(e) => setEditWorkoutUse(e.target.checked)} />
+            Usar no treino (oferecer ao iniciar um treino)
+          </label>
           <div className="text-sm">
             <span className="mb-1 block font-medium">Capa (opcional)</span>
             <div className="flex items-center gap-2">
@@ -592,11 +769,66 @@ export function MusicPage() {
             </div>
             <p className="mt-1 text-[10.5px] text-[var(--text-soft)]">A imagem fica só neste aparelho (IndexedDB), como as fotos do Meu Espaço.</p>
           </div>
+          {modalError && <p role="alert" className="rounded-[10px] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-3 py-2 text-xs text-[var(--danger)]">{modalError}</p>}
         </div>
         <div className="mt-4 flex justify-end gap-2">
           <button className="btn-secondary" onClick={() => setEditing(null)}>Cancelar</button>
           <button className="btn-primary" onClick={() => void saveEdit()} disabled={busy || !editName.trim()}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null} Salvar
+          </button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(editingTrack)}
+        onClose={() => setEditingTrack(null)}
+        title="Editar faixa"
+        description="Corrigir nome, artista ou link não muda a posição da faixa na playlist."
+      >
+        <div className="space-y-3">
+          <div className="text-sm">
+            <label className="mb-1 block font-medium" htmlFor="music-edit-track-title">Faixa</label>
+            <input
+              id="music-edit-track-title"
+              className="input"
+              value={editTrackTitle}
+              maxLength={120}
+              onChange={(e) => { setEditTrackTitle(e.target.value); setModalError(null); }}
+            />
+          </div>
+          <div className="text-sm">
+            <label className="mb-1 block font-medium" htmlFor="music-edit-track-artist">Artista (opcional)</label>
+            <input
+              id="music-edit-track-artist"
+              className="input"
+              value={editTrackArtist}
+              maxLength={80}
+              onChange={(e) => setEditTrackArtist(e.target.value)}
+            />
+          </div>
+          <div className="text-sm">
+            <label className="mb-1 block font-medium" htmlFor="music-edit-track-url">Link</label>
+            <input
+              id="music-edit-track-url"
+              className="input"
+              value={editTrackUrl}
+              maxLength={500}
+              placeholder="Cole o link do player oficial"
+              aria-describedby="music-edit-track-url-hint"
+              onChange={(e) => { setEditTrackUrl(e.target.value); setModalError(null); }}
+            />
+            <span id="music-edit-track-url-hint" className="mt-1 block text-[10.5px] text-[var(--text-soft)]">
+              {editTrackUrl.trim()
+                ? (embedUrl(editTrackUrl) ? 'Link reconhecido: toca no player oficial embutido.' : (safeExternalUrl(editTrackUrl) ? 'Sem player embutido: abre no app original.' : 'Este endereço não é http(s): não será usado como link.'))
+                : 'Sem link, a faixa fica só como registro na lista.'}
+            </span>
+          </div>
+          {modalError && <p role="alert" className="rounded-[10px] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-3 py-2 text-xs text-[var(--danger)]">{modalError}</p>}
+        </div>
+        <div className="mt-4 flex justify-end gap-2">
+          <button className="btn-secondary" onClick={() => setEditingTrack(null)}>Cancelar</button>
+          <button className="btn-primary" onClick={() => void saveEditTrack()} disabled={busy || !editTrackTitle.trim()}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null} Salvar faixa
           </button>
         </div>
       </Modal>

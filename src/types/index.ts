@@ -260,6 +260,20 @@ export interface Workout { id: ID; name: string; weekday: number | null; notes: 
 export interface WorkoutWithExercises extends Workout { exercises: Exercise[]; }
 export interface WorkoutLog { id: ID; workoutId: string | null; date: string; durationMinutes: number | null; notes: string; createdAt: string; updatedAt: string; }
 
+export type WorkoutSessionStatus = 'active' | 'finished' | 'discarded';
+export interface WorkoutSession {
+  id: ID; workoutId: ID; startedAt: string; status: WorkoutSessionStatus; endedAt: string | null;
+  durationSeconds: number | null; restEndsAt: string | null; restNextLabel: string; workoutLogId: string | null;
+  createdAt: string; updatedAt: string;
+}
+export interface WorkoutSessionSet {
+  id: ID; sessionId: ID; exerciseId: string | null; exerciseName: string; setIndex: number;
+  weight: number | null; reps: number; rir: number | null; isWarmup: boolean; note: string; completedAt: string;
+  createdAt: string; updatedAt: string;
+}
+/** Sessao ativa com as series ja registradas e a ficha do treino (para a tela de treino em andamento). */
+export interface ActiveWorkoutSession extends WorkoutSession { sets: WorkoutSessionSet[]; workout: WorkoutWithExercises | null; }
+
 export type RoutineActivityKind = 'focus' | 'study' | 'meal' | 'exercise' | 'rest' | 'custom';
 export interface RoutineActivity {
   id: ID; routineId: ID; title: string; startTime: string; endTime: string;

@@ -40,6 +40,23 @@ export async function listFocusSessions(limit = 10): Promise<FocusSession[]> {
   return rows.map(mapSession);
 }
 
+/**
+ * Segundos restantes até um prazo (timestamp em ms).
+ * O contador é derivado do relógio, não de decrementos: se a aba dormir ou o
+ * navegador atrasar o intervalo, o tempo mostrado continua correto.
+ */
+export function remainingFromDeadline(deadlineMs: number, nowMs: number): number {
+  if (!Number.isFinite(deadlineMs) || !Number.isFinite(nowMs)) return 0;
+  return Math.max(0, Math.ceil((deadlineMs - nowMs) / 1000));
+}
+
+/** Minutos a registrar ao encerrar: tempo realmente decorrido, mínimo de 1 e no máximo o total. */
+export function focusElapsedMinutes(totalSeconds: number, remainingSeconds: number): number {
+  const total = Math.max(0, Math.round(totalSeconds));
+  const remaining = Math.min(total, Math.max(0, Math.round(remainingSeconds)));
+  return Math.max(1, Math.round((total - remaining) / 60));
+}
+
 export function summarizeFocus(sessions: FocusSession[], today = todayISO()): FocusTotals {
   const weekStart = new Date(`${today}T00:00:00`);
   weekStart.setDate(weekStart.getDate() - 6);

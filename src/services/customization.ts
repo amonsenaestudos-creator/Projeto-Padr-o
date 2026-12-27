@@ -387,6 +387,84 @@ export const BUILTIN_THEMES: ThemeDef[] = [
       radius: 20, cards: 'soft', buttons: 'pill', icons: 'bold', shadow: 'strong', anim: 'normal', transparency: 0.9, blur: 0,
     }),
   },
+  {
+    id: 'abismo', name: 'Abismo', description: 'Tema profundo: azul-marinho quase preto com turquesa submerso, bordas finas e foco no conteúdo.',
+    mode: 'dark',
+    tokens: {
+      bg: '#050b12', elev: '#0b1622', elev2: '#102030', muted: '#12283a', subtle: '#07111b', inset: '#03070c',
+      text: '#e8f4fb', textMuted: '#9db8c9', textSoft: '#7a97a9', border: 'rgba(120, 200, 230, 0.16)', borderStrong: 'rgba(120, 200, 230, 0.32)',
+      accent: '#38bdf8', accentContrast: '#03141f', ok: '#4ade9f', warn: '#f2c063', danger: '#fb8a8a', info: '#7dd3fc',
+    },
+    style: style({
+      gradient: 'radial-gradient(720px 380px at 15% -15%, rgba(56,189,248,0.22), transparent 62%), radial-gradient(640px 360px at 100% 0%, rgba(45,212,191,0.14), transparent 60%), linear-gradient(180deg, #050b12, #07111b)',
+      radius: 16, cards: 'soft', buttons: 'soft', icons: 'line', shadow: 'strong', anim: 'off',
+    }),
+  },
+  {
+    id: 'noturno', name: 'Floresta noturna', description: 'Tema profundo: verde-musgo escuro com menta suave, cantos médios e leitura calma à noite.',
+    mode: 'dark',
+    tokens: {
+      bg: '#07100c', elev: '#0d1a14', elev2: '#12241b', muted: '#163024', subtle: '#0a1510', inset: '#040a07',
+      text: '#e9f5ee', textMuted: '#a2bdb0', textSoft: '#7f9c8e', border: 'rgba(160, 220, 190, 0.15)', borderStrong: 'rgba(160, 220, 190, 0.3)',
+      accent: '#5eead4', accentContrast: '#04201a', ok: '#6ee7a8', warn: '#ecc46a', danger: '#f59b9b', info: '#93c5fd',
+    },
+    style: style({
+      gradient: 'radial-gradient(680px 360px at 100% -10%, rgba(94,234,212,0.18), transparent 62%), linear-gradient(180deg, #07100c, #0b1711)',
+      radius: 16, cards: 'soft', buttons: 'soft', icons: 'line', shadow: 'strong', anim: 'off',
+    }),
+  },
+  {
+    id: 'vinho', name: 'Vinho profundo', description: 'Tema profundo: vinho escuro com dourado rosado, ar editorial e destaque sofisticado.',
+    mode: 'dark',
+    tokens: {
+      bg: '#120709', elev: '#1e0d12', elev2: '#2a1218', muted: '#35171f', subtle: '#180a0e', inset: '#0b0406',
+      text: '#fbeef0', textMuted: '#d3b3b9', textSoft: '#b59098', border: 'rgba(240, 190, 200, 0.15)', borderStrong: 'rgba(240, 190, 200, 0.3)',
+      accent: '#f0a6b8', accentContrast: '#2a0a12', ok: '#7fd6a8', warn: '#ecc46a', danger: '#ff8a8a', info: '#b8b0f0',
+    },
+    style: style({
+      font: 'serif', gradient: 'radial-gradient(620px 340px at 0% 0%, rgba(240,166,184,0.16), transparent 62%), linear-gradient(180deg, #120709, #190b0f)',
+      radius: 14, cards: 'soft', buttons: 'outline', icons: 'line', shadow: 'strong', anim: 'off',
+    }),
+  },
+  {
+    id: 'pessego', name: 'Pêssego', description: 'Tema leve: pêssego clarinho com coral suave, cantos arredondados e ar de manhã tranquila.',
+    mode: 'light',
+    tokens: {
+      bg: '#fff6f1', elev: '#ffffff', elev2: '#fffbf8', muted: '#ffe9dd', subtle: '#fffaf7', inset: '#ffdfd0',
+      text: '#3d241d', textMuted: '#7d5a4e', textSoft: '#a07d70', border: 'rgba(196, 94, 64, 0.14)', borderStrong: 'rgba(196, 94, 64, 0.28)',
+      accent: '#e0684a', accentContrast: '#ffffff', ok: '#2f9e7a', warn: '#b8781a', danger: '#c9443f', info: '#4f7fd0',
+    },
+    style: style({
+      font: 'rounded', gradient: 'radial-gradient(600px 300px at 100% 0%, #ffe0d1, transparent 62%), linear-gradient(180deg, #fff8f4, #fff1e9)',
+      radius: 22, cards: 'soft', buttons: 'pill', icons: 'soft', shadow: 'soft', anim: 'off',
+    }),
+  },
+  {
+    id: 'menta', name: 'Menta', description: 'Tema leve: branco mentolado com verde fresco, superfícies limpas e foco em leitura.',
+    mode: 'light',
+    tokens: {
+      bg: '#f2fbf7', elev: '#ffffff', elev2: '#f8fefb', muted: '#e0f5ec', subtle: '#f7fdfa', inset: '#d2efe3',
+      text: '#173029', textMuted: '#4c6d62', textSoft: '#739187', border: 'rgba(23, 80, 63, 0.12)', borderStrong: 'rgba(23, 80, 63, 0.24)',
+      accent: '#159a76', accentContrast: '#ffffff', ok: '#1a9a72', warn: '#b47a16', danger: '#c94848', info: '#3f7fc4',
+    },
+    style: style({
+      font: 'humanist', gradient: 'radial-gradient(640px 320px at 0% 0%, #d6f3e7, transparent 62%), linear-gradient(180deg, #f6fdfa, #ecfaf4)',
+      radius: 14, cards: 'soft', buttons: 'soft', icons: 'line', shadow: 'soft', anim: 'off',
+    }),
+  },
+  {
+    id: 'papel', name: 'Papel azul', description: 'Tema leve: papel azul-acinzentado com tinta azul, linhas discretas e cara de caderno limpo.',
+    mode: 'light',
+    tokens: {
+      bg: '#f4f8fd', elev: '#ffffff', elev2: '#fbfdff', muted: '#e6eef8', subtle: '#f8fbff', inset: '#dbe6f3',
+      text: '#1c2b3a', textMuted: '#4f6377', textSoft: '#75899d', border: 'rgba(28, 43, 58, 0.11)', borderStrong: 'rgba(28, 43, 58, 0.23)',
+      accent: '#3b6fb6', accentContrast: '#ffffff', ok: '#2c8f73', warn: '#a8731c', danger: '#c24747', info: '#3b6fb6',
+    },
+    style: style({
+      font: 'humanist', gradient: 'linear-gradient(180deg, #f7fafe, #eef4fb)',
+      radius: 10, cards: 'flat', buttons: 'soft', icons: 'line', shadow: 'soft', anim: 'off',
+    }),
+  },
 ];
 
 export const THEME_BY_ID = (id: string, custom: ThemeDef[] = []): ThemeDef =>

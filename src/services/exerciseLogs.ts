@@ -106,18 +106,42 @@ export function repCeiling(reps: string): number | null {
   return Math.max(...numbers);
 }
 
+export interface ProgressionSuggestion {
+  /** increase = subir carga; maintain = manter carga e buscar reps; record = sem registro ainda. */
+  kind: 'increase' | 'maintain' | 'record';
+  suggestedWeight: number | null;
+  suggestedReps: string | null;
+  label: string;
+}
+
 /**
  * Sugestão de progressão baseada no último registro e na faixa do exercício.
- * Nunca obriga: só indica o próximo passo possível.
+ * Nunca obriga: só indica o próximo passo possível. A carga sugerida só vale
+ * para exibição até a pessoa confirmar a atualização da ficha.
  */
-export function progressionHint(exercise: Pick<Exercise, 'reps'>, last: ExerciseLog | null): string {
-  if (!last || last.weight === null) return 'Sem registro de carga ainda, anote a que usou hoje.';
+export function suggestProgression(exercise: Pick<Exercise, 'reps'>, last: ExerciseLog | null): ProgressionSuggestion {
+  const fallbackReps = exercise.reps?.trim() ? exercise.reps.trim() : null;
+  if (!last || last.weight === null) {
+    return { kind: 'record', suggestedWeight: null, suggestedReps: fallbackReps, label: 'Sem registro de carga ainda, anote a que usou hoje.' };
+  }
   const ceiling = repCeiling(exercise.reps);
   const done = repCeiling(last.reps);
   const load = `${last.weight.toLocaleString('pt-BR')} kg`;
   if (ceiling !== null && done !== null && done >= ceiling) {
     const step = last.weight >= 20 ? 2.5 : 1;
-    return `Topo da faixa atingido (${last.reps} com ${load}). Próximo passo: ${(last.weight + step).toLocaleString('pt-BR')} kg.`;
+    const next = Math.round((last.weight + step) * 100) / 100;
+    return {
+      kind: 'increase', suggestedWeight: next, suggestedReps: fallbackReps,
+      label: `Topo da faixa atingido (${last.reps} com ${load}). Próximo passo: ${next.toLocaleString('pt-BR')} kg.`,
+    };
   }
-  return `Mantém ${load} e tenta chegar a ${ceiling ?? 'mais'} repetições.`;
+  return {
+    kind: 'maintain', suggestedWeight: last.weight, suggestedReps: ceiling !== null ? String(ceiling) : null,
+    label: `Mantém ${load} e tenta chegar a ${ceiling ?? 'mais'} repetições.`,
+  };
+}
+
+/** Texto curto da sugestão (mesma regra de suggestProgression). */
+export function progressionHint(exercise: Pick<Exercise, 'reps'>, last: ExerciseLog | null): string {
+  return suggestProgression(exercise, last).label;
 }

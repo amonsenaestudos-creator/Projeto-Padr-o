@@ -4,8 +4,10 @@ import { cn, formatDateBR, todayISO } from '@/utils/date';
 import type { WorkoutWithExercises } from '@/types';
 import {
   createExerciseLog, lastPerformance, listExerciseLogs, personalBest, progressionHint, removeExerciseLog,
-  type ExerciseLog,
+  suggestProgression, type ExerciseLog,
 } from '@/services/exerciseLogs';
+import { updateExercise } from '@/services/workouts';
+import { useWorkoutStore } from '@/stores/workoutStore';
 
 /**
  * Progressão de treino: mostra o último registro e o recorde de cada exercício e
@@ -29,6 +31,8 @@ export function ExerciseProgress({ workout }: { workout: WorkoutWithExercises })
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmProgressionId, setConfirmProgressionId] = useState<string | null>(null);
+  const [applyingProgression, setApplyingProgression] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -85,6 +89,26 @@ export function ExerciseProgress({ workout }: { workout: WorkoutWithExercises })
     }
   };
 
+  const applyProgression = async (ex: WorkoutWithExercises['exercises'][number], nextWeight: number) => {
+    setApplyingProgression(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const weightLabel = `${nextWeight.toLocaleString('pt-BR')} kg`;
+      await updateExercise(ex.id, {
+        name: ex.name, muscleGroup: ex.muscleGroup, setsCount: ex.setsCount, reps: ex.reps,
+        weight: weightLabel, restSeconds: ex.restSeconds, notes: ex.notes,
+      });
+      await useWorkoutStore.getState().load();
+      setConfirmProgressionId(null);
+      setNotice(`Carga de ${ex.name} atualizada para ${weightLabel} na ficha.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível atualizar a carga do exercício.');
+    } finally {
+      setApplyingProgression(false);
+    }
+  };
+
   const latest = useMemo(() => logs.slice(0, 8), [logs]);
 
   return (
@@ -106,6 +130,9 @@ export function ExerciseProgress({ workout }: { workout: WorkoutWithExercises })
           {workout.exercises.map((ex) => {
             const last = lastPerformance(logs, ex.name);
             const pr = personalBest(logs, ex.name);
+            const suggestion = suggestProgression(ex, last);
+            const confirming = confirmProgressionId === ex.id;
+            const nextWeight = suggestion.suggestedWeight;
             return (
               <li key={ex.id} className="rounded-[12px] border border-[var(--border)] bg-[var(--bg-muted)] px-3 py-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2">
@@ -118,6 +145,23 @@ export function ExerciseProgress({ workout }: { workout: WorkoutWithExercises })
                   </span>
                 </div>
                 <p className="mt-0.5 text-[11px] leading-4 text-[var(--text-soft)]">{progressionHint(ex, last)}</p>
+                {suggestion.kind === 'increase' && nextWeight != null && (
+                  confirming ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--bg-elev)] px-2.5 py-2 text-[11px]">
+                      <span>Atualizar a carga de <strong>{ex.name}</strong> na ficha para <strong>{nextWeight.toLocaleString('pt-BR')} kg</strong>?</span>
+                      <button type="button" className="btn-primary !min-h-8 px-2.5 text-xs" disabled={applyingProgression} onClick={() => void applyProgression(ex, nextWeight)}>
+                        {applyingProgression ? 'Atualizando...' : 'Confirmar'}
+                      </button>
+                      <button type="button" className="btn-ghost !min-h-8 px-2.5 text-xs" disabled={applyingProgression} onClick={() => setConfirmProgressionId(null)}>
+                        Cancelar
+                      </button>
+                    </div>
+                  ) : (
+                    <button type="button" className="btn-secondary mt-1.5 !min-h-8 px-2.5 text-xs" onClick={() => { setNotice(null); setConfirmProgressionId(ex.id); }}>
+                      Aceitar sugestão: {nextWeight.toLocaleString('pt-BR')} kg
+                    </button>
+                  )
+                )}
               </li>
             );
           })}

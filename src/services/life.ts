@@ -79,14 +79,57 @@ export async function addGoal(i: { name: string; target: number; deadline?: stri
     [createId(), i.name.trim().slice(0, 100), Math.round(i.target * 100) / 100, i.deadline || null, (i.notes ?? '').trim().slice(0, 300), ts, ts],
   );
 }
-export async function contributeGoal(id: string, amount: number): Promise<void> {
-  if (!Number.isFinite(amount) || amount === 0) throw new Error('Informe um valor para guardar.');
-  const rows = await db.query<any>('SELECT saved FROM finance_goals WHERE id = ? LIMIT 1', [id]);
-  if (!rows[0]) return;
-  const next = Math.max(0, (Number(rows[0].saved) || 0) + amount);
-  await db.run('UPDATE finance_goals SET saved = ?, updated_at = ? WHERE id = ?', [Math.round(next * 100) / 100, nowIso(), id]);
+export interface GoalMove {
+  id: string;
+  goalId: string;
+  kind: 'deposit' | 'withdraw';
+  amount: number;
+  createdAt: string;
 }
+
+/** Valor que efetivamente sai do porquinho: nunca mais do que o guardado. */
+export function clampWithdraw(amount: number, saved: number): number {
+  const wanted = Math.abs(Number.isFinite(amount) ? amount : 0);
+  const available = Math.max(0, Number.isFinite(saved) ? saved : 0);
+  return Math.round(Math.min(wanted, available) * 100) / 100;
+}
+
+/**
+ * Guarda (valor positivo) ou retira (valor negativo) do porquinho da meta.
+ * O saldo nunca fica negativo e cada movimento fica registrado para conferir depois.
+ * Devolve o valor efetivamente movimentado (0 quando a meta não existe ou não há saldo).
+ */
+export async function contributeGoal(id: string, amount: number): Promise<number> {
+  if (!Number.isFinite(amount) || amount === 0) throw new Error('Informe um valor para guardar ou retirar.');
+  const rows = await db.query<any>('SELECT saved FROM finance_goals WHERE id = ? LIMIT 1', [id]);
+  if (!rows[0]) return 0;
+  const saved = Math.max(0, Number(rows[0].saved) || 0);
+  const rounded = amount < 0 ? -clampWithdraw(amount, saved) : Math.round(amount * 100) / 100;
+  if (rounded === 0) return 0;
+  const next = Math.max(0, Math.round((saved + rounded) * 100) / 100);
+  const ts = nowIso();
+  await db.run(
+    'INSERT INTO finance_goal_moves (id, goal_id, kind, amount, created_at) VALUES (?, ?, ?, ?, ?)',
+    [createId(), id, rounded < 0 ? 'withdraw' : 'deposit', Math.abs(rounded), ts],
+  );
+  await db.run('UPDATE finance_goals SET saved = ?, updated_at = ? WHERE id = ?', [next, ts, id]);
+  return rounded;
+}
+
+export async function listGoalMoves(goalId: string, limit = 8): Promise<GoalMove[]> {
+  const rows = await db.query<any>(
+    'SELECT * FROM finance_goal_moves WHERE goal_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?',
+    [goalId, Math.max(1, Math.min(50, limit))],
+  );
+  return rows.map((r) => ({
+    id: String(r.id), goalId: String(r.goal_id),
+    kind: String(r.kind) === 'withdraw' ? 'withdraw' : 'deposit',
+    amount: Number(r.amount) || 0, createdAt: String(r.created_at),
+  }));
+}
+
 export async function deleteGoal(id: string): Promise<void> {
+  await db.run('DELETE FROM finance_goal_moves WHERE goal_id = ?', [id]);
   await db.run('DELETE FROM finance_goals WHERE id = ?', [id]);
 }
 

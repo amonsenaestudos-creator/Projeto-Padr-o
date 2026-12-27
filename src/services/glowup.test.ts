@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CUT_INTERVAL_DAYS, averagePrice, daysBetween, mostFrequentCut, suggestNextCutDate, type GlowCut } from './glowup';
 import { fitWithin } from './photoStore';
-import { lastPerformance, personalBest, progressionHint, repCeiling } from './exerciseLogs';
+import { lastPerformance, personalBest, progressionHint, repCeiling, suggestProgression } from './exerciseLogs';
 import type { ExerciseLog } from './exerciseLogs';
 
 function cut(partial: Partial<GlowCut>): GlowCut {
@@ -96,5 +96,17 @@ describe('treino · progressão', () => {
       .toContain('chegar a 12');
     expect(progressionHint({ reps: '10-12' }, log({ reps: '12', weight: 22 }))).toContain('24,5 kg');
     expect(progressionHint({ reps: '10' }, null)).toContain('Sem registro');
+  });
+
+  it('devolve a progressão sugerida em dados estruturados para confirmar antes de aplicar', () => {
+    const subir = suggestProgression({ reps: '10-12' }, log({ reps: '12', weight: 12 }));
+    expect(subir).toMatchObject({ kind: 'increase', suggestedWeight: 13 });
+    const subirPesado = suggestProgression({ reps: '8' }, log({ reps: '8', weight: 22 }));
+    expect(subirPesado).toMatchObject({ kind: 'increase', suggestedWeight: 24.5 });
+    const manter = suggestProgression({ reps: '10-12' }, log({ reps: '9', weight: 12 }));
+    expect(manter).toMatchObject({ kind: 'maintain', suggestedWeight: 12, suggestedReps: '12' });
+    expect(manter.suggestedWeight).toBe(12);
+    const semRegistro = suggestProgression({ reps: '10-12' }, null);
+    expect(semRegistro).toMatchObject({ kind: 'record', suggestedWeight: null, suggestedReps: '10-12' });
   });
 });

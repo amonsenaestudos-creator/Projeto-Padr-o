@@ -1758,24 +1758,7 @@ export function downloadTextFile(filename: string, content: string, mime: string
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export async function copyToClipboard(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch { /* tenta fallback */ }
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand('copy');
-    ta.remove();
-    return ok;
-  } catch { return false; }
-}
+// Implementação única em `@/utils/clipboard`; reexportada para quem já importava daqui.
+export { copyToClipboard } from '@/utils/clipboard';
 
 export const todayForExport = todayISO;

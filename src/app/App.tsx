@@ -1,6 +1,6 @@
 ﻿import { lazy, useEffect, useRef, useState } from 'react';
 import { TriangleAlert } from 'lucide-react';
-import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AppLayout } from '@/layouts/AppLayout';
 import { BootScreen } from '@/components/BootScreen';
 const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
@@ -10,20 +10,19 @@ const StudiesPage = lazy(() => import('@/pages/StudiesPage').then((m) => ({ defa
 const FlashcardsPage = lazy(() => import('@/pages/FlashcardsPage').then((m) => ({ default: m.FlashcardsPage })));
 const MenuPage = lazy(() => import('@/pages/MenuPage').then((m) => ({ default: m.MenuPage })));
 const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
-const MySpacePage = lazy(() => import('@/pages/MySpacePage').then((m) => ({ default: m.MySpacePage })));
 const HabitsPage = lazy(() => import('@/pages/HabitsPage').then((m) => ({ default: m.HabitsPage })));
 const WorkoutsPage = lazy(() => import('@/pages/WorkoutsPage').then((m) => ({ default: m.WorkoutsPage })));
+const WorkoutSessionPage = lazy(() => import('@/pages/WorkoutSessionPage').then((m) => ({ default: m.WorkoutSessionPage })));
 const NotesPage = lazy(() => import('@/pages/NotesPage').then((m) => ({ default: m.NotesPage })));
 const AlarmsPage = lazy(() => import('@/pages/AlarmsPage').then((m) => ({ default: m.AlarmsPage })));
 const AssignmentsPage = lazy(() => import('@/pages/AssignmentsPage').then((m) => ({ default: m.AssignmentsPage })));
 const ReportsPage = lazy(() => import('@/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
 const PlanningPage = lazy(() => import('@/pages/PlanningPage').then((m) => ({ default: m.PlanningPage })));
-const DataPage = lazy(() => import('@/pages/DataPage').then((m) => ({ default: m.DataPage })));
 const InboxPage = lazy(() => import('@/pages/InboxPage').then((m) => ({ default: m.InboxPage })));
 const ProjectsPage = lazy(() => import('@/pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })));
 const ReviewPage = lazy(() => import('@/pages/ReviewPage').then((m) => ({ default: m.ReviewPage })));
 const HistoryPage = lazy(() => import('@/pages/HistoryPage').then((m) => ({ default: m.HistoryPage })));
-const GlowUpPage = lazy(() => import('@/pages/GlowUpPage').then((m) => ({ default: m.GlowUpPage })));
+const SelfCarePage = lazy(() => import('@/pages/SelfCarePage').then((m) => ({ default: m.SelfCarePage })));
 const FixedBlocksPage = lazy(() => import('@/pages/FixedBlocksPage').then((m) => ({ default: m.FixedBlocksPage })));
 const FinancePage = lazy(() => import('@/pages/FinancePage').then((m) => ({ default: m.FinancePage })));
 const LearningPage = lazy(() => import('@/pages/LearningPage').then((m) => ({ default: m.LearningPage })));
@@ -31,8 +30,6 @@ const PlayPage = lazy(() => import('@/pages/PlayPage').then((m) => ({ default: m
 const LeisurePage = lazy(() => import('@/pages/LeisurePage').then((m) => ({ default: m.LeisurePage })));
 const MusicPage = lazy(() => import('@/pages/MusicPage').then((m) => ({ default: m.MusicPage })));
 const JournalPage = lazy(() => import('@/pages/JournalPage').then((m) => ({ default: m.JournalPage })));
-const CustomizePage = lazy(() => import('@/pages/CustomizePage').then((m) => ({ default: m.CustomizePage })));
-const ThemesPage = lazy(() => import('@/pages/ThemesPage').then((m) => ({ default: m.ThemesPage })));
 const HelpPage = lazy(() => import('@/pages/HelpPage').then((m) => ({ default: m.HelpPage })));
 const OnboardingPage = lazy(() => import('@/pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage })));
 const LibraryPage = lazy(() => import('@/pages/LibraryPage').then((m) => ({ default: m.LibraryPage })));
@@ -271,15 +268,16 @@ export function App() {
         <Route path="/flashcards" element={<FlashcardsPage />} />
         <Route path="/menu" element={<MenuPage />} />
         <Route path="/planejamento" element={<PlanningPage />} />
-        <Route path="/dados" element={<DataPage />} />
-        <Route path="/meu-espaco" element={<MySpacePage />} />
+        <Route path="/dados" element={<Navigate to="/configuracoes?aba=dados" replace />} />
+        <Route path="/meu-espaco" element={<Navigate to="/configuracoes?aba=espaco" replace />} />
         <Route path="/configuracoes" element={<SettingsPage />} />
-        <Route path="/personalizar" element={<CustomizePage />} />
-        <Route path="/temas" element={<ThemesPage />} />
+        <Route path="/personalizar" element={<Navigate to="/configuracoes?aba=aparencia" replace />} />
+        <Route path="/temas" element={<Navigate to="/configuracoes?aba=temas" replace />} />
         <Route path="/ajuda" element={<HelpPage />} />
         <Route path="/boas-vindas" element={<OnboardingPage />} />
         <Route path="/habitos" element={<HabitsPage />} />
         <Route path="/treinos" element={<WorkoutsPage />} />
+        <Route path="/treino" element={<WorkoutSessionPage />} />
         <Route path="/anotacoes" element={<NotesPage />} />
         <Route path="/alarmes" element={<AlarmsPage />} />
         <Route path="/trabalhos" element={<AssignmentsPage />} />
@@ -288,7 +286,8 @@ export function App() {
         <Route path="/projetos" element={<ProjectsPage />} />
         <Route path="/revisao" element={<ReviewPage />} />
         <Route path="/historico" element={<HistoryPage />} />
-        <Route path="/glowup" element={<GlowUpPage />} />
+        <Route path="/autocuidado" element={<SelfCarePage />} />
+        <Route path="/glowup" element={<Navigate to="/autocuidado?aba=glowup" replace />} />
         <Route path="/bloqueios" element={<FixedBlocksPage />} />
         <Route path="/financas" element={<FinancePage />} />
         <Route path="/desenvolvimento" element={<LearningPage />} />
