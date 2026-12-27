@@ -384,7 +384,7 @@ export function AssistantChat({
             <p className="mt-1.5 text-center text-[10px] text-[var(--text-soft)]">
               <Check className="mr-0.5 inline h-3 w-3" aria-hidden="true" />
               Mostra a prévia antes de agir e permite desfazer. Não substitui o SUAP.{' '}
-              <Link to="/dados" className="underline" onClick={() => setOpen(false)}>Dados e backup</Link>
+              <Link to="/configuracoes?aba=dados" className="underline" onClick={() => setOpen(false)}>Dados e backup</Link>
             </p>
           </div>
         </section>

@@ -1,7 +1,7 @@
 import {
   AlarmClock, BarChart3, BookHeart, BookOpen, BriefcaseBusiness, CalendarClock, CalendarDays, CalendarRange, ClipboardCheck,
-  BookMarked, BookOpenCheck, CircleHelp, Code2, Database, Dumbbell, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, Joystick, ListChecks, Music2, Network, Palette, Plug, Scissors,
-  Award, Settings, SlidersHorizontal, UserRound, Wallet,
+  BookMarked, BookOpenCheck, CircleHelp, Code2, Dumbbell, FileText, FolderKanban, Gamepad2, HeartPulse, History, Home, Inbox, Joystick, ListChecks, Music2, Network, Plug, Scissors,
+  Award, Settings, Wallet,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -50,13 +50,9 @@ export const MENU_ITEMS: MenuItem[] = [
   { to: '/relatorios', title: 'Relatórios', description: 'Leitura clara do seu progresso em 7, 30 ou 90 dias.', icon: BarChart3, section: 'Sistema' },
   { to: '/historico', title: 'Histórico', description: 'Ações importantes e mudanças registradas.', icon: History, section: 'Sistema' },
   { to: '/alarmes', title: 'Alarmes', description: 'Alarmes nativos do Android.', icon: AlarmClock, section: 'Sistema' },
-  { to: '/dados', title: 'Dados & IA', description: 'Exportar, importar do ChatGPT e backup completo.', icon: Database, section: 'Sistema' },
   { to: '/integracoes', title: 'Integrações', description: 'Embeds oficiais, APIs públicas e importação de arquivos, sem OAuth fingido.', icon: Plug, section: 'Sistema' },
-  { to: '/meu-espaco', title: 'Meu Espaço', description: 'Seu perfil, metas, atalhos, estatísticas e a barra do celular.', icon: UserRound, section: 'Seu espaço' },
-  { to: '/configuracoes', title: 'Configurações', description: 'Tema, preferências e backup local.', icon: Settings, section: 'Seu espaço' },
+  { to: '/configuracoes', title: 'Configurações', description: 'Menu geral: preferências, temas, aparência, dados e seu espaço.', icon: Settings, section: 'Seu espaço' },
   { to: '/ajuda', title: 'Ajuda', description: 'Como usar cada módulo, perguntas frequentes e glossário.', icon: CircleHelp, section: 'Seu espaço' },
-  { to: '/temas', title: 'Temas', description: 'Galeria de temas, favoritos e editor visual.', icon: Palette, section: 'Seu espaço' },
-  { to: '/personalizar', title: 'Personalizar', description: 'Aparência, painéis, perfis, assistente e notificações.', icon: SlidersHorizontal, section: 'Seu espaço' },
   { to: '/creditos', title: 'Créditos', description: 'Sobre o app, tecnologias e conquistas discretas.', icon: Award, section: 'Seu espaço' },
 ];
 

@@ -181,11 +181,24 @@ export function PiggyBanksPanel() {
       {notice && <p role="status" className="text-sm text-[var(--ok)]">{notice}</p>}
 
       {banks.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumo dos porquinhos">
-          <div className="card p-3.5"><p className="text-[11px] text-[var(--text-muted)]">Valor base somado</p><p className="mt-1 text-base font-semibold tabular">{money(totals.base)}</p></div>
-          <div className="card p-3.5"><p className="text-[11px] text-[var(--text-muted)]">Alocado nas fatias</p><p className="mt-1 text-base font-semibold tabular">{money(totals.allocated)}</p></div>
-          <div className="card p-3.5"><p className="text-[11px] text-[var(--text-muted)]">Não alocado</p><p className="mt-1 text-base font-semibold tabular">{money(totals.unallocated)}</p></div>
-          <div className="card p-3.5"><p className="text-[11px] text-[var(--text-muted)]">Gasto nas fatias</p><p className={cn('mt-1 text-base font-semibold tabular', totals.spent > totals.allocated && 'text-[var(--danger)]')}>{money(totals.spent)}</p></div>
+        <div className="piggy-hero" aria-label="Resumo dos porquinhos">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-white/70">Total reservado no mês</p>
+              <p className="mt-1 text-3xl font-bold tracking-[-0.02em] tabular">{money(totals.base)}</p>
+              <p className="mt-1 text-xs text-white/70">{money(totals.spent)} gastos de {money(totals.allocated)} alocados</p>
+            </div>
+            <div className="piggy-stat text-right">
+              <p className="text-[11px]">Disponível nas fatias</p>
+              <p className={cn('mt-0.5 text-lg font-semibold tabular', totals.spent > totals.allocated && 'text-rose-200')}>{money(totals.allocated - totals.spent)}</p>
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="piggy-stat"><p className="text-[11px]">Valor base somado</p><p className="mt-1 text-base font-semibold tabular">{money(totals.base)}</p></div>
+            <div className="piggy-stat"><p className="text-[11px]">Alocado nas fatias</p><p className="mt-1 text-base font-semibold tabular">{money(totals.allocated)}</p></div>
+            <div className="piggy-stat"><p className="text-[11px]">Não alocado</p><p className="mt-1 text-base font-semibold tabular">{money(totals.unallocated)}</p></div>
+            <div className="piggy-stat"><p className="text-[11px]">Gasto nas fatias</p><p className={cn('mt-1 text-base font-semibold tabular', totals.spent > totals.allocated && 'text-rose-200')}>{money(totals.spent)}</p></div>
+          </div>
         </div>
       )}
 
@@ -398,6 +411,23 @@ function PiggyBankCard({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          <span
+            className="relative mr-1 inline-flex h-11 w-11 items-center justify-center"
+            role="img"
+            aria-label={`${summary.percentSpent}% do porquinho usado`}
+            title={`${summary.percentSpent}% usado`}
+          >
+            <svg viewBox="0 0 44 44" className="h-11 w-11 -rotate-90" aria-hidden="true">
+              <circle cx="22" cy="22" r="18" fill="none" stroke="var(--bg-muted)" strokeWidth="5" />
+              <circle
+                cx="22" cy="22" r="18" fill="none"
+                stroke={summary.remaining < 0 ? 'var(--danger)' : summary.percentSpent >= 80 ? 'var(--warn)' : 'var(--accent)'}
+                strokeWidth="5" strokeLinecap="round"
+                strokeDasharray={`${Math.min(100, summary.percentSpent) * 1.131} 113.1`}
+              />
+            </svg>
+            <span className="absolute text-[10px] font-semibold tabular">{Math.min(100, summary.percentSpent)}%</span>
+          </span>
           <button type="button" className="icon-btn !h-8 !w-8" onClick={onEdit} aria-label={`Editar porquinho ${bank.name}`} title="Editar porquinho"><Pencil className="h-3.5 w-3.5" aria-hidden="true" /></button>
           <button type="button" className="icon-btn !h-8 !w-8 text-[var(--danger)]" onClick={onAskDelete} aria-label={`Excluir porquinho ${bank.name}`} title="Excluir porquinho"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
         </div>

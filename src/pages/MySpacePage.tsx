@@ -307,8 +307,8 @@ export function MySpacePage({ embedded = false }: { embedded?: boolean } = {}) {
               )}
             </div>
             <div className="flex flex-wrap gap-1.5">
-              <Link to="/temas" className="chip !min-h-8 !px-3 !text-xs"><Palette className="h-3.5 w-3.5" aria-hidden="true" /> Temas</Link>
-              <Link to="/personalizar" className="chip !min-h-8 !px-3 !text-xs"><SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" /> Personalizar</Link>
+              <Link to="/configuracoes?aba=temas" className="chip !min-h-8 !px-3 !text-xs"><Palette className="h-3.5 w-3.5" aria-hidden="true" /> Temas</Link>
+              <Link to="/configuracoes?aba=aparencia" className="chip !min-h-8 !px-3 !text-xs"><SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" /> Personalizar</Link>
               <Link to="/configuracoes" className="chip !min-h-8 !px-3 !text-xs"><Settings className="h-3.5 w-3.5" aria-hidden="true" /> Configurações</Link>
             </div>
           </div>
@@ -535,7 +535,7 @@ export function MySpacePage({ embedded = false }: { embedded?: boolean } = {}) {
             <p className="mt-1 text-[12.5px] leading-5 text-[var(--text-muted)]">
               Este perfil pertence a este aparelho. As fotos ficam no IndexedDB e não entram no backup em JSON; o arquivo de perfil exportado leva apenas preferências, metas e privacidade.
             </p>
-            <Link to="/dados" className="mt-2 inline-flex text-xs font-medium text-[var(--accent)] hover:underline">Fazer backup completo</Link>
+            <Link to="/configuracoes?aba=dados" className="mt-2 inline-flex text-xs font-medium text-[var(--accent)] hover:underline">Fazer backup completo</Link>
           </section>
         </div>
       </div>

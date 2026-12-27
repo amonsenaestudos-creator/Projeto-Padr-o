@@ -47,10 +47,10 @@ function WardrobeThumb({ photoId, name, large = false }: { photoId: string; name
     );
   }
   if (url) {
-    return <img src={url} alt={`Foto de ${name}`} className="h-11 w-11 shrink-0 rounded-[9px] border border-[var(--border)] object-cover" />;
+    return <img src={url} alt={`Foto de ${name}`} className="wardrobe-photo h-12 w-12 shrink-0 rounded-[13px] border border-[var(--border)] object-cover" />;
   }
   return (
-    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[9px] border border-[var(--border)] bg-[var(--bg-elev)] text-[var(--text-soft)]" aria-hidden="true">
+    <span className="wardrobe-photo flex h-12 w-12 shrink-0 items-center justify-center rounded-[13px] border border-[var(--border)] bg-[var(--bg-elev)] text-[var(--text-soft)]" aria-hidden="true">
       <Shirt className="h-4 w-4" />
     </span>
   );

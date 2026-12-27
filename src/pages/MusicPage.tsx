@@ -43,6 +43,8 @@ export function MusicPage() {
   const playingId = playing?.id ?? null;
   const [confirm, setConfirm] = useState<{ kind: 'playlist' | 'track'; id: string; label: string } | null>(null);
   const [view, setView] = useState<'playlist' | 'favorites'>('playlist');
+  const [contextFilter, setContextFilter] = useState<'todos' | MusicContext>('todos');
+  const [composerOpen, setComposerOpen] = useState(false);
   const [favorites, setFavorites] = useState<FavoriteTrack[]>([]);
   const [history, setHistory] = useState<PlayedTrack[]>([]);
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
@@ -304,213 +306,318 @@ export function MusicPage() {
   const playingEmbed = playing ? embedUrl(playing.url) : null;
   const playingLink = playing ? safeExternalUrl(playing.url) : null;
 
+  const filteredPlaylists = contextFilter === 'todos' ? playlists : playlists.filter((item) => item.context === contextFilter);
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow="Som e ritmo"
-        title="Música"
-        description="Playlists por contexto, foco, estudo, treino, caminho, dormir. Só a organização fica salva aqui; o som abre no player oficial."
-      />
+      <div className="music-app">
+        <header className="music-top">
+          <div className="min-w-0">
+            <p className="music-eyebrow"><span className="music-eyebrow-dot" aria-hidden="true" /> Som e ritmo</p>
+            <h1 className="music-heading">Música</h1>
+            <p className="music-lead">Playlists por contexto, foco, estudo, treino, caminho, dormir. Só a organização fica salva aqui; o som abre no player oficial.</p>
+          </div>
+          <button
+            type="button"
+            className="music-new-btn"
+            onClick={() => setComposerOpen((value) => !value)}
+            aria-expanded={composerOpen}
+            aria-controls="music-composer"
+          >
+            {composerOpen ? <ChevronDown className="h-4 w-4" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
+            {composerOpen ? 'Fechar' : 'Nova playlist'}
+          </button>
+        </header>
 
-      {error && (
-        <p className="rounded-[12px] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">
-          {error}
-        </p>
-      )}
+        {error && (
+          <p className="rounded-[12px] border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200" role="alert">
+            {error}
+          </p>
+        )}
 
-      <section className="music-summary" aria-label="Resumo da música">
-        <div className="music-stat">
-          <span className="music-stat-icon"><Disc3 className="h-4 w-4" aria-hidden="true" /></span>
-          <span><strong>{playlists.length}</strong> playlist{playlists.length === 1 ? '' : 's'}</span>
+        <section className="music-summary" aria-label="Resumo da música">
+          <div className="music-stat">
+            <span className="music-stat-icon"><Disc3 className="h-4 w-4" aria-hidden="true" /></span>
+            <span><strong>{playlists.length}</strong> playlist{playlists.length === 1 ? '' : 's'}</span>
+          </div>
+          <div className="music-stat">
+            <span className="music-stat-icon"><Headphones className="h-4 w-4" aria-hidden="true" /></span>
+            <span><strong>{playlists.reduce((sum, item) => sum + item.trackCount, 0)}</strong> faixa{playlists.reduce((sum, item) => sum + item.trackCount, 0) === 1 ? '' : 's'} organizada{playlists.reduce((sum, item) => sum + item.trackCount, 0) === 1 ? '' : 's'}</span>
+          </div>
+          <div className="music-stat">
+            <span className="music-stat-icon"><Star className="h-4 w-4" aria-hidden="true" /></span>
+            <span><strong>{favorites.length}</strong> favorita{favorites.length === 1 ? '' : 's'}</span>
+          </div>
+        </section>
+
+        <div className="music-toolbar">
+          <div className="music-chips" role="group" aria-label="Filtrar playlists por contexto">
+            <button
+              type="button"
+              className={cn('music-chip', contextFilter === 'todos' && 'is-active')}
+              aria-pressed={contextFilter === 'todos'}
+              onClick={() => setContextFilter('todos')}
+            >
+              Todas
+            </button>
+            {MUSIC_CONTEXTS.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                className={cn('music-chip', contextFilter === item.value && 'is-active')}
+                aria-pressed={contextFilter === item.value}
+                onClick={() => setContextFilter(item.value)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className={cn('music-chip music-chip-fav', view === 'favorites' && 'is-active')}
+            aria-pressed={view === 'favorites'}
+            onClick={() => setView((current) => current === 'favorites' ? 'playlist' : 'favorites')}
+          >
+            <Star className="h-3.5 w-3.5" aria-hidden="true" /> Coleção de favoritas <span className="music-chip-count">{favorites.length}</span>
+          </button>
         </div>
-        <div className="music-stat">
-          <span className="music-stat-icon"><Headphones className="h-4 w-4" aria-hidden="true" /></span>
-          <span><strong>{playlists.reduce((sum, item) => sum + item.trackCount, 0)}</strong> faixa{playlists.reduce((sum, item) => sum + item.trackCount, 0) === 1 ? '' : 's'} organizada{playlists.reduce((sum, item) => sum + item.trackCount, 0) === 1 ? '' : 's'}</span>
-        </div>
-        <div className="music-stat">
-          <span className="music-stat-icon"><Star className="h-4 w-4" aria-hidden="true" /></span>
-          <span><strong>{favorites.length}</strong> favorita{favorites.length === 1 ? '' : 's'}</span>
-        </div>
-      </section>
 
-      <section className="card flex flex-col gap-2 border-[color-mix(in_srgb,var(--accent)_22%,var(--border))] p-4 sm:flex-row sm:items-center">
-        <Info className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-        <p className="text-[12.5px] leading-5 text-[var(--text-muted)]">
-          O app guarda <strong className="font-semibold text-[var(--text)]">nome, artista e link</strong>, e abre o player oficial quando você toca. Nada é baixado,
-          nada sai do aparelho e nada toca sem internet. Se o link não tiver player embutido, o botão abre o app original.
-        </p>
-      </section>
-
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
-        <div className="space-y-3">
-          <form onSubmit={(e) => void creating(e)} className="card space-y-2 p-4">
-            <p className="text-sm font-semibold">Nova playlist</p>
+        {composerOpen && (
+          <form id="music-composer" onSubmit={(e) => void creating(e)} className="music-composer">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-[var(--text)]">Nova playlist</p>
+              <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">Dê um nome e escolha o momento em que ela entra.</p>
+            </div>
             <input
-              className="input"
+              className="input min-w-0 flex-[1.4_1_200px]"
               placeholder="Ex.: Concentração de manhã"
               value={name}
               maxLength={80}
               aria-label="Nome da playlist"
               onChange={(e) => setName(e.target.value)}
             />
-            <div className="flex gap-2">
-              <select className="input" value={context} aria-label="Contexto da playlist" onChange={(e) => setContext(e.target.value as MusicContext)}>
-                {MUSIC_CONTEXTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
-              <button type="submit" className="btn-primary shrink-0"><Plus className="h-4 w-4" aria-hidden="true" /> Criar</button>
-            </div>
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)]">
+            <select className="input min-w-0 flex-1" value={context} aria-label="Contexto da playlist" onChange={(e) => setContext(e.target.value as MusicContext)}>
+              {MUSIC_CONTEXTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+            <button type="submit" className="btn-primary shrink-0"><Plus className="h-4 w-4" aria-hidden="true" /> Criar</button>
+            <label className="flex w-full cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)]">
               <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={workoutUse} onChange={(e) => setWorkoutUse(e.target.checked)} />
               Usar no treino (oferecer ao iniciar um treino)
             </label>
           </form>
+        )}
 
-          <button
-            type="button"
-            className={cn('flex w-full items-center justify-between gap-2 rounded-[13px] border px-3 py-2.5 text-left transition-colors',
-              view === 'favorites' ? 'border-[var(--accent)] bg-[var(--accent-muted)]' : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)]')}
-            aria-pressed={view === 'favorites'}
-            onClick={() => setView((current) => current === 'favorites' ? 'playlist' : 'favorites')}
-          >
-            <span className="flex items-center gap-2 text-[12.5px] font-medium"><Star className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" /> Coleção de favoritas</span>
-            <span className="text-[11px] text-[var(--text-muted)]">{favorites.length}</span>
-          </button>
-
-          {loading ? (
-            <p className="flex items-center gap-2 px-1 text-sm text-[var(--text-muted)]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Carregando playlists…</p>
-          ) : playlists.length === 0 ? (
-            <div className="empty-state">
-              <Disc3 className="h-5 w-5" aria-hidden="true" />
-              <p className="font-medium text-[var(--text)]">Nenhuma playlist ainda</p>
-              <p className="max-w-xs text-sm text-[var(--text-muted)]">Crie uma por contexto e cole os links das músicas que combinam com cada momento.</p>
-            </div>
-          ) : (
-            <ul className="space-y-1.5">
-              {playlists.map((playlist) => {
-                const active = playlist.id === selectedId;
-                return (
-                  <li key={playlist.id}>
-                    <button
-                      type="button"
-                      onClick={() => { setSelectedId(playlist.id); setQuery(''); setOnlyFavorites(false); setCopyState('idle'); }}
-                      aria-pressed={active}
-                      className={cn(
-                        'flex w-full items-center gap-2.5 rounded-[13px] border px-2.5 py-2 text-left transition-colors',
-                        active ? 'border-[var(--accent)] bg-[var(--accent-muted)]' : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)]',
-                      )}
-                    >
-                      <Artwork seed={playlist.name} src={coverUrls[playlist.id] ?? null} size={44} radius={11} />
-                      {active && <span className="music-eq" aria-hidden="true"><i /><i /><i /></span>}
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{playlist.name}</span>
-                        <span className="block truncate text-[11.5px] text-[var(--text-muted)]">
-                          {contextLabel(playlist.context)} · {playlist.trackCount} faixa{playlist.trackCount === 1 ? '' : 's'}{playlist.workoutUse ? ' · de treino' : ''}
-                        </span>
+        {loading ? (
+          <p className="flex items-center gap-2 px-1 text-sm text-[var(--text-muted)]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Carregando playlists…</p>
+        ) : playlists.length === 0 ? (
+          <div className="music-empty">
+            <span className="music-empty-icon"><Disc3 className="h-6 w-6" aria-hidden="true" /></span>
+            <p className="text-base font-semibold text-[var(--text)]">Nenhuma playlist ainda</p>
+            <p className="max-w-sm text-sm text-[var(--text-muted)]">Toque em “Nova playlist”, dê um nome ao momento e cole os links das músicas que combinam com ele.</p>
+            <button type="button" className="btn-primary" onClick={() => setComposerOpen(true)}><Plus className="h-4 w-4" aria-hidden="true" /> Nova playlist</button>
+          </div>
+        ) : filteredPlaylists.length === 0 ? (
+          <p className="music-note">Nenhuma playlist desse contexto ainda. Crie uma em “Nova playlist” ou volte para “Todas”.</p>
+        ) : (
+          <ul className="music-grid" aria-label="Playlists">
+            {filteredPlaylists.map((playlist) => {
+              const active = playlist.id === selectedId && view !== 'favorites';
+              return (
+                <li key={playlist.id}>
+                  <button
+                    type="button"
+                    aria-label={playlist.name}
+                    aria-pressed={active}
+                    className={cn('music-card', active && 'is-active')}
+                    onClick={() => { setSelectedId(playlist.id); setView('playlist'); setQuery(''); setOnlyFavorites(false); setCopyState('idle'); }}
+                  >
+                    <span className="music-card-art">
+                      <Artwork className="music-cover" seed={playlist.name} src={coverUrls[playlist.id] ?? null} size={180} radius={18} />
+                      <span className="music-card-play" aria-hidden="true">
+                        {active ? <span className="music-eq"><i /><i /><i /></span> : <Play className="h-4 w-4 fill-current" />}
                       </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+                    </span>
+                    <span className="music-card-body">
+                      <span className="music-card-name">{playlist.name}</span>
+                      <span className="music-card-meta">
+                        {contextLabel(playlist.context)} · {playlist.trackCount} faixa{playlist.trackCount === 1 ? '' : 's'}{playlist.workoutUse ? ' · de treino' : ''}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
 
-        <div className="space-y-3">
-          <FocusTimer playlistId={selectedId} />
-
-          {view === 'favorites' ? (
-            <section className="card p-4">
-              <h2 className="text-sm font-semibold">Favoritas de todas as playlists</h2>
-              {favorites.length === 0 ? (
-                <p className="mt-1 text-[12.5px] text-[var(--text-muted)]">Marque a estrela em uma faixa para montar esta coleção.</p>
-              ) : (
-                <ul className="mt-2 space-y-1.5">
-                  {favorites.map((track) => (
-                    <li key={track.id} className="flex items-center gap-2 rounded-[11px] border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-2">
-                      <Artwork seed={track.title} size={32} radius={9} showInitials={false} />
-                      <button
-                        className="music-play-round !h-8 !w-8"
-                        onClick={() => playTrack(track, track.playlistName)}
-                        disabled={!safeExternalUrl(track.url)}
-                        aria-label={`Tocar ${track.title}`}
-                      >
-                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[12.5px] font-medium">{track.title}</p>
-                        <p className="truncate text-[11px] text-[var(--text-muted)]">{track.artist ? `${track.artist} · ` : ''}{track.playlistName}</p>
-                      </div>
-                      <button
-                        className="icon-btn !h-7 !w-7"
-                        onClick={() => void toggleFavorite(track.id).then(() => reloadPlaylists()).catch(() => undefined)}
-                        aria-label={`Remover ${track.title} das favoritas`}
-                      >
-                        <Star className="h-3.5 w-3.5 fill-[var(--accent)] text-[var(--accent)]" aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          ) : !selected ? (
-            <div className="empty-state min-h-[220px]">
-              <Music2 className="h-5 w-5" aria-hidden="true" />
-              <p className="font-medium text-[var(--text)]">Escolha ou crie uma playlist</p>
-              <p className="max-w-sm text-sm text-[var(--text-muted)]">Depois de criar, cole links do YouTube, Spotify, Deezer, SoundCloud ou Apple Music.</p>
+        {playing && (
+          <section
+            className="music-now"
+            aria-label="Tocando agora"
+            style={{ backgroundImage: artGradient(playing.title) }}
+          >
+            <Artwork
+              className="music-now-art"
+              seed={playing.title}
+              size={168}
+              radius="50%"
+              showInitials
+            />
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/70">Tocando agora</p>
+              <p className="music-now-title mt-1 break-words">{playing.title}</p>
+              <p className="music-now-sub mt-1 break-words">
+                {playing.artist || MUSIC_SOURCE_PT[playing.source]}
+                {' · '}{MUSIC_SOURCE_PT[playing.source]}
+              </p>
             </div>
-          ) : (
-            <>
-              <section className="card overflow-hidden p-0">
-                <div className="music-hero" style={{ backgroundImage: artGradient(selected.name) }}>
-                  <Artwork seed={selected.name} src={coverUrls[selected.id] ?? null} size={88} radius={16} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="badge badge-neutral">{contextLabel(selected.context)}</span>
-                      {selected.workoutUse && <span className="badge badge-info">De treino</span>}
-                    </div>
-                    <h2 className="music-hero-title mt-1">{selected.name}</h2>
-                    <p className="music-hero-sub mt-0.5">
-                      {contextLabel(selected.context)} · {selected.trackCount} faixa{selected.trackCount === 1 ? '' : 's'}
-                    </p>
-                    {selected.description
-                      ? <p className="music-hero-desc mt-1.5">{selected.description}</p>
-                      : <p className="music-hero-desc mt-1.5">Playlist deste aparelho. O player oficial abre ao tocar.</p>}
-                  </div>
-                  <div className="flex shrink-0 flex-wrap justify-end gap-1.5 self-start">
+            <div className="music-now-controls">
+              {playingLink && (
+                <a
+                  className="music-now-btn"
+                  href={playingLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`Abrir ${playing.title} no app original`}
+                  title="Abrir no app original"
+                >
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                </a>
+              )}
+              <span className="music-now-btn music-now-btn-main" aria-hidden="true">
+                <span className="music-eq"><i /><i /><i /></span>
+              </span>
+              <button
+                className="music-now-btn"
+                onClick={() => setPlaying(null)}
+                aria-label="Fechar player"
+                title="Fechar player"
+              >
+                <Pause className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            {playingEmbed ? (
+              <div className="music-now-embed aspect-video">
+                <iframe
+                  key={playingEmbed}
+                  src={playingEmbed}
+                  title={`Player: ${playing.title}`}
+                  className="h-full w-full"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
+                />
+              </div>
+            ) : (
+              <p className="text-[12px] leading-5 text-white/75">
+                Este link não tem player embutido.
+                {playingLink
+                  ? ' O botão de link abre o app original.'
+                  : ' Edite a faixa e informe um endereço http(s) para abrir fora.'}
+              </p>
+            )}
+          </section>
+        )}
+
+        {view === 'favorites' ? (
+          <section className="music-panel">
+            <div className="music-panel-head">
+              <div>
+                <p className="music-panel-kicker">Coleção</p>
+                <h2 className="music-panel-title">Favoritas de todas as playlists</h2>
+              </div>
+              <span className="music-panel-count">{favorites.length} faixa{favorites.length === 1 ? '' : 's'}</span>
+            </div>
+            {favorites.length === 0 ? (
+              <p className="music-note mt-3">Marque a estrela em uma faixa para montar esta coleção.</p>
+            ) : (
+              <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
+                {favorites.map((track) => (
+                  <li key={track.id} className="music-row">
+                    <Artwork seed={track.title} size={40} radius={10} showInitials={false} />
                     <button
-                      type="button"
-                      className={cn('music-hero-btn', selected.workoutUse && '!border-white/60')}
-                      aria-pressed={Boolean(selected.workoutUse)}
-                      disabled={busy}
-                      onClick={() => void toggleWorkoutUse(selected)}
-                      title="Ao iniciar um treino, esta playlist é oferecida para abrir"
+                      className="music-play-round"
+                      onClick={() => playTrack(track, track.playlistName)}
+                      disabled={!safeExternalUrl(track.url)}
+                      aria-label={`Tocar ${track.title}`}
                     >
-                      {selected.workoutUse ? 'De treino ✓' : 'Usar no treino'}
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-medium">{track.title}</p>
+                      <p className="truncate text-[11px] text-[var(--text-muted)]">{track.artist ? `${track.artist} · ` : ''}{track.playlistName}</p>
+                    </div>
                     <button
                       className="icon-btn !h-8 !w-8"
-                      onClick={() => void copyList()}
-                      disabled={tracks.length === 0}
-                      aria-label={`Copiar lista de ${selected.name}`}
-                      title={tracks.length === 0 ? 'Adicione faixas para copiar a lista' : 'Copiar lista (nome, artista e links)'}
+                      onClick={() => void toggleFavorite(track.id).then(() => reloadPlaylists()).catch(() => undefined)}
+                      aria-label={`Remover ${track.title} das favoritas`}
                     >
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Star className="h-3.5 w-3.5 fill-[var(--accent)] text-[var(--accent)]" aria-hidden="true" />
                     </button>
-                    <button className="icon-btn !h-8 !w-8" onClick={() => openEdit(selected)} aria-label={`Editar ${selected.name}`} title="Editar playlist">
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      className="icon-btn !h-8 !w-8 text-[var(--danger)]"
-                      onClick={() => setConfirm({ kind: 'playlist', id: selected.id, label: selected.name })}
-                      aria-label={`Excluir ${selected.name}`}
-                      title="Excluir playlist"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : !selected ? (
+          <div className="music-empty">
+            <span className="music-empty-icon"><Music2 className="h-5 w-5" aria-hidden="true" /></span>
+            <p className="text-base font-semibold text-[var(--text)]">Escolha ou crie uma playlist</p>
+            <p className="max-w-sm text-sm text-[var(--text-muted)]">Depois de criar, cole links do YouTube, Spotify, Deezer, SoundCloud ou Apple Music.</p>
+          </div>
+        ) : (
+          <>
+            <section className="music-panel overflow-hidden !p-0">
+              <div className="music-hero" style={{ backgroundImage: artGradient(selected.name) }}>
+                <Artwork seed={selected.name} src={coverUrls[selected.id] ?? null} size={96} radius={18} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="badge badge-neutral">{contextLabel(selected.context)}</span>
+                    {selected.workoutUse && <span className="badge badge-info">De treino</span>}
                   </div>
+                  <h2 className="music-hero-title mt-1">{selected.name}</h2>
+                  <p className="music-hero-sub mt-0.5">
+                    {contextLabel(selected.context)} · {selected.trackCount} faixa{selected.trackCount === 1 ? '' : 's'}
+                  </p>
+                  {selected.description
+                    ? <p className="music-hero-desc mt-1.5">{selected.description}</p>
+                    : <p className="music-hero-desc mt-1.5">Playlist deste aparelho. O player oficial abre ao tocar.</p>}
                 </div>
+                <div className="flex shrink-0 flex-wrap justify-end gap-1.5 self-start">
+                  <button
+                    type="button"
+                    className={cn('music-hero-btn', selected.workoutUse && '!border-white/60')}
+                    aria-pressed={Boolean(selected.workoutUse)}
+                    disabled={busy}
+                    onClick={() => void toggleWorkoutUse(selected)}
+                    title="Ao iniciar um treino, esta playlist é oferecida para abrir"
+                  >
+                    {selected.workoutUse ? 'De treino ✓' : 'Usar no treino'}
+                  </button>
+                  <button
+                    className="icon-btn !h-8 !w-8"
+                    onClick={() => void copyList()}
+                    disabled={tracks.length === 0}
+                    aria-label={`Copiar lista de ${selected.name}`}
+                    title={tracks.length === 0 ? 'Adicione faixas para copiar a lista' : 'Copiar lista (nome, artista e links)'}
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  <button className="icon-btn !h-8 !w-8" onClick={() => openEdit(selected)} aria-label={`Editar ${selected.name}`} title="Editar playlist">
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    className="icon-btn !h-8 !w-8 text-[var(--danger)]"
+                    onClick={() => setConfirm({ kind: 'playlist', id: selected.id, label: selected.name })}
+                    aria-label={`Excluir ${selected.name}`}
+                    title="Excluir playlist"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
 
-                <div className="border-t border-[var(--border)] p-4 pt-3">
+              <div className="music-add">
                 <p className="label !mb-0">Adicionar faixa</p>
                 <form onSubmit={(e) => void add(e)} className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_1.2fr_auto]">
                   <input className="input" placeholder="Faixa" value={trackTitle} maxLength={120} aria-label="Nome da faixa" onChange={(e) => setTrackTitle(e.target.value)} />
@@ -523,245 +630,183 @@ export function MusicPage() {
                     {embedUrl(trackUrl) ? 'Link reconhecido: dá para tocar aqui mesmo.' : 'Sem player embutido: o botão abre o link original.'}
                   </p>
                 )}
-                </div>
-              </section>
-
-              {playing && (
-                <section
-                  className="music-now"
-                  aria-label="Tocando agora"
-                  style={{ backgroundImage: artGradient(playing.title) }}
-                >
-                  <Artwork
-                    className="music-now-art"
-                    seed={playing.title}
-                    size={168}
-                    radius="50%"
-                    showInitials
-                  />
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/70">Tocando agora</p>
-                    <p className="music-now-title mt-1 break-words">{playing.title}</p>
-                    <p className="music-now-sub mt-1 break-words">
-                      {playing.artist || MUSIC_SOURCE_PT[playing.source]}
-                      {' · '}{MUSIC_SOURCE_PT[playing.source]}
-                    </p>
-                  </div>
-                  <div className="music-now-controls">
-                    {playingLink && (
-                      <a
-                        className="music-now-btn"
-                        href={playingLink}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-label={`Abrir ${playing.title} no app original`}
-                        title="Abrir no app original"
-                      >
-                        <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                      </a>
-                    )}
-                    <span className="music-now-btn music-now-btn-main" aria-hidden="true">
-                      <span className="music-eq"><i /><i /><i /></span>
-                    </span>
-                    <button
-                      className="music-now-btn"
-                      onClick={() => setPlaying(null)}
-                      aria-label="Fechar player"
-                      title="Fechar player"
-                    >
-                      <Pause className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                  {playingEmbed ? (
-                    <div className="music-now-embed aspect-video">
-                      <iframe
-                        key={playingEmbed}
-                        src={playingEmbed}
-                        title={`Player: ${playing.title}`}
-                        className="h-full w-full"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                        referrerPolicy="strict-origin-when-cross-origin"
-                        allowFullScreen
-                      />
-                    </div>
-                  ) : (
-                    <p className="text-[12px] leading-5 text-white/75">
-                      Este link não tem player embutido.
-                      {playingLink
-                        ? ' O botão de link abre o app original.'
-                        : ' Edite a faixa e informe um endereço http(s) para abrir fora.'}
-                    </p>
-                  )}
-                </section>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative min-w-0 flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-soft)]" aria-hidden="true" />
-                  <input
-                    className="input !pl-9"
-                    placeholder="Buscar faixa ou artista"
-                    value={query}
-                    aria-label="Buscar na playlist"
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </div>
-                <button
-                  className={cn('chip !min-h-9 !px-3 !text-xs', onlyFavorites && 'chip-active')}
-                  aria-pressed={onlyFavorites}
-                  onClick={() => setOnlyFavorites((v) => !v)}
-                >
-                  <Star className={cn('h-3.5 w-3.5', onlyFavorites && 'fill-current')} aria-hidden="true" /> Favoritas
-                </button>
-                {tracks.length > 0 && (
-                  <span className="shrink-0 text-[11.5px] text-[var(--text-soft)]" aria-live="polite">
-                    {visibleTracks.length}/{tracks.length}
-                  </span>
-                )}
               </div>
-              {copyState !== 'idle' && (
-                <p
-                  role={copyState === 'error' ? 'alert' : 'status'}
-                  className={cn('px-1 text-[11.5px]', copyState === 'ok' ? 'text-[var(--ok)]' : 'text-[var(--danger)]')}
-                >
-                  {copyState === 'ok'
-                    ? `Lista de “${selected.name}” copiada: ${tracks.length} faixa${tracks.length === 1 ? '' : 's'} com nome, artista e link.`
-                    : 'Não foi possível copiar a lista neste navegador.'}
-                </p>
-              )}
-              {tracks.length > 1 && !onlyFavorites && !query.trim() && (
-                <p className="px-1 text-[11px] text-[var(--text-soft)]">Use as setas para mudar a ordem da playlist; ela fica salva neste aparelho.</p>
-              )}
+            </section>
 
-              {tracks.length === 0 ? (
-                <div className="empty-state">
-                  <Music2 className="h-5 w-5" aria-hidden="true" />
-                  <p className="font-medium text-[var(--text)]">Playlist vazia</p>
-                  <p className="max-w-sm text-sm text-[var(--text-muted)]">Adicione a primeira faixa pelo campo acima, nome e link bastam.</p>
-                </div>
-              ) : visibleTracks.length === 0 ? (
-                <p className="px-1 text-sm text-[var(--text-muted)]">Nada encontrado com esse filtro.</p>
-              ) : (
-                <ul className="space-y-1.5">
-                  {visibleTracks.map((track) => {
-                    const canEmbed = Boolean(embedUrl(track.url));
-                    const externalLink = safeExternalUrl(track.url);
-                    const index = tracks.findIndex((item) => item.id === track.id);
-                    const reorderLocked = Boolean(query.trim()) || onlyFavorites;
-                    const isPlaying = playingId === track.id;
-                    const reorderHint = reorderLocked
-                      ? 'Limpe a busca e o filtro de favoritas para reordenar'
-                      : 'A ordem fica salva neste aparelho';
-                    return (
-                      <li key={track.id} className={cn('music-track flex-wrap sm:flex-nowrap', isPlaying && 'music-track-playing')}>
-                        <Artwork seed={track.title} size={34} radius={9} showInitials={false} />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium">{track.title}</p>
-                          <p className="truncate text-[11.5px] text-[var(--text-muted)]">
-                            {track.artist ? `${track.artist} · ` : ''}{MUSIC_SOURCE_PT[track.source]}{externalLink ? (canEmbed ? '' : ' · abre fora') : ' · sem link'}
-                          </p>
-                        </div>
+            <FocusTimer playlistId={selectedId} />
+
+            <div className="music-toolbar">
+              <div className="relative min-w-0 flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-soft)]" aria-hidden="true" />
+                <input
+                  className="input !pl-9"
+                  placeholder="Buscar faixa ou artista"
+                  value={query}
+                  aria-label="Buscar na playlist"
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+              <button
+                className={cn('chip !min-h-9 !px-3 !text-xs', onlyFavorites && 'chip-active')}
+                aria-pressed={onlyFavorites}
+                onClick={() => setOnlyFavorites((v) => !v)}
+              >
+                <Star className={cn('h-3.5 w-3.5', onlyFavorites && 'fill-current')} aria-hidden="true" /> Favoritas
+              </button>
+              {tracks.length > 0 && (
+                <span className="shrink-0 text-[11.5px] text-[var(--text-soft)]" aria-live="polite">
+                  {visibleTracks.length}/{tracks.length}
+                </span>
+              )}
+            </div>
+            {copyState !== 'idle' && (
+              <p
+                role={copyState === 'error' ? 'alert' : 'status'}
+                className={cn('px-1 text-[11.5px]', copyState === 'ok' ? 'text-[var(--ok)]' : 'text-[var(--danger)]')}
+              >
+                {copyState === 'ok'
+                  ? `Lista de “${selected.name}” copiada: ${tracks.length} faixa${tracks.length === 1 ? '' : 's'} com nome, artista e link.`
+                  : 'Não foi possível copiar a lista neste navegador.'}
+              </p>
+            )}
+            {tracks.length > 1 && !onlyFavorites && !query.trim() && (
+              <p className="px-1 text-[11px] text-[var(--text-soft)]">Use as setas para mudar a ordem da playlist; ela fica salva neste aparelho.</p>
+            )}
+
+            {tracks.length === 0 ? (
+              <div className="music-empty">
+                <span className="music-empty-icon"><Music2 className="h-5 w-5" aria-hidden="true" /></span>
+                <p className="text-base font-semibold text-[var(--text)]">Playlist vazia</p>
+                <p className="max-w-sm text-sm text-[var(--text-muted)]">Adicione a primeira faixa pelo campo acima, nome e link bastam.</p>
+              </div>
+            ) : visibleTracks.length === 0 ? (
+              <p className="px-1 text-sm text-[var(--text-muted)]">Nada encontrado com esse filtro.</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {visibleTracks.map((track) => {
+                  const canEmbed = Boolean(embedUrl(track.url));
+                  const externalLink = safeExternalUrl(track.url);
+                  const index = tracks.findIndex((item) => item.id === track.id);
+                  const reorderLocked = Boolean(query.trim()) || onlyFavorites;
+                  const isPlaying = playingId === track.id;
+                  const reorderHint = reorderLocked
+                    ? 'Limpe a busca e o filtro de favoritas para reordenar'
+                    : 'A ordem fica salva neste aparelho';
+                  return (
+                    <li key={track.id} className={cn('music-track flex-wrap sm:flex-nowrap', isPlaying && 'music-track-playing')}>
+                      <Artwork seed={track.title} size={40} radius={10} showInitials={false} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{track.title}</p>
+                        <p className="truncate text-[11.5px] text-[var(--text-muted)]">
+                          {track.artist ? `${track.artist} · ` : ''}{MUSIC_SOURCE_PT[track.source]}{externalLink ? (canEmbed ? '' : ' · abre fora') : ' · sem link'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className={cn('music-play-round', isPlaying && 'music-play-round-on')}
+                        onClick={() => playTrack(track)}
+                        disabled={!externalLink}
+                        aria-label={isPlaying ? `Fechar player de ${track.title}` : `Tocar ${track.title}`}
+                      >
+                        {isPlaying ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+                      </button>
+                      <div className="flex w-full shrink-0 items-center justify-end gap-0.5 sm:w-auto">
                         <button
-                          type="button"
-                          className={cn('music-play-round', isPlaying && 'music-play-round-on')}
-                          onClick={() => playTrack(track)}
-                          disabled={!externalLink}
-                          aria-label={isPlaying ? `Fechar player de ${track.title}` : `Tocar ${track.title}`}
+                          className="icon-btn !h-8 !w-8"
+                          onClick={() => void toggleTrackFavorite(track)}
+                          aria-label={track.favorite ? `Remover ${track.title} das favoritas` : `Favoritar ${track.title}`}
+                          title="Favorita"
                         >
-                          {isPlaying ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+                          <Star className={cn('h-4 w-4', track.favorite ? 'fill-[var(--accent)] text-[var(--accent)]' : 'text-[var(--text-soft)]')} aria-hidden="true" />
                         </button>
-                        <div className="flex w-full shrink-0 items-center justify-end gap-0.5 sm:w-auto">
-                          <button
+                        <button
+                          className="icon-btn !h-8 !w-8 disabled:opacity-35"
+                          onClick={() => void move(track, 'up')}
+                          disabled={reorderLocked || index <= 0}
+                          aria-label={`Mover ${track.title} para cima`}
+                          title={reorderHint}
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          className="icon-btn !h-8 !w-8 disabled:opacity-35"
+                          onClick={() => void move(track, 'down')}
+                          disabled={reorderLocked || index < 0 || index >= tracks.length - 1}
+                          aria-label={`Mover ${track.title} para baixo`}
+                          title={reorderHint}
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          className="icon-btn !h-8 !w-8"
+                          onClick={() => openEditTrack(track)}
+                          aria-label={`Editar ${track.title}`}
+                          title="Editar nome, artista ou link"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        {externalLink && (
+                          <a
                             className="icon-btn !h-8 !w-8"
-                            onClick={() => void toggleTrackFavorite(track)}
-                            aria-label={track.favorite ? `Remover ${track.title} das favoritas` : `Favoritar ${track.title}`}
-                            title="Favorita"
+                            href={externalLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={`Abrir ${track.title} no app original`}
+                            title="Abrir no app original"
                           >
-                            <Star className={cn('h-4 w-4', track.favorite ? 'fill-[var(--accent)] text-[var(--accent)]' : 'text-[var(--text-soft)]')} aria-hidden="true" />
-                          </button>
-                          <button
-                            className="icon-btn !h-8 !w-8 disabled:opacity-35"
-                            onClick={() => void move(track, 'up')}
-                            disabled={reorderLocked || index <= 0}
-                            aria-label={`Mover ${track.title} para cima`}
-                            title={reorderHint}
-                          >
-                            <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                          <button
-                            className="icon-btn !h-8 !w-8 disabled:opacity-35"
-                            onClick={() => void move(track, 'down')}
-                            disabled={reorderLocked || index < 0 || index >= tracks.length - 1}
-                            aria-label={`Mover ${track.title} para baixo`}
-                            title={reorderHint}
-                          >
-                            <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                          <button
-                            className="icon-btn !h-8 !w-8"
-                            onClick={() => openEditTrack(track)}
-                            aria-label={`Editar ${track.title}`}
-                            title="Editar nome, artista ou link"
-                          >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                          {externalLink && (
-                            <a
-                              className="icon-btn !h-8 !w-8"
-                              href={externalLink}
-                              target="_blank"
-                              rel="noreferrer"
-                              aria-label={`Abrir ${track.title} no app original`}
-                              title="Abrir no app original"
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                            </a>
-                          )}
-                          <button
-                            className="icon-btn !h-8 !w-8 text-[var(--danger)]"
-                            onClick={() => setConfirm({ kind: 'track', id: track.id, label: track.title })}
-                            aria-label={`Remover ${track.title}`}
-                            title="Remover faixa"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                          </a>
+                        )}
+                        <button
+                          className="icon-btn !h-8 !w-8 text-[var(--danger)]"
+                          onClick={() => setConfirm({ kind: 'track', id: track.id, label: track.title })}
+                          aria-label={`Remover ${track.title}`}
+                          title="Remover faixa"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
 
-              <details className="card p-4">
-                <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                  <ChevronDown className="h-4 w-4" aria-hidden="true" /> O que fica salvo (e o que não fica)
-                </summary>
-                <ul className="mt-2 space-y-1 text-[12.5px] leading-5 text-[var(--text-muted)]">
-                  <li>· Nome da playlist, contexto, faixa, artista e link, no banco do aparelho.</li>
-                  <li>· Nenhum áudio ou vídeo é baixado; nada funciona como “offline” de música.</li>
-                  <li>· Player embutido usa o serviço original (YouTube, Spotify, Deezer, SoundCloud, Apple), que pode pedir login.</li>
-                  <li>· Se a internet cair, a lista continua visível, mas o som não toca.</li>
-                </ul>
-              </details>
-            </>
-          )}
-        </div>
+            <details className="music-panel">
+              <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                <ChevronDown className="h-4 w-4" aria-hidden="true" /> O que fica salvo (e o que não fica)
+              </summary>
+              <ul className="mt-2 space-y-1 text-[12.5px] leading-5 text-[var(--text-muted)]">
+                <li>· Nome da playlist, contexto, faixa, artista e link, no banco do aparelho.</li>
+                <li>· Nenhum áudio ou vídeo é baixado; nada funciona como “offline” de música.</li>
+                <li>· Player embutido usa o serviço original (YouTube, Spotify, Deezer, SoundCloud, Apple), que pode pedir login.</li>
+                <li>· Se a internet cair, a lista continua visível, mas o som não toca.</li>
+              </ul>
+            </details>
+          </>
+        )}
+
+        {history.length > 0 && (
+          <section className="music-panel">
+            <div className="music-panel-head">
+              <div>
+                <p className="music-panel-kicker">Histórico</p>
+                <h2 className="music-panel-title">Ouvido recentemente</h2>
+              </div>
+            </div>
+            <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
+              {history.map((item) => (
+                <li key={item.id} className="music-row !py-2">
+                  <span className="min-w-0 flex-1 truncate text-[12.5px]">{item.title}{item.artist ? <span className="text-[var(--text-muted)]"> · {item.artist}</span> : null}</span>
+                  <span className="shrink-0 rounded-full bg-[var(--bg-muted)] px-2 py-0.5 text-[10.5px] text-[var(--text-muted)]">{item.playlistName}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[10.5px] text-[var(--text-soft)]">Só o registro local de que você abriu o player, nenhum dado do serviço de música é lido.</p>
+          </section>
+        )}
       </div>
 
-      {history.length > 0 && (
-        <section className="card p-4">
-          <h2 className="section-title">Ouvido recentemente</h2>
-          <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
-            {history.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-2 rounded-[11px] border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-[12px]">
-                <span className="min-w-0 truncate">{item.title}{item.artist ? <span className="text-[var(--text-muted)]"> · {item.artist}</span> : null}</span>
-                <span className="shrink-0 rounded-full bg-[var(--bg-muted)] px-2 py-0.5 text-[10.5px] text-[var(--text-muted)]">{item.playlistName}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-[10.5px] text-[var(--text-soft)]">Só o registro local de que você abriu o player, nenhum dado do serviço de música é lido.</p>
-        </section>
-      )}
 
       <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title="Editar playlist" description="Mudar nome, contexto ou descrição não altera as faixas.">
         <div className="space-y-3">

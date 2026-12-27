@@ -60,7 +60,7 @@ export function MobilePersonalizationMenu() {
       <Modal open={open} onClose={() => setOpen(false)} title="Seu espaço" description="Perfil, temas e personalização, tudo salvo neste aparelho.">
         <div className="space-y-3">
           <Link
-            to="/meu-espaco"
+            to="/configuracoes?aba=espaco"
             onClick={() => setOpen(false)}
             className="flex items-center gap-3 rounded-[14px] border border-[color-mix(in_srgb,var(--accent)_26%,var(--border))] bg-[var(--accent-soft)] px-3 py-3"
           >

@@ -444,11 +444,11 @@ export function AppLayout() {
                 <button
                   onClick={() => setCommandOpen(true)}
                   className="btn-secondary hidden !min-h-9 !px-3 text-xs xl:inline-flex"
-                  aria-label="Abrir a central de comando"
-                  title="Central de comando: ações rápidas, pulso do dia e atalhos"
+                  aria-label="Abrir o modo computador"
+                  title="Modo computador: espaços, dia, tarefas, compromissos e atalhos"
                 >
                   <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-                  Central
+                  Computador
                 </button>
                 <button
                   onClick={() => window.dispatchEvent(new CustomEvent('assistant:open'))}

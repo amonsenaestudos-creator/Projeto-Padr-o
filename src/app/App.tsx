@@ -254,7 +254,7 @@ export function App() {
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2">
             <TriangleAlert className="h-4 w-4 shrink-0 text-[var(--danger)]" aria-hidden="true" />
             <span className="min-w-0 flex-1 leading-5">{storageWarning}</span>
-            <Link to="/dados" className="shrink-0 font-medium text-[var(--accent)] underline" onClick={() => setStorageWarning(null)}>Abrir Dados</Link>
+            <Link to="/configuracoes?aba=dados" className="shrink-0 font-medium text-[var(--accent)] underline" onClick={() => setStorageWarning(null)}>Abrir Configurações</Link>
             <button className="shrink-0 text-[var(--text-muted)] underline" onClick={() => setStorageWarning(null)}>Fechar</button>
           </div>
         </div>

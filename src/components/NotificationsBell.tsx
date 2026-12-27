@@ -87,7 +87,7 @@ export function NotificationsBell() {
         description="Calculados agora com os dados deste aparelho."
         footer={(
           <>
-            <Link to="/personalizar" className="btn-secondary" onClick={() => setOpen(false)}>
+            <Link to="/configuracoes?aba=aparencia" className="btn-secondary" onClick={() => setOpen(false)}>
               <Settings2 className="h-4 w-4" aria-hidden="true" /> Configurar
             </Link>
             <button type="button" className="btn-primary" onClick={() => setOpen(false)}>
